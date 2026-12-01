@@ -1,10 +1,10 @@
 # Product A MVP — Implementation Roadmap
 
-> **Document status:** Canonical active roadmap, reconciled through merged Phase 9B.4 (PR #30).
+> **Document status:** Canonical active roadmap, reconciled through merged Phase 9B.5.1 (PR #32).
 > **Repository:** `AbedJoulany/affiliate-platform-api`
-> **Development baseline:** `main` at `39343022fb848117eafec722b4b9c0237e242e69` (PR #30 merge).
+> **Development baseline:** `main` at `87e121c2807d115caaf2d2d1f77e3647ef489762` (PR #32 merge).
 > **Verification source:** merged PRs and CI are implementation evidence; Phase 4.5 adds a traceable validation record. Controlled live provider checks remain separate from mocked tests and CI.
-> **Current development phase:** Phase 9B.5 — AI usage and reservation operations is planned, not started. Unattended execution remains disabled.
+> **Current development phase:** Phase 9B.5.2 — safe operator actions and audit is planned, not started. Phase 9B.5.1 read APIs are implemented; unattended execution remains disabled.
 
 ### Naming convention
 
@@ -20,7 +20,10 @@
 - **Roadmap Phase 8B:** explicit, member-authorized preparation of up to two `SCHEDULED` Queue items is merged via PR #25; `execution_available` remains false.
 - **Roadmap Phase 8C.3:** durable run foundation and disabled periodic dispatcher merged in PR #26; execution remains gated off.
 - **Roadmap Phase 9B.4:** durable AI usage reservations and fail-closed request/token budget enforcement merged in PR #30, migration `022`; no monetary cap, operator reservation UI/API, uncertain-outcome reconciliation, or execution activation.
-- **Roadmap Phase 9B.5:** planned only; workspace-scoped run/reservation visibility, safe review, pre-submission-only release, audit records, and operator UI.
+- **Roadmap Phase 9B.5.1:** workspace-scoped automation run/reservation read APIs and current-day budget summary implemented and merged in PR #32; owner/admin authorization, bounded deterministic reads, and safe serialization; no mutations or activation.
+- **Roadmap Phase 9B.5.2:** planned only; safe pre-submission reservation release, uncertain acknowledgement, and append-only operator audit records.
+- **Roadmap Phase 9B.5.3:** planned only; operator operations frontend.
+- **Roadmap Phase 9B.5.4:** planned only; validation and closeout.
 - **Roadmap Phase 10:** not started; observability remains future work.
 - **Roadmap Phases 6C, 7C, remaining activation hardening, and 9–11:** planned as described below.
 - A merged PR and green mocked CI do **not** substitute for a live provider test.
@@ -49,7 +52,10 @@
 | Phase 8B Automation → Scheduled Queue | Implemented & merged | PR #25, merge commit `e53fd5c0dbc9452b968736d861c5c3248ef88408`; explicit preparation uses the existing Queue/Scheduler; execution remains disabled |
 | Phase 8C.3 Disabled Orchestration Foundation | Implemented & merged | PR #26; migration `021`; dispatcher remains disabled by the closed execution gate |
 | Phase 9B.4 AI Usage Accounting & Budget Enforcement | Implemented & CI verified | PR #30; migration `022`; durable request/token reservations, trusted-usage settlement, uncertain reservation retention; not a monetary cap |
-| Phase 9B.5 AI Usage & Reservation Operations | Planned; not started | Operator APIs/UI and audited safe review; no uncertain release or retry |
+| Phase 9B.5.1 Automation Operations Read APIs | Implemented & CI Verified | PR #32; five read-only workspace-scoped endpoints, owner/admin authorization, bounded pagination/filtering, and safe reservation accounting views |
+| Phase 9B.5.2 Safe Operator Actions & Audit | Planned; not started | Pre-submission-only release, uncertain acknowledgement, and append-only audit records; no retry or settlement |
+| Phase 9B.5.3 Operations Frontend | Planned; not started | Operator reservation/run views and safe review controls |
+| Phase 9B.5.4 Validation & Closeout | Planned; not started | Regression, PostgreSQL, E2E, migration, and documentation validation |
 | Phase 10 Automation Observability | Not started | Future roadmap work |
 | Phase 0 live Telegram verification | Partially verified | Manual publish, image/link delivery, and scheduling verified; failure/retry pending |
 | PR #11 CI | Passed | Backend, frontend, and E2E checks completed successfully |

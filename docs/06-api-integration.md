@@ -3,6 +3,13 @@
 **Document Version:** 2.17
 **Last Updated:** 2026-11-24
 
+**2026-12-01 revision (Phase 9B.5.1):** Documented the five read-only,
+workspace-scoped automation operations endpoints, owner/admin authorization,
+bounded deterministic pagination/filtering, and safe reservation/run
+serialization. Reservation release, uncertain review, audit history, and the
+operations UI remain future Phase 9B.5 work. Unattended execution remains
+disabled.
+
 **2026-11-24 revision (Phase 9B.4):** Documented migration `022`, durable AI
 usage reservations, request/token budget admission, trusted-usage settlement,
 and retention of uncertain reservations. `execution_available` remains false;
@@ -48,7 +55,7 @@ never creates Queue items or publishes. See §4.14.
 
 OpenAPI: `/docs` · ReDoc: `/redoc` · Health: `GET /health` · Readiness: `GET /ready` · Worker health: `GET /worker/health`
 
-> **Current Product A contract:** The implementation is a single-operator MVP. PR #30 is merged and Alembic head is `022`. Phase 6B discovery and Phase 7B content preview are explicit operations; Phase 8B Queue preparation, Phase 8C.3 durable runs, and Phase 9B.4 AI request/token accounting are implemented. Unattended execution remains disabled: `WORKSPACE_ACTIVATION_IMPLEMENTED` is false and the runtime Redis latch is required. Phase 9B.5 operator reservation APIs are planned, not implemented. Older Product B sections are historical notes, not available endpoints. Publish providers are `telegram` and `facebook`; Facebook Page credentials are managed server-side and never returned.
+> **Current Product A contract:** The implementation is a single-operator MVP. PR #32 is merged and Alembic head is `022`. Phase 6B discovery and Phase 7B content preview are explicit operations; Phase 8B Queue preparation, Phase 8C.3 durable runs, Phase 9B.4 AI request/token accounting, and Phase 9B.5.1 read-only automation operations are implemented. Unattended execution remains disabled: `WORKSPACE_ACTIVATION_IMPLEMENTED` is false and the runtime Redis latch is required. Phase 9B.5.2–9B.5.4 operator actions, audit, frontend, and closeout are planned, not implemented. Older Product B sections are historical notes, not available endpoints. Publish providers are `telegram` and `facebook`; Facebook Page credentials are managed server-side and never returned.
 
 ### Current provider-aware routes
 
@@ -674,9 +681,10 @@ missing/disabled budget configuration fail closed.
 These are request/token limits, not monetary or USD spending limits. If provider
 usage is incomplete or the outcome may be uncertain, the reservation remains
 held as uncertain; it is not released, automatically retried, or automatically
-reconciled. There is currently no operator run/reservation history API, release
-action, review action, or audit-log API. Those capabilities are planned for
-Phase 9B.5. Workspace policy preferences do not authorize unattended execution.
+reconciled. Phase 9B.5.1 now provides read-only operator run/reservation history
+APIs. There is still no release action, review action, or audit-log API. Those
+capabilities are planned for later Phase 9B.5 subdivisions. Workspace policy
+preferences do not authorize unattended execution.
 
 ### 4.18 AI usage operational reads (Phase 9B.5.1)
 

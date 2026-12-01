@@ -3,7 +3,7 @@
 **Document Version:** 3.6
 **Last Updated:** 2026-11-24
 
-> **Current baseline:** PR #30 is merged at `39343022fb848117eafec722b4b9c0237e242e69`; migration head is `022`. Phase 8B Queue preparation, Phase 8C.3 durable runs, and Phase 9B.4 AI usage reservations are implemented. Unattended execution remains unavailable. Phase 9B.5 operator reservation operations and Phase 10 observability have not started. Controlled live Facebook publishing was operator-verified separately; Telegram failure/retry remains pending. Use [product-a-mvp-roadmap.md](./product-a-mvp-roadmap.md) for canonical phase status.
+> **Current baseline:** PR #32 is merged at `87e121c2807d115caaf2d2d1f77e3647ef489762`; migration head is `022`. Phase 8B Queue preparation, Phase 8C.3 durable runs, Phase 9B.4 AI usage reservations, and Phase 9B.5.1 read-only automation operations APIs are implemented. Unattended execution remains unavailable. Phase 9B.5.2–9B.5.4 and Phase 10 observability have not started. Controlled live Facebook publishing was operator-verified separately; Telegram failure/retry remains pending. Use [product-a-mvp-roadmap.md](./product-a-mvp-roadmap.md) for canonical phase status.
 
 **2026-11-16 revision (Phase 3C.3 closeout):** PR #15 merged the publishing safety
 hardening and regression coverage. Already-published Queue items are rejected inside
@@ -193,10 +193,33 @@ automatic uncertain-request retries, or operator-facing reservation controls.
 
 Budget configuration is disabled or incomplete by default and fails closed.
 `WORKSPACE_ACTIVATION_IMPLEMENTED` remains false, the runtime Redis latch is
-still required, and the execution gate remains closed. Phase 9B.5 is planned
-for workspace-scoped operational visibility, safe review, pre-submission-only
-release, append-only operator audit records, and an operator UI. It has not
-started.
+still required, and the execution gate remains closed. Phase 9B.5.1 provides
+workspace-scoped read-only run, reservation, and current-day accounting views
+for authorized owners and administrators. Reservation release, uncertain review,
+append-only operator audit records, the operations UI, and validation closeout
+remain planned Phase 9B.5 work.
+
+The accepted baseline comparison recorded 552 passed, 4 skipped, 5 failed, and
+6 errored tests before Phase 9B.5.1; the feature branch recorded 564 passed,
+4 skipped, 5 failed, and 6 errored. All eleven failures/errors reproduced on
+the exact baseline, so no new Phase 9B.5.1 regression was identified. GitHub CI
+succeeded using separate backend and PostgreSQL jobs, while the broader local
+suite remains not fully green. The unresolved nodes are:
+
+- `tests/test_automation_ai_budget_postgres.py::test_migration_022_upgrade_downgrade_is_additive`
+- `tests/test_automation_content.py::test_internal_preview_checkpoints_success_before_next_provider_call`
+- `tests/test_event_broadcaster.py::test_subscriber_failure_is_isolated`
+- `tests/test_event_consumer.py::test_invalid_json_is_skipped_and_consumer_continues`
+- `tests/test_event_consumer.py::test_invalid_schema_is_skipped_and_consumer_continues`
+- `tests/test_automation_policy_postgres.py::test_postgres_migration_constraints_and_indexes`
+- `tests/test_automation_policy_postgres.py::test_postgres_concurrent_first_write_is_singleton`
+- `tests/test_automation_policy_postgres.py::test_postgres_concurrent_stale_revision_is_rejected`
+- `tests/test_automation_policy_postgres.py::test_postgres_validation_rollback_keeps_revision_and_filters`
+- `tests/test_automation_policy_postgres.py::test_postgres_destination_deletion_fails_closed[telegram]`
+- `tests/test_automation_policy_postgres.py::test_postgres_destination_deletion_fails_closed[facebook]`
+
+These failures should be remediated before unattended automation activation and
+MVP release; no unrelated fixes are included in this documentation closeout.
 
 ---
 
