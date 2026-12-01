@@ -1,0 +1,131 @@
+from datetime import date, datetime
+from typing import Literal
+from uuid import UUID
+
+from pydantic import BaseModel, Field
+
+PageSize = Field(default=25, ge=1, le=100)
+AutomationRunStatus = Literal[
+    "claimed",
+    "running",
+    "completed",
+    "completed_with_errors",
+    "failed",
+    "missed",
+    "cancelled",
+    "needs_operator_review",
+]
+
+
+class AutomationRunItemRead(BaseModel):
+    id: UUID
+    product_id: UUID | None
+    selection_rank: int
+    status: str
+    generation_state: str
+    generation_started_at: datetime | None
+    generation_completed_at: datetime | None
+    queue_item_id: UUID | None
+    queue_created_at: datetime | None
+    failure_category: str | None
+
+
+class AutomationRunRead(BaseModel):
+    id: UUID
+    workspace_id: UUID
+    policy_id: UUID
+    policy_revision: int
+    local_date: date
+    scheduled_for: datetime
+    status: str
+    started_at: datetime | None
+    completed_at: datetime | None
+    selected_count: int
+    generated_count: int
+    queued_count: int
+    skipped_count: int
+    failed_count: int
+    error_category: str | None
+    item_page: int | None = None
+    item_page_size: int | None = None
+    item_total: int | None = None
+    items: list[AutomationRunItemRead] = Field(default_factory=list)
+
+
+class AutomationRunListResponse(BaseModel):
+    items: list[AutomationRunRead]
+    page: int
+    page_size: int
+    total: int
+
+
+class AutomationReservationRead(BaseModel):
+    id: UUID
+    workspace_id: UUID
+    run_id: UUID
+    run_item_id: UUID
+    product_id: UUID | None
+    provider: str
+    requested_model: str
+    actual_model: str | None
+    workspace_usage_date: date
+    global_usage_date: date
+    status: Literal["reserved", "submitted", "settled", "uncertain", "released"]
+    reserved_tokens: int
+    actual_input_tokens: int | None
+    actual_output_tokens: int | None
+    actual_total_tokens: int | None
+    usage_complete: bool
+    submitted_at: datetime | None
+    settled_at: datetime | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class AutomationReservationListResponse(BaseModel):
+    items: list[AutomationReservationRead]
+    page: int
+    page_size: int
+    total: int
+
+
+class AutomationRunDetailResponse(AutomationRunRead):
+    pass
+
+
+class AutomationBudgetUsage(BaseModel):
+    requests: int
+    tokens: int
+
+
+class AutomationBudgetSummary(BaseModel):
+    workspace_usage_date: date
+    reserved: AutomationBudgetUsage
+    submitted: AutomationBudgetUsage
+    settled: AutomationBudgetUsage
+    uncertain: AutomationBudgetUsage
+    released: AutomationBudgetUsage
+    accounted: AutomationBudgetUsage
+    remaining_workspace_requests: int | None
+    remaining_workspace_tokens: int | None
+    remaining_global_requests: int | None
+    remaining_global_tokens: int | None
+
+
+class AutomationRunQuery(BaseModel):
+    page: int = Field(default=1, ge=1)
+    page_size: int = Field(default=25, ge=1, le=100)
+    status: AutomationRunStatus | None = None
+    created_from: datetime | None = None
+    created_to: datetime | None = None
+    local_date: date | None = None
+
+class AutomationReservationQuery(BaseModel):
+    page: int = Field(default=1, ge=1)
+    page_size: int = Field(default=25, ge=1, le=100)
+    status: Literal["reserved", "submitted", "settled", "uncertain", "released"] | None = None
+    provider: Literal["openai", "gemini"] | None = None
+    model: str | None = Field(default=None, min_length=1, max_length=128)
+    run_id: UUID | None = None
+    created_from: datetime | None = None
+    created_to: datetime | None = None

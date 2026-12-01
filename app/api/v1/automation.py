@@ -1,6 +1,7 @@
 from typing import Annotated
+from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import HttpWorkspaceId
@@ -11,6 +12,15 @@ from app.schemas.automation_content import (
     AutomationContentPreviewResponse,
 )
 from app.schemas.automation_discovery import AutomationDiscoveryPreviewResponse
+from app.schemas.automation_operations import (
+    AutomationBudgetSummary,
+    AutomationReservationListResponse,
+    AutomationReservationQuery,
+    AutomationReservationRead,
+    AutomationRunDetailResponse,
+    AutomationRunListResponse,
+    AutomationRunQuery,
+)
 from app.schemas.automation_policy import AutomationPolicyPatch, AutomationPolicyRead
 from app.schemas.automation_queue import (
     AutomationQueuePrepareRequest,
@@ -18,10 +28,72 @@ from app.schemas.automation_queue import (
 )
 from app.services.automation_content import AutomationContentGenerationService
 from app.services.automation_discovery import AutomationDiscoveryService
+from app.services.automation_operations import AutomationOperationsService
 from app.services.automation_policy import AutomationPolicyService
 from app.services.automation_queue import AutomationQueueService
 
 router = APIRouter()
+
+
+@router.get("/runs", response_model=AutomationRunListResponse)
+async def list_automation_runs(
+    current_user: CurrentUser,
+    workspace_id: HttpWorkspaceId,
+    query: Annotated[AutomationRunQuery, Depends()],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    return await AutomationOperationsService(db).list_runs(current_user, workspace_id, query)
+
+
+@router.get("/runs/{run_id}", response_model=AutomationRunDetailResponse)
+async def get_automation_run(
+    run_id: UUID,
+    current_user: CurrentUser,
+    workspace_id: HttpWorkspaceId,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    item_page: int = Query(1, ge=1),
+    item_page_size: int = Query(25, ge=1, le=100),
+):
+    return await AutomationOperationsService(db).get_run(
+        current_user,
+        workspace_id,
+        run_id,
+        item_page=item_page,
+        item_page_size=item_page_size,
+    )
+
+
+@router.get("/ai-reservations", response_model=AutomationReservationListResponse)
+async def list_automation_reservations(
+    current_user: CurrentUser,
+    workspace_id: HttpWorkspaceId,
+    query: Annotated[AutomationReservationQuery, Depends()],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    return await AutomationOperationsService(db).list_reservations(
+        current_user, workspace_id, query
+    )
+
+
+@router.get("/ai-reservations/{reservation_id}", response_model=AutomationReservationRead)
+async def get_automation_reservation(
+    reservation_id: UUID,
+    current_user: CurrentUser,
+    workspace_id: HttpWorkspaceId,
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    return await AutomationOperationsService(db).get_reservation(
+        current_user, workspace_id, reservation_id
+    )
+
+
+@router.get("/ai-budget/summary", response_model=AutomationBudgetSummary)
+async def get_automation_budget_summary(
+    current_user: CurrentUser,
+    workspace_id: HttpWorkspaceId,
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    return await AutomationOperationsService(db).budget_summary(current_user, workspace_id)
 
 
 @router.post(
