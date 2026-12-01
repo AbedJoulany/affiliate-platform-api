@@ -678,6 +678,31 @@ reconciled. There is currently no operator run/reservation history API, release
 action, review action, or audit-log API. Those capabilities are planned for
 Phase 9B.5. Workspace policy preferences do not authorize unattended execution.
 
+### 4.18 AI usage operational reads (Phase 9B.5.1)
+
+Phase 9B.5.1 adds read-only, workspace-scoped operational endpoints for global
+administrators and active workspace owners:
+
+- `GET /automation/runs` and `GET /automation/runs/{run_id}` expose bounded run
+  history, safe counts, statuses, and paginated run-item checkpoints.
+- `GET /automation/ai-reservations` and
+  `GET /automation/ai-reservations/{reservation_id}` expose reservation state,
+  provider/model identifiers, reserved tokens, and trusted usage metadata.
+- `GET /automation/ai-budget/summary` reports the current workspace accounting
+  day by reservation state. Remaining capacity is `null` when it cannot be
+  calculated exactly.
+
+List responses default to 25 records and cap pages at 100. Results are
+deterministically ordered with a UUID tie-breaker. Date filters use inclusive
+UTC-aware timestamps; invalid ranges are rejected. Resource lookups remain
+workspace-scoped and use non-disclosing not-found responses.
+
+The read APIs do not expose provider submission identifiers, lease ownership,
+credentials, raw provider payloads, generated content, or raw provider errors.
+They do not modify reservations or runs, invoke AI/Celery/Queue/publishing, or
+change the closed automation execution gate. Reservation release, uncertain
+review, audit history, and the operations UI remain later Phase 9B.5 work.
+
 ---
 
 ## 5. View → Contract Mapping
