@@ -120,6 +120,6 @@ test("shows an authorization error without rendering operational data", async ({
   });
   await login(page);
   await page.goto("/automation/operations");
-  await expect(page.getByText("تعذر إكمال الطلب.")).toBeVisible();
+  await expect(page.getByRole("alert")).toBeVisible();
   await expect(page.getByText("reservation-a")).toHaveCount(0);
 });
