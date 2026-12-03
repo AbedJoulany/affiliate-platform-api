@@ -29,6 +29,11 @@ class AutomationAIUsageReservation(Base, UUIDPrimaryKeyMixin, TimestampMixin):
             "provider_submission_id",
             name="uq_automation_ai_usage_submission",
         ),
+        UniqueConstraint(
+            "workspace_id",
+            "id",
+            name="uq_automation_ai_usage_workspace_id",
+        ),
         CheckConstraint(
             "status IN ('reserved', 'submitted', 'settled', 'uncertain', 'released')",
             name="ck_automation_ai_usage_status",
@@ -95,3 +100,8 @@ class AutomationAIUsageReservation(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     workspace = relationship("Workspace")
     run = relationship("AutomationRun")
     run_item = relationship("AutomationRunItem")
+    review = relationship(
+        "AutomationAIReservationReview",
+        back_populates="reservation",
+        uselist=False,
+    )

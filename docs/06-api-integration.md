@@ -1,14 +1,17 @@
 # API Integration Guide
 
 **Document Version:** 2.17
-**Last Updated:** 2026-11-24
+**Last Updated:** 2026-12-03
+
+**2026-12-03 revision (Phase 9B.5.2):** Documented the pending safe
+operator-action branch: pre-submission reservation release, uncertain review
+metadata, and workspace-scoped audit history. These changes are not merged;
+the execution gate remains closed.
 
 **2026-12-01 revision (Phase 9B.5.1):** Documented the five read-only,
 workspace-scoped automation operations endpoints, owner/admin authorization,
 bounded deterministic pagination/filtering, and safe reservation/run
-serialization. Reservation release, uncertain review, audit history, and the
-operations UI remain future Phase 9B.5 work. Unattended execution remains
-disabled.
+serialization. Unattended execution remains disabled.
 
 **2026-11-24 revision (Phase 9B.4):** Documented migration `022`, durable AI
 usage reservations, request/token budget admission, trusted-usage settlement,
@@ -55,7 +58,7 @@ never creates Queue items or publishes. See §4.14.
 
 OpenAPI: `/docs` · ReDoc: `/redoc` · Health: `GET /health` · Readiness: `GET /ready` · Worker health: `GET /worker/health`
 
-> **Current Product A contract:** The implementation is a single-operator MVP. PR #32 is merged and Alembic head is `022`. Phase 6B discovery and Phase 7B content preview are explicit operations; Phase 8B Queue preparation, Phase 8C.3 durable runs, Phase 9B.4 AI request/token accounting, and Phase 9B.5.1 read-only automation operations are implemented. Unattended execution remains disabled: `WORKSPACE_ACTIVATION_IMPLEMENTED` is false and the runtime Redis latch is required. Phase 9B.5.2–9B.5.4 operator actions, audit, frontend, and closeout are planned, not implemented. Older Product B sections are historical notes, not available endpoints. Publish providers are `telegram` and `facebook`; Facebook Page credentials are managed server-side and never returned.
+> **Current Product A contract:** The implementation is a single-operator MVP. PR #33 is merged and Alembic head is `022` on main. Phase 6B discovery and Phase 7B content preview are explicit operations; Phase 8B Queue preparation, Phase 8C.3 durable runs, Phase 9B.4 AI request/token accounting, and Phase 9B.5.1 read-only automation operations are implemented. Phase 9B.5.2 safe operator actions/audit are implemented only on the current unmerged branch and add migration `023`. Unattended execution remains disabled: `WORKSPACE_ACTIVATION_IMPLEMENTED` is false and the runtime Redis latch is required. Phase 9B.5.3 frontend and Phase 9B.5.4 closeout remain pending. Older Product B sections are historical notes, not available endpoints. Publish providers are `telegram` and `facebook`; Facebook Page credentials are managed server-side and never returned.
 
 ### Current provider-aware routes
 
@@ -682,9 +685,7 @@ These are request/token limits, not monetary or USD spending limits. If provider
 usage is incomplete or the outcome may be uncertain, the reservation remains
 held as uncertain; it is not released, automatically retried, or automatically
 reconciled. Phase 9B.5.1 now provides read-only operator run/reservation history
-APIs. There is still no release action, review action, or audit-log API. Those
-capabilities are planned for later Phase 9B.5 subdivisions. Workspace policy
-preferences do not authorize unattended execution.
+APIs. Workspace policy preferences do not authorize unattended execution.
 
 ### 4.18 AI usage operational reads (Phase 9B.5.1)
 
@@ -709,7 +710,40 @@ The read APIs do not expose provider submission identifiers, lease ownership,
 credentials, raw provider payloads, generated content, or raw provider errors.
 They do not modify reservations or runs, invoke AI/Celery/Queue/publishing, or
 change the closed automation execution gate. Reservation release, uncertain
-review, audit history, and the operations UI remain later Phase 9B.5 work.
+review, and audit history are implemented on the current Phase 9B.5.2 branch;
+the operations UI and validation closeout remain later Phase 9B.5 work.
+
+### 4.19 Safe operator actions and audit (Phase 9B.5.2, pending merge)
+
+The Phase 9B.5.2 branch adds owner/admin-only, workspace-scoped actions:
+
+- `POST /automation/ai-reservations/{reservation_id}/release` releases a
+  reservation only when the locked row is still `reserved` and has no submitted
+  timestamp. Submitted, settled, uncertain, and already released reservations
+  return a deterministic conflict; no replacement reservation is created.
+- `POST /automation/ai-reservations/{reservation_id}/review` records bounded
+  operator review metadata for an `uncertain` reservation without changing its
+  accounting status, tokens, retry behavior, or provider state. Repeating the
+  same review is idempotent; conflicting notes return `409`.
+- `GET /automation/audit-events` returns bounded, deterministic,
+  workspace-scoped successful operator-action history. The MVP audit table
+  records successful actions only; rejected actions are not exposed as audit
+  events.
+
+Successful state changes and their audit records are committed in one database
+transaction. Reservation-row locking makes release and submission conditional
+transitions mutually exclusive; the internal provider checkpoint also verifies
+the active run lease before marking a reservation submitted. These endpoints do
+not call AI, Queue, Celery, or publishing providers. Audit behavior is
+application-level append-only; database superusers are outside this guarantee.
+Migration `023` adds the review and operator-audit tables. Composite
+workspace/reservation foreign keys prevent either table from naming a
+reservation owned by another workspace. Their `RESTRICT` relationships retain
+review/audit history by blocking deletion of referenced workspaces, actors, or
+reservations. The execution gate
+remains closed. Downgrading from `023` removes newly recorded review and audit
+rows; it does not alter the existing reservation records. This branch is not
+evidence that Phase 9B.5.2 has merged.
 
 ---
 

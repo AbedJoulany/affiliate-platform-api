@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models.automation_ai_usage import AutomationAIUsageReservation
+from app.models.automation_operations import AutomationOperatorAuditEvent
 from app.models.automation_run import AutomationRun, AutomationRunItem
 from app.models.workspace_settings import WorkspaceSettings
 
@@ -103,7 +104,10 @@ class AutomationOperationsRepository:
         )
         result = await self.session.execute(
             select(AutomationAIUsageReservation)
-            .options(selectinload(AutomationAIUsageReservation.run_item))
+            .options(
+                selectinload(AutomationAIUsageReservation.run_item),
+                selectinload(AutomationAIUsageReservation.review),
+            )
             .join(AutomationRun, AutomationRun.id == AutomationAIUsageReservation.run_id)
             .join(
                 AutomationRunItem,
@@ -124,7 +128,8 @@ class AutomationOperationsRepository:
     ) -> AutomationAIUsageReservation | None:
         return await self.session.scalar(
             select(AutomationAIUsageReservation).options(
-                selectinload(AutomationAIUsageReservation.run_item)
+                selectinload(AutomationAIUsageReservation.run_item),
+                selectinload(AutomationAIUsageReservation.review),
             ).join(AutomationRun, AutomationRun.id == AutomationAIUsageReservation.run_id)
             .join(
                 AutomationRunItem,
@@ -137,6 +142,86 @@ class AutomationOperationsRepository:
                 AutomationRunItem.run_id == AutomationAIUsageReservation.run_id,
             )
         )
+
+    async def lock_reservation_for_action(
+        self, workspace_id: UUID, reservation_id: UUID
+    ) -> AutomationAIUsageReservation | None:
+        result = await self.session.execute(
+            select(AutomationAIUsageReservation)
+            .options(
+                selectinload(AutomationAIUsageReservation.run_item),
+                selectinload(AutomationAIUsageReservation.review),
+            )
+            .join(AutomationRun, AutomationRun.id == AutomationAIUsageReservation.run_id)
+            .join(
+                AutomationRunItem,
+                AutomationRunItem.id == AutomationAIUsageReservation.run_item_id,
+            )
+            .where(
+                AutomationAIUsageReservation.id == reservation_id,
+                AutomationAIUsageReservation.workspace_id == workspace_id,
+                AutomationRun.workspace_id == workspace_id,
+                AutomationRunItem.run_id == AutomationAIUsageReservation.run_id,
+            )
+            .with_for_update()
+        )
+        return result.scalar_one_or_none()
+
+    async def get_successful_action(
+        self, workspace_id: UUID, reservation_id: UUID, action: str
+    ) -> AutomationOperatorAuditEvent | None:
+        return await self.session.scalar(
+            select(AutomationOperatorAuditEvent).where(
+                AutomationOperatorAuditEvent.workspace_id == workspace_id,
+                AutomationOperatorAuditEvent.target_reservation_id == reservation_id,
+                AutomationOperatorAuditEvent.action == action,
+                AutomationOperatorAuditEvent.outcome == "succeeded",
+            )
+        )
+
+    async def get_by_idempotency_key(
+        self, workspace_id: UUID, idempotency_key: str
+    ) -> AutomationOperatorAuditEvent | None:
+        return await self.session.scalar(
+            select(AutomationOperatorAuditEvent).where(
+                AutomationOperatorAuditEvent.workspace_id == workspace_id,
+                AutomationOperatorAuditEvent.idempotency_key == idempotency_key,
+            )
+        )
+
+    async def list_audit_events(self, workspace_id: UUID, query):
+        filters = [AutomationOperatorAuditEvent.workspace_id == workspace_id]
+        if query.action:
+            filters.append(AutomationOperatorAuditEvent.action == query.action)
+        if query.outcome:
+            filters.append(AutomationOperatorAuditEvent.outcome == query.outcome)
+        if query.target_reservation_id:
+            filters.append(
+                AutomationOperatorAuditEvent.target_reservation_id == query.target_reservation_id
+            )
+        if query.created_from:
+            filters.append(AutomationOperatorAuditEvent.occurred_at >= query.created_from)
+        if query.created_to:
+            filters.append(AutomationOperatorAuditEvent.occurred_at <= query.created_to)
+        total = int(
+            (
+                await self.session.scalar(
+                    select(func.count(AutomationOperatorAuditEvent.id)).where(*filters)
+                )
+            )
+            or 0
+        )
+        result = await self.session.execute(
+            select(AutomationOperatorAuditEvent)
+            .where(*filters)
+            .order_by(
+                AutomationOperatorAuditEvent.occurred_at.desc(),
+                AutomationOperatorAuditEvent.id.desc(),
+            )
+            .offset((query.page - 1) * query.page_size)
+            .limit(query.page_size)
+        )
+        return list(result.scalars().all()), total
 
     async def get_workspace_timezone(self, workspace_id: UUID) -> str:
         return (

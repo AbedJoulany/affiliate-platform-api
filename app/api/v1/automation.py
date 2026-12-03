@@ -13,10 +13,14 @@ from app.schemas.automation_content import (
 )
 from app.schemas.automation_discovery import AutomationDiscoveryPreviewResponse
 from app.schemas.automation_operations import (
+    AutomationAuditEventListResponse,
+    AutomationAuditEventQuery,
     AutomationBudgetSummary,
+    AutomationReservationActionRequest,
     AutomationReservationListResponse,
     AutomationReservationQuery,
     AutomationReservationRead,
+    AutomationReservationReviewRequest,
     AutomationRunDetailResponse,
     AutomationRunListResponse,
     AutomationRunQuery,
@@ -84,6 +88,50 @@ async def get_automation_reservation(
 ):
     return await AutomationOperationsService(db).get_reservation(
         current_user, workspace_id, reservation_id
+    )
+
+
+@router.post(
+    "/ai-reservations/{reservation_id}/release",
+    response_model=AutomationReservationRead,
+)
+async def release_automation_reservation(
+    reservation_id: UUID,
+    payload: AutomationReservationActionRequest,
+    current_user: CurrentUser,
+    workspace_id: HttpWorkspaceId,
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    return await AutomationOperationsService(db).release_reservation(
+        current_user, workspace_id, reservation_id, payload
+    )
+
+
+@router.post(
+    "/ai-reservations/{reservation_id}/review",
+    response_model=AutomationReservationRead,
+)
+async def review_automation_reservation(
+    reservation_id: UUID,
+    payload: AutomationReservationReviewRequest,
+    current_user: CurrentUser,
+    workspace_id: HttpWorkspaceId,
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    return await AutomationOperationsService(db).review_reservation(
+        current_user, workspace_id, reservation_id, payload
+    )
+
+
+@router.get("/audit-events", response_model=AutomationAuditEventListResponse)
+async def list_automation_audit_events(
+    current_user: CurrentUser,
+    workspace_id: HttpWorkspaceId,
+    query: Annotated[AutomationAuditEventQuery, Depends()],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    return await AutomationOperationsService(db).list_audit_events(
+        current_user, workspace_id, query
     )
 
 

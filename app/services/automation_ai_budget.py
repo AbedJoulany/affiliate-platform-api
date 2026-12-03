@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.ai.usage import MODEL_TOKEN_BOUNDS, ModelTokenBounds, ProviderUsage
 from app.core.config import Settings, get_settings
 from app.models.automation_ai_usage import AutomationAIUsageReservation
+from app.models.automation_run import AutomationRun
 from app.services.automation_scheduling import SchedulingError, resolve_timezone
 
 
@@ -117,7 +118,7 @@ class AutomationAIBudgetService:
             .where(AutomationAIUsageReservation.run_item_id == run_item_id)
             .with_for_update()
         )
-        if existing is not None and existing.status != "released":
+        if existing is not None:
             await self.session.rollback()
             raise DuplicateAutomationAISubmission("ai_submission_already_reserved")
 
@@ -171,10 +172,30 @@ class AutomationAIBudgetService:
             raise DuplicateAutomationAISubmission("ai_submission_already_reserved") from exc
         return reservation_id
 
-    async def mark_submitted(self, reservation_id: UUID) -> bool:
+    async def mark_submitted(
+        self,
+        reservation_id: UUID,
+        *,
+        run_id: UUID | None = None,
+        lease_owner: str | None = None,
+    ) -> bool:
+        criteria = [
+            AutomationAIUsageReservation.provider_submission_id == reservation_id,
+        ]
+        if run_id is not None:
+            criteria.append(AutomationAIUsageReservation.run_id == run_id)
+        if lease_owner is not None:
+            criteria.extend(
+                [
+                    AutomationRun.lease_owner == lease_owner,
+                    AutomationRun.lease_expires_at > datetime.now(UTC),
+                    AutomationRun.status == "running",
+                ]
+            )
         reservation = await self.session.scalar(
             select(AutomationAIUsageReservation)
-            .where(AutomationAIUsageReservation.provider_submission_id == reservation_id)
+            .join(AutomationRun, AutomationRun.id == AutomationAIUsageReservation.run_id)
+            .where(*criteria)
             .with_for_update()
         )
         if reservation is None or reservation.status != "reserved":
@@ -234,16 +255,21 @@ class AutomationAIBudgetService:
         await self.session.commit()
 
     async def release_before_submission(self, reservation_id: UUID) -> bool:
-        result = await self.session.execute(
-            update(AutomationAIUsageReservation)
+        reservation = await self.session.scalar(
+            select(AutomationAIUsageReservation)
             .where(
                 AutomationAIUsageReservation.provider_submission_id == reservation_id,
                 AutomationAIUsageReservation.status == "reserved",
+                AutomationAIUsageReservation.submitted_at.is_(None),
             )
-            .values(status="released")
+            .with_for_update()
         )
+        if reservation is None:
+            await self.session.rollback()
+            return False
+        reservation.status = "released"
         await self.session.commit()
-        return result.rowcount == 1
+        return True
 
     async def recover_interrupted_run(
         self,

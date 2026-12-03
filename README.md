@@ -224,9 +224,11 @@ alembic revision --autogenerate -m "description"
 alembic upgrade head
 ```
 
-The current migration head is `022` (Phase 9B.4 AI usage reservations). Historical
-migrations `001–022` must not be edited; new schema changes require a later additive
-migration and verified downgrade path.
+The main-branch migration head is `022` (Phase 9B.4 AI usage reservations). The
+Phase 9B.5.2 feature branch adds pending migration `023` for reservation reviews
+and operator audit events; it is not part of main until separately merged.
+Historical migrations `001–022` must not be edited; new schema changes require a
+later additive migration and verified downgrade path.
 
 ## Tests
 

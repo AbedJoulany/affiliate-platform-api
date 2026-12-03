@@ -4,21 +4,30 @@ from zoneinfo import ZoneInfoNotFoundError
 
 from app.auth.models import User
 from app.core.enums import UserRole, WorkspaceMembershipRole
+from app.models.automation_operations import (
+    AutomationAIReservationReview,
+    AutomationOperatorAuditEvent,
+)
 from app.repositories.automation_operations import AutomationOperationsRepository
 from app.repositories.workspace import WorkspaceMembershipRepository
 from app.schemas.automation_operations import (
+    AutomationAuditEventListResponse,
+    AutomationAuditEventQuery,
+    AutomationAuditEventRead,
     AutomationBudgetSummary,
     AutomationBudgetUsage,
+    AutomationReservationActionRequest,
     AutomationReservationListResponse,
     AutomationReservationQuery,
     AutomationReservationRead,
+    AutomationReservationReviewRequest,
     AutomationRunDetailResponse,
     AutomationRunListResponse,
     AutomationRunQuery,
     AutomationRunRead,
 )
 from app.services.automation_scheduling import SchedulingError, resolve_timezone
-from app.services.exceptions import ForbiddenError, NotFoundError, ValidationError
+from app.services.exceptions import ConflictError, ForbiddenError, NotFoundError, ValidationError
 
 
 class AutomationOperationsService:
@@ -87,6 +96,183 @@ class AutomationOperationsService:
         if item is None:
             raise NotFoundError("AI reservation not found")
         return self._reservation_read(item)
+
+    async def release_reservation(
+        self,
+        user: User,
+        workspace_id: UUID,
+        reservation_id: UUID,
+        payload: AutomationReservationActionRequest,
+    ):
+        await self._authorize(user, workspace_id)
+        reason = self._clean_reason(payload.reason)
+        reservation = await self.repository.lock_reservation_for_action(
+            workspace_id, reservation_id
+        )
+        if reservation is None:
+            raise NotFoundError("AI reservation not found")
+        existing_key = await self._check_idempotency(workspace_id, payload.idempotency_key)
+        if existing_key is not None:
+            if (
+                existing_key.target_reservation_id != reservation_id
+                or existing_key.action != "reservation_release"
+            ):
+                raise ConflictError("idempotency_key_conflict")
+            if existing_key.reason != reason:
+                raise ConflictError("idempotency_key_conflict")
+            return self._reservation_read(reservation)
+        if reservation.status == "released":
+            existing = await self.repository.get_successful_action(
+                workspace_id, reservation_id, "reservation_release"
+            )
+            if existing is not None:
+                return self._reservation_read(reservation)
+            raise ConflictError("reservation_already_released")
+        if reservation.status != "reserved" or reservation.submitted_at is not None:
+            raise ConflictError("reservation_not_releasable")
+        now = datetime.now(UTC)
+        try:
+            reservation.status = "released"
+            self.repository.session.add(
+                AutomationOperatorAuditEvent(
+                    workspace_id=workspace_id,
+                    actor_id=user.id,
+                    action="reservation_release",
+                    target_reservation_id=reservation_id,
+                    occurred_at=now,
+                    outcome="succeeded",
+                    reason=reason,
+                    before_status="reserved",
+                    after_status="released",
+                    logical_key=f"reservation:{reservation_id}:release",
+                    idempotency_key=payload.idempotency_key,
+                )
+            )
+            await self._commit_action()
+        except Exception:
+            await self.repository.session.rollback()
+            raise
+        refreshed = await self.repository.get_reservation(workspace_id, reservation_id)
+        if refreshed is None:
+            raise NotFoundError("AI reservation not found")
+        return self._reservation_read(refreshed)
+
+    async def review_reservation(
+        self,
+        user: User,
+        workspace_id: UUID,
+        reservation_id: UUID,
+        payload: AutomationReservationReviewRequest,
+    ):
+        await self._authorize(user, workspace_id)
+        note = self._clean_note(payload.note)
+        reservation = await self.repository.lock_reservation_for_action(
+            workspace_id, reservation_id
+        )
+        if reservation is None:
+            raise NotFoundError("AI reservation not found")
+        existing_key = await self._check_idempotency(workspace_id, payload.idempotency_key)
+        if existing_key is not None:
+            if (
+                existing_key.target_reservation_id != reservation_id
+                or existing_key.action != "reservation_review"
+            ):
+                raise ConflictError("idempotency_key_conflict")
+            if reservation.review is None or reservation.review.review_note != note:
+                raise ConflictError("idempotency_key_conflict")
+            return self._reservation_read(reservation)
+        if reservation.review is not None:
+            if reservation.review.review_note == note:
+                return self._reservation_read(reservation)
+            raise ConflictError("reservation_review_conflict")
+        if reservation.status != "uncertain":
+            raise ConflictError("reservation_not_reviewable")
+        now = datetime.now(UTC)
+        try:
+            reservation.review = AutomationAIReservationReview(
+                workspace_id=workspace_id,
+                reservation_id=reservation_id,
+                reviewed_by_id=user.id,
+                reviewed_at=now,
+                review_note=note,
+            )
+            self.repository.session.add(
+                AutomationOperatorAuditEvent(
+                    workspace_id=workspace_id,
+                    actor_id=user.id,
+                    action="reservation_review",
+                    target_reservation_id=reservation_id,
+                    occurred_at=now,
+                    outcome="succeeded",
+                    reason="operator_review_acknowledged",
+                    before_status="uncertain",
+                    after_status="uncertain",
+                    logical_key=f"reservation:{reservation_id}:review",
+                    idempotency_key=payload.idempotency_key,
+                )
+            )
+            await self._commit_action()
+        except Exception:
+            await self.repository.session.rollback()
+            raise
+        refreshed = await self.repository.get_reservation(workspace_id, reservation_id)
+        if refreshed is None:
+            raise NotFoundError("AI reservation not found")
+        return self._reservation_read(refreshed)
+
+    async def list_audit_events(
+        self, user: User, workspace_id: UUID, query: AutomationAuditEventQuery
+    ):
+        await self._authorize(user, workspace_id)
+        self._validate_date_range(query.created_from, query.created_to)
+        events, total = await self.repository.list_audit_events(workspace_id, query)
+        return AutomationAuditEventListResponse(
+            items=[
+                AutomationAuditEventRead(
+                    id=event.id,
+                    workspace_id=event.workspace_id,
+                    actor_id=event.actor_id,
+                    action=event.action,
+                    target_reservation_id=event.target_reservation_id,
+                    occurred_at=event.occurred_at,
+                    outcome=event.outcome,
+                    reason=event.reason,
+                    before_status=event.before_status,
+                    after_status=event.after_status,
+                    idempotency_key=event.idempotency_key,
+                )
+                for event in events
+            ],
+            page=query.page,
+            page_size=query.page_size,
+            total=total,
+        )
+
+    async def _check_idempotency(self, workspace_id: UUID, key: str | None):
+        if not key:
+            return None
+        return await self.repository.get_by_idempotency_key(workspace_id, key)
+
+    async def _commit_action(self) -> None:
+        try:
+            await self.repository.session.commit()
+        except Exception:
+            await self.repository.session.rollback()
+            raise
+
+    @staticmethod
+    def _clean_reason(reason: str) -> str:
+        cleaned = reason.strip()
+        if not cleaned:
+            raise ValidationError("reason must not be blank")
+        return cleaned
+
+    @staticmethod
+    def _clean_note(note: str | None) -> str | None:
+        if note is None:
+            return None
+        cleaned = note.strip()
+        return cleaned or None
 
     async def budget_summary(self, user: User, workspace_id: UUID) -> AutomationBudgetSummary:
         await self._authorize(user, workspace_id)
@@ -181,6 +367,9 @@ class AutomationOperationsService:
             settled_at=item.settled_at,
             created_at=item.created_at,
             updated_at=item.updated_at,
+            reviewed_by_id=getattr(item.review, "reviewed_by_id", None),
+            reviewed_at=getattr(item.review, "reviewed_at", None),
+            review_note=getattr(item.review, "review_note", None),
         )
 
     @staticmethod
