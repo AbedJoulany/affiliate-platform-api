@@ -7,6 +7,7 @@ import { useTheme } from "next-themes";
 import {
   Bot,
   BrainCircuit,
+  ClipboardList,
   ChevronLeft,
   ChevronRight,
   Compass,
@@ -33,6 +34,7 @@ const navigation = [
   { label: "قائمة النشر", href: "/queue", icon: Radio },
   { label: "القنوات", href: "/channels", icon: Bot },
   { label: "إعدادات الأتمتة", href: "/automation/settings", icon: Settings },
+  { label: "عمليات الأتمتة", href: "/automation/operations", icon: ClipboardList },
   { label: "الإعدادات", href: "/settings", icon: Settings },
 ] as const;
 
