@@ -69,7 +69,7 @@ test("shows uncertain review without activation or provider calls", async ({ pag
   await page.goto("/automation/operations");
   await expect(page.getByText("التشغيل التلقائي غير متاح")).toBeVisible();
   await page.getByRole("tab", { name: "الحجوزات" }).click();
-  await expect(page.getByText("غير مؤكد")).toBeVisible();
+  await expect(page.getByRole("table").getByText("غير مؤكد")).toBeVisible();
   await page.getByRole("button", { name: "مراجعة" }).click();
   await expect(page.getByText(/قد يكون الإرسال قد حدث/)).toBeVisible();
   await expect(page.getByRole("button", { name: /تشغيل|نشر|إعادة محاولة/ })).toHaveCount(0);
@@ -120,6 +120,6 @@ test("shows an authorization error without rendering operational data", async ({
   });
   await login(page);
   await page.goto("/automation/operations");
-  await expect(page.getByText("تعذر تحميل عمليات الأتمتة.")).toBeVisible();
+  await expect(page.getByText("تعذر إكمال الطلب.")).toBeVisible();
   await expect(page.getByText("reservation-a")).toHaveCount(0);
 });
