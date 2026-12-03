@@ -10,13 +10,13 @@ Later automation reuses existing services: `Discovery → Recommendation → AIC
 
 ## Current baseline and status
 
-- Verified baseline: PR #30 (Phase 9B.4) merged at `39343022fb848117eafec722b4b9c0237e242e69`; Alembic head is `022`.
+- Verified baseline: PR #32 (Phase 9B.5.1) merged at `87e121c2807d115caaf2d2d1f77e3647ef489762`; Alembic head is `022`.
 - **Phase 0 is partially verified:** manual Telegram publishing, image/affiliate-link delivery, and scheduling were operator-verified; controlled live failure/retry verification remains pending.
-- Phase 3A Page connection, Phase 3B Facebook publishing backend, Phase 3C.1 frontend destination selection, Phase 3C.2 Queue Display & Safe Ambiguous Retry, Phase 3C.3 publishing safety/live validation, Phase 4 Operational Dashboard, Phase 5B/5C Automation Configuration, Phase 6B discovery, Phase 7B content preview, Phase 8B Queue preparation, Phase 8C.3 disabled orchestration, and Phase 9B.4 AI usage accounting are implemented and merged. Phase 9B.5 operator reservation operations and Phase 10 observability are planned, not started.
+- Phase 3A Page connection, Phase 3B Facebook publishing backend, Phase 3C.1 frontend destination selection, Phase 3C.2 Queue Display & Safe Ambiguous Retry, Phase 3C.3 publishing safety/live validation, Phase 4 Operational Dashboard, Phase 5B/5C Automation Configuration, Phase 6B discovery, Phase 7B content preview, Phase 8B Queue preparation, Phase 8C.3 disabled orchestration, Phase 9B.4 AI usage accounting, and Phase 9B.5.1 workspace-scoped automation operations read APIs are implemented and merged. Phase 9B.5.2 safe operator actions/audit, Phase 9B.5.3 operations frontend, Phase 9B.5.4 validation closeout, and Phase 10 observability are planned, not started.
 - Facebook uses manual Page ID + Page Access Token connection for this MVP. OAuth and Facebook Login are deferred.
 - Controlled live Facebook text, image, and scheduled publishing were operator-verified before PR #15; do not treat mocked tests or CI as live provider evidence. Strict exactly-once delivery is not claimed.
 - Phase 9B.4 adds durable AI usage reservations and request/token budget admission for internal orchestration. It is not a USD spending cap and does not provide operator reservation APIs or audit history. Uncertain submissions retain reservations and are not automatically retried or reconciled.
-- Phase 9B.5 and Phase 10 have not started. `WORKSPACE_ACTIVATION_IMPLEMENTED` remains false; the execution gate and Redis latch remain closed. Workspace preferences do not authorize unattended execution.
+- Phase 9B.5.1 is read-only and does not provide release, review, audit, or frontend operations. Later Phase 9B.5 subdivisions and Phase 10 have not started. `WORKSPACE_ACTIVATION_IMPLEMENTED` remains false; the execution gate and Redis latch remain closed. Workspace preferences do not authorize unattended execution.
 - Current Alembic head is `022`; historical migrations `001–022` are protected unless a later migration is explicitly approved.
 - Before beginning work, check the actual branch, HEAD, working tree, migrations, and tests. Do not assume this status note is forever current.
 
