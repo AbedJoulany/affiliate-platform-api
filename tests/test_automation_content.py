@@ -686,7 +686,7 @@ async def test_internal_preview_checkpoints_success_before_next_provider_call(cl
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("failure_point", ["configuration", "admission"])
+@pytest.mark.parametrize("failure_point", ["configuration", "admission", "submission"])
 async def test_unconfigured_or_exhausted_budget_prevents_provider_submission(
     monkeypatch, failure_point
 ):
@@ -715,10 +715,18 @@ async def test_unconfigured_or_exhausted_budget_prevents_provider_submission(
             return SimpleNamespace(output_token_limit=512)
 
         async def reserve(self, **_kwargs):
+            if failure_point == "submission":
+                return uuid4()
             from app.services.automation_ai_budget import AutomationAIBudgetExhausted
 
             await self.session.rollback()
             raise AutomationAIBudgetExhausted("ai_daily_budget_exhausted")
+
+        async def mark_submitted(self, _reservation_id):
+            return failure_point != "submission"
+
+        async def release_before_submission(self, _reservation_id):
+            return True
 
     class Provider:
         name = "openai"

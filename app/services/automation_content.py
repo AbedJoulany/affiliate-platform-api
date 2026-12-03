@@ -151,6 +151,7 @@ class AutomationContentGenerationService:
         on_generation_started: Callable[[UUID], Awaitable[None]],
         on_before_provider_submission: Callable[[UUID], Awaitable[None]],
         on_generation_succeeded: Callable[[AutomationContentProductResult], Awaitable[None]],
+        run_lease_owner: str | None = None,
     ) -> AutomationContentPreviewResponse:
         """Internal path for a validated durable run; no synthetic user is used."""
         return await self._preview(
@@ -163,6 +164,7 @@ class AutomationContentGenerationService:
             on_generation_started=on_generation_started,
             on_before_provider_submission=on_before_provider_submission,
             on_generation_succeeded=on_generation_succeeded,
+            run_lease_owner=run_lease_owner,
         )
 
     async def _preview(
@@ -176,6 +178,7 @@ class AutomationContentGenerationService:
         on_selected: Callable[[list[Any]], Awaitable[None]] | None = None,
         on_generation_started: Callable[[UUID], Awaitable[None]] | None = None,
         on_before_provider_submission: Callable[[UUID], Awaitable[None]] | None = None,
+        run_lease_owner: str | None = None,
         on_generation_succeeded: (
             Callable[[AutomationContentProductResult], Awaitable[None]] | None
         ) = None,
@@ -356,10 +359,15 @@ class AutomationContentGenerationService:
                                     claim,
                                 )
                             remaining = self._remaining_seconds(claim)
-                            if not await self._await_with_deadline(
-                                budget_service.mark_submitted(reservation_id),
-                                claim,
-                            ):
+                            if run_lease_owner is None:
+                                mark_submitted = budget_service.mark_submitted(reservation_id)
+                            else:
+                                mark_submitted = budget_service.mark_submitted(
+                                    reservation_id,
+                                    run_id=run_id,
+                                    lease_owner=run_lease_owner,
+                                )
+                            if not await self._await_with_deadline(mark_submitted, claim):
                                 await budget_service.release_before_submission(reservation_id)
                                 results.append(
                                     self._result(

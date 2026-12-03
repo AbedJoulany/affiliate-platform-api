@@ -1,9 +1,9 @@
 # Production Readiness and Release Runbook
 
 **Document Version:** 3.6
-**Last Updated:** 2026-11-24
+**Last Updated:** 2026-12-03
 
-> **Current baseline:** PR #32 is merged at `87e121c2807d115caaf2d2d1f77e3647ef489762`; migration head is `022`. Phase 8B Queue preparation, Phase 8C.3 durable runs, Phase 9B.4 AI usage reservations, and Phase 9B.5.1 read-only automation operations APIs are implemented. Unattended execution remains unavailable. Phase 9B.5.2–9B.5.4 and Phase 10 observability have not started. Controlled live Facebook publishing was operator-verified separately; Telegram failure/retry remains pending. Use [product-a-mvp-roadmap.md](./product-a-mvp-roadmap.md) for canonical phase status.
+> **Current baseline:** PR #33 is merged at `4e4d246cd805c80efbd7efa5495dde256ad924bf`; main migration head is `022`. Phase 8B Queue preparation, Phase 8C.3 durable runs, Phase 9B.4 AI usage reservations, and Phase 9B.5.1 read-only automation operations APIs are implemented. The current Phase 9B.5.2 branch adds pending migration `023` and safe actions/audit; it is not merged. Unattended execution remains unavailable. Phase 9B.5.3–9B.5.4 and Phase 10 observability have not started. Controlled live Facebook publishing was operator-verified separately; Telegram failure/retry remains pending. Use [product-a-mvp-roadmap.md](./product-a-mvp-roadmap.md) for canonical phase status.
 
 **2026-11-16 revision (Phase 3C.3 closeout):** PR #15 merged the publishing safety
 hardening and regression coverage. Already-published Queue items are rejected inside
@@ -196,8 +196,17 @@ Budget configuration is disabled or incomplete by default and fails closed.
 still required, and the execution gate remains closed. Phase 9B.5.1 provides
 workspace-scoped read-only run, reservation, and current-day accounting views
 for authorized owners and administrators. Reservation release, uncertain review,
-append-only operator audit records, the operations UI, and validation closeout
-remain planned Phase 9B.5 work.
+append-only operator audit records are implemented on the Phase 9B.5.2 feature
+branch, pending validation and merge. The operations UI and validation closeout
+remain planned Phase 9B.5 work. Release remains restricted to provably
+pre-submission reservations; uncertain review preserves the reservation and
+does not settle, release, retry, or invoke a provider. Successful operator
+actions and audit records share one transaction, but audit immutability is
+application-level rather than a database-enforced guarantee. The audit table
+currently records successful actions only, and composite workspace/reservation
+foreign keys reject cross-workspace targets. `RESTRICT` foreign keys preserve
+referenced review and audit history by blocking deletion of their workspace,
+actor, or reservation targets.
 
 The accepted baseline comparison recorded 552 passed, 4 skipped, 5 failed, and
 6 errored tests before Phase 9B.5.1; the feature branch recorded 564 passed,

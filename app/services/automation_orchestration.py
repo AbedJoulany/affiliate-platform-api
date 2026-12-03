@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, time, timedelta
+from inspect import signature
 from uuid import UUID, uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -349,7 +350,16 @@ class AutomationOrchestrationService:
             item.generation_state in {"succeeded", "failed"} for item in existing_items
         )
         if not persisted_generated and not generation_already_attempted:
-            content = await AutomationContentGenerationService(self.session).preview_for_run(
+            preview = AutomationContentGenerationService(self.session).preview_for_run
+            preview_kwargs = {
+                "on_selected": record_selection,
+                "on_generation_started": record_generation_started,
+                "on_before_provider_submission": record_before_provider_submission,
+                "on_generation_succeeded": record_generation_succeeded,
+            }
+            if "run_lease_owner" in signature(preview).parameters:
+                preview_kwargs["run_lease_owner"] = lease_owner
+            content = await preview(
                 run.workspace_id,
                 AutomationContentPreviewRequest(
                     expected_policy_revision=run.policy_revision,
@@ -358,10 +368,7 @@ class AutomationOrchestrationService:
                     idempotency_key=f"run:{run.id}",
                 ),
                 run.id,
-                on_selected=record_selection,
-                on_generation_started=record_generation_started,
-                on_before_provider_submission=record_before_provider_submission,
-                on_generation_succeeded=record_generation_succeeded,
+                **preview_kwargs,
             )
             run = await self._require_owned_run(run.id, lease_owner)
             for generated in content.results:

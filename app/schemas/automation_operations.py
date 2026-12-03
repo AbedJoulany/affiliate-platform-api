@@ -80,10 +80,54 @@ class AutomationReservationRead(BaseModel):
     settled_at: datetime | None
     created_at: datetime
     updated_at: datetime
+    reviewed_by_id: UUID | None = None
+    reviewed_at: datetime | None = None
+    review_note: str | None = None
 
 
 class AutomationReservationListResponse(BaseModel):
     items: list[AutomationReservationRead]
+    page: int
+    page_size: int
+    total: int
+
+
+class AutomationReservationActionRequest(BaseModel):
+    reason: str = Field(min_length=1, max_length=1000)
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=128)
+
+
+class AutomationReservationReviewRequest(BaseModel):
+    note: str | None = Field(default=None, max_length=1000)
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=128)
+
+
+class AutomationAuditEventQuery(BaseModel):
+    page: int = Field(default=1, ge=1)
+    page_size: int = Field(default=25, ge=1, le=100)
+    action: Literal["reservation_release", "reservation_review"] | None = None
+    outcome: Literal["succeeded"] | None = None
+    target_reservation_id: UUID | None = None
+    created_from: datetime | None = None
+    created_to: datetime | None = None
+
+
+class AutomationAuditEventRead(BaseModel):
+    id: UUID
+    workspace_id: UUID
+    actor_id: UUID
+    action: str
+    target_reservation_id: UUID
+    occurred_at: datetime
+    outcome: str
+    reason: str
+    before_status: str
+    after_status: str
+    idempotency_key: str | None
+
+
+class AutomationAuditEventListResponse(BaseModel):
+    items: list[AutomationAuditEventRead]
     page: int
     page_size: int
     total: int
