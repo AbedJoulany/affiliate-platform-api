@@ -3,7 +3,7 @@
 **Document Version:** 3.6
 **Last Updated:** 2026-12-04
 
-> **Current baseline:** Phase 10.1 is merged in PR #39 at `5b5b392cd02ec26c1b9a0bd35374bb6effeb583a`; main migration head is `023`. Phase 8B Queue preparation, Phase 8C.3 durable runs, Phase 9B.4 AI usage reservations, Phase 9B.5 operations, Phase 9C.2 Telegram expiry protection, and Phase 10.1 observability summary are implemented and merged. Phase 10.2 worker/event health is in progress. Unattended execution remains unavailable. Controlled live provider evidence remains separate from CI. Use [product-a-mvp-roadmap.md](./product-a-mvp-roadmap.md) for canonical phase status.
+> **Current baseline:** Phase 10.2 is merged in PR #40 at `c41a0f5bca588abbd4b21cc6ec7bceff1acf453a`; main migration head is `023`. Phase 8B Queue preparation, Phase 8C.3 durable runs, Phase 9B.4 AI usage reservations, Phase 9B.5 operations, Phase 9C.2 Telegram expiry protection, and Phase 10.1/10.2 observability are implemented and merged. Phase 10.3 Dashboard observability integration is in progress. Unattended execution remains unavailable. Controlled live provider evidence remains separate from CI. Use [product-a-mvp-roadmap.md](./product-a-mvp-roadmap.md) for canonical phase status.
 
 **2026-11-16 revision (Phase 3C.3 closeout):** PR #15 merged the publishing safety
 hardening and regression coverage. Already-published Queue items are rejected inside
@@ -470,6 +470,19 @@ health is reported as unavailable because the existing heartbeat does not
 separately identify scheduler activity. Missing telemetry is unavailable, not
 healthy or zero failures. Telemetry recording is best-effort and cannot
 interrupt event delivery or publishing.
+
+#### Phase 10.3 Dashboard observability integration
+
+The Dashboard frontend integrates the existing workspace-scoped automation and
+health response fields. It shows latest-run status and bounded outcome counts,
+authoritative AI capacity and uncertainty, current attention alerts, and
+measured worker/event health while preserving loading, error, stale, and
+unavailable states. Database health is shown from the Dashboard snapshot;
+scheduler health is explicitly unavailable when no direct scheduler signal is
+available. Event counters are process-local and reset on restart, not system-wide
+history. Discovery counts can remain unavailable. Telegram unresolved attempts
+remain read-only and blocked because operator resolution is not implemented.
+No activation, retry, settlement, provider, or publishing control is added.
 
 **Still future (not Phase B):**
 

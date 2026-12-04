@@ -1,10 +1,10 @@
 # Product A MVP — Implementation Roadmap
 
-> **Document status:** Canonical active roadmap, reconciled through merged Phase 10.1; Phase 10.2 worker/event health is in progress.
+> **Document status:** Canonical active roadmap, reconciled through merged Phase 10.2; Phase 10.3 Dashboard observability integration is in progress.
 > **Repository:** `AbedJoulany/affiliate-platform-api`
-> **Development baseline:** `main` at `5b5b392cd02ec26c1b9a0bd35374bb6effeb583a` (Phase 10.1 merge).
+> **Development baseline:** `main` at `c41a0f5bca588abbd4b21cc6ec7bceff1acf453a` (Phase 10.2 merge).
 > **Verification source:** merged PRs and CI are implementation evidence; Phase 4.5 adds a traceable validation record. Controlled live provider checks remain separate from mocked tests and CI.
-> **Current development phase:** Phase 10.2 — measured worker and event health. Unattended execution remains disabled.
+> **Current development phase:** Phase 10.3 — Dashboard observability integration. Unattended execution remains disabled.
 
 ### Naming convention
 
@@ -27,7 +27,8 @@
 - **Roadmap Phase 9C.1:** investigation completed; the eight historical Phase 9 nodes retain their documented classifications and the event broadcaster/consumer cases moved to Phase 10.
 - **Roadmap Phase 9C.2/9C.3:** Telegram unresolved-attempt expiry protection implemented and merged via PR #38; unresolved attempts remain blocked because no operator-resolution workflow exists.
 - **Roadmap Phase 10.1:** workspace automation observability summary implemented and merged via PR #39.
-- **Roadmap Phase 10.2:** worker and event health instrumentation is in progress; it adds measured, process-local event telemetry and reuses the durable worker heartbeat without enabling automation.
+- **Roadmap Phase 10.2:** worker and event health instrumentation is implemented and merged via PR #40; it adds measured, process-local event telemetry and reuses the durable worker heartbeat without enabling automation. Scheduler health remains unavailable and counters reset on process restart.
+- **Roadmap Phase 10.3:** Dashboard observability integration is in progress; the frontend consumes the existing additive `GET /api/v1/dashboard` automation and health fields. It preserves unavailable-vs-zero semantics, workspace cache isolation, RTL/responsive behavior, and the read-only Telegram resolution limitation.
 - **Roadmap Phases 6C, 7C, remaining activation hardening, and 9–11:** planned as described below.
 - A merged PR and green mocked CI do **not** substitute for a live provider test.
 
@@ -61,7 +62,8 @@
 | Phase 9B.5.4 Validation & Closeout | Implemented & merged | PR #37; integrated regression, PostgreSQL, E2E, visual/accessibility, and documentation evidence |
 | Phase 9C.1 Targeted Safety Investigation | Completed; no production changes | Telegram attempt-expiry investigation and Phase 9 historical-debt classification |
 | Phase 10.1 Automation Observability Summary | Implemented & merged | PR #39; additive Dashboard summary from durable records |
-| Phase 10.2 Worker and Event Health | In progress | Measured worker heartbeat and process-local event transport health; no activation |
+| Phase 10.2 Worker and Event Health | Implemented & merged | PR #40; measured worker heartbeat and process-local event transport health; no activation |
+| Phase 10.3 Dashboard Observability Integration | In progress | Existing Dashboard frontend integration; no backend contract, migration, activation, or Telegram resolution workflow |
 | Phase 0 live Telegram verification | Partially verified | Manual publish, image/link delivery, and scheduling verified; failure/retry pending |
 | PR #11 CI | Passed | Backend, frontend, and E2E checks completed successfully |
 | PR #12 documentation synchronization | Completed | Documentation-only roadmap synchronization |

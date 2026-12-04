@@ -34,11 +34,21 @@ const navigation = [
   { label: "قائمة النشر", href: "/queue", icon: Radio },
   { label: "القنوات", href: "/channels", icon: Bot },
   { label: "إعدادات الأتمتة", href: "/automation/settings", icon: Settings },
-  { label: "عمليات الأتمتة", href: "/automation/operations", icon: ClipboardList },
+  {
+    label: "عمليات الأتمتة",
+    href: "/automation/operations",
+    icon: ClipboardList,
+  },
   { label: "الإعدادات", href: "/settings", icon: Settings },
 ] as const;
 
-function Navigation({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
+function Navigation({
+  collapsed,
+  onNavigate,
+}: {
+  collapsed: boolean;
+  onNavigate?: () => void;
+}) {
   const pathname = usePathname();
   return (
     <nav className="space-y-1" aria-label="التنقل الرئيسي">
@@ -74,7 +84,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const logout = useLogout();
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen overflow-x-hidden bg-background text-foreground">
       <aside
         className={cn(
           "fixed inset-y-0 right-0 z-40 hidden border-l border-border bg-surface p-3 transition-[width] lg:block",
@@ -94,49 +104,98 @@ export function AppShell({ children }: { children: ReactNode }) {
           onClick={() => setCollapsed((value) => !value)}
           variant="ghost"
         >
-          {collapsed ? <ChevronLeft className="size-4" /> : <><ChevronRight className="size-4" /> طي القائمة</>}
+          {collapsed ? (
+            <ChevronLeft className="size-4" />
+          ) : (
+            <>
+              <ChevronRight className="size-4" /> طي القائمة
+            </>
+          )}
         </Button>
       </aside>
 
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
-          <button className="absolute inset-0 bg-black/40" onClick={() => setMobileOpen(false)} aria-label="إغلاق القائمة" />
+          <button
+            className="absolute inset-0 bg-black/40"
+            onClick={() => setMobileOpen(false)}
+            aria-label="إغلاق القائمة"
+          />
           <aside className="absolute inset-y-0 right-0 w-72 bg-surface p-4 shadow-xl">
-            <Button className="mb-5 px-2" variant="ghost" onClick={() => setMobileOpen(false)} aria-label="إغلاق">
+            <Button
+              className="mb-5 px-2"
+              variant="ghost"
+              onClick={() => setMobileOpen(false)}
+              aria-label="إغلاق"
+            >
               <X className="size-5" />
             </Button>
-            <Navigation collapsed={false} onNavigate={() => setMobileOpen(false)} />
+            <Navigation
+              collapsed={false}
+              onNavigate={() => setMobileOpen(false)}
+            />
           </aside>
         </div>
       )}
 
-      <div className={cn("transition-[padding]", collapsed ? "lg:pr-20" : "lg:pr-64")}>
+      <div
+        className={cn(
+          "transition-[padding]",
+          collapsed ? "lg:pr-20" : "lg:pr-64",
+        )}
+      >
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border bg-background/90 px-4 backdrop-blur sm:px-6">
-          <Button className="px-2 lg:hidden" variant="ghost" onClick={() => setMobileOpen(true)} aria-label="فتح القائمة">
+          <Button
+            className="px-2 lg:hidden"
+            variant="ghost"
+            onClick={() => setMobileOpen(true)}
+            aria-label="فتح القائمة"
+          >
             <Menu className="size-5" />
           </Button>
-          <div className="hidden text-sm text-muted-foreground sm:block">مساحة أتمتة التسويق بالعمولة</div>
+          <div className="hidden text-sm text-muted-foreground sm:block">
+            مساحة أتمتة التسويق بالعمولة
+          </div>
           <div className="relative flex items-center gap-1">
             <Button
               className="px-2"
               variant="ghost"
-              onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+              onClick={() =>
+                setTheme(resolvedTheme === "dark" ? "light" : "dark")
+              }
               aria-label="تبديل السمة"
             >
-              {resolvedTheme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}
+              {resolvedTheme === "dark" ? (
+                <Sun className="size-4" />
+              ) : (
+                <Moon className="size-4" />
+              )}
             </Button>
-            <Button variant="ghost" onClick={() => setUserOpen((value) => !value)} aria-expanded={userOpen}>
+            <Button
+              variant="ghost"
+              onClick={() => setUserOpen((value) => !value)}
+              aria-expanded={userOpen}
+            >
               <span className="grid size-7 place-items-center rounded-full bg-primary text-xs text-primary-foreground">
                 {user?.full_name?.slice(0, 1) ?? "م"}
               </span>
-              <span className="hidden sm:inline">{user?.full_name ?? "الحساب"}</span>
+              <span className="hidden sm:inline">
+                {user?.full_name ?? "الحساب"}
+              </span>
             </Button>
             {userOpen && (
               <div className="absolute left-0 top-12 w-52 rounded-lg border border-border bg-surface p-1 shadow-md">
-                <Link className="flex items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-muted" href="/profile" onClick={() => setUserOpen(false)}>
+                <Link
+                  className="flex items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-muted"
+                  href="/profile"
+                  onClick={() => setUserOpen(false)}
+                >
                   <User className="size-4" /> الملف الشخصي
                 </Link>
-                <button className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-muted" onClick={logout}>
+                <button
+                  className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-muted"
+                  onClick={logout}
+                >
                   <LogOut className="size-4" /> تسجيل الخروج
                 </button>
               </div>
