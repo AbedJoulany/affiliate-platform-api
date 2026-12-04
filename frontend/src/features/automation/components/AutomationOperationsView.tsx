@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   BarChart3,
   ClipboardList,
@@ -160,10 +160,18 @@ function Pagination({ page, pageSize, total, onChange }: { page: number; pageSiz
 function RunList({ data, onDetails, onPageChange }: { data: { items: AutomationRun[]; page: number; page_size: number; total: number }; onDetails: (id: string) => void; onPageChange: (page: number) => void }) {
   if (data.items.length === 0) return <EmptyState title="لا توجد تشغيلات" description="لم تُسجّل تشغيلات أتمتة ضمن المرشحات الحالية." />;
   return <>
-    <div className="overflow-x-auto">
+    <div className="hidden overflow-x-auto sm:block">
       <table className="w-full min-w-[760px] text-sm"><thead><tr className="border-b border-border text-start text-muted-foreground"><th className="p-3 text-start">التاريخ</th><th className="p-3 text-start">الحالة</th><th className="p-3 text-start">الاختيار</th><th className="p-3 text-start">المحتوى</th><th className="p-3 text-start">الطابور</th><th className="p-3 text-start">إجراء</th></tr></thead><tbody>
         {data.items.map((run) => <tr key={run.id} className="border-b border-border last:border-0"><td className="p-3"><div>{run.local_date}</div><div className="text-xs text-muted-foreground">{formatDate(run.scheduled_for)}</div></td><td className="p-3"><StatusBadge status={run.status} />{run.error_category ? <div className="mt-1 text-xs text-muted-foreground">{run.error_category}</div> : null}</td><td className="p-3">{formatNumber(run.selected_count)}</td><td className="p-3">{formatNumber(run.generated_count)} / {formatNumber(run.failed_count)} فشل</td><td className="p-3">{formatNumber(run.queued_count)}</td><td className="p-3"><Button variant="outline" className="px-3" onClick={() => onDetails(run.id)}><Eye className="size-4" aria-hidden />تفاصيل</Button></td></tr>)}
       </tbody></table>
+    </div>
+    <div className="space-y-3 sm:hidden">
+      {data.items.map((run) => <Card key={run.id} className="space-y-3">
+        <div className="flex items-start justify-between gap-3"><div><p className="text-xs text-muted-foreground">التاريخ</p><p className="mt-1">{run.local_date}</p><p className="text-xs text-muted-foreground">{formatDate(run.scheduled_for)}</p></div><StatusBadge status={run.status} /></div>
+        <div className="grid grid-cols-2 gap-3 text-sm"><Metric label="الاختيار" value={run.selected_count} /><Metric label="المحتوى" value={run.generated_count} /><Metric label="الفشل" value={run.failed_count} /><Metric label="الطابور" value={run.queued_count} /></div>
+        {run.error_category ? <p className="break-words text-xs text-muted-foreground">{run.error_category}</p> : null}
+        <Button variant="outline" className="w-full" onClick={() => onDetails(run.id)}><Eye className="size-4" aria-hidden />تفاصيل التشغيل</Button>
+      </Card>)}
     </div>
     <Pagination page={data.page} pageSize={data.page_size} total={data.total} onChange={onPageChange} />
   </>;
@@ -172,20 +180,52 @@ function RunList({ data, onDetails, onPageChange }: { data: { items: AutomationR
 function ReservationList({ data, onDetails, onRelease, onReview, onPageChange }: { data: { items: AutomationReservation[]; page: number; page_size: number; total: number }; onDetails: (id: string) => void; onRelease: (item: AutomationReservation) => void; onReview: (item: AutomationReservation) => void; onPageChange: (page: number) => void }) {
   if (data.items.length === 0) return <EmptyState title="لا توجد حجوزات" description="لم تُسجّل حجوزات ذكاء اصطناعي ضمن المرشحات الحالية." />;
   return <>
-    <div className="overflow-x-auto"><table className="w-full min-w-[980px] text-sm"><thead><tr className="border-b border-border text-muted-foreground"><th className="p-3 text-start">المزوّد / النموذج</th><th className="p-3 text-start">الحالة</th><th className="p-3 text-start">الرموز المحجوزة</th><th className="p-3 text-start">الاستخدام الموثوق</th><th className="p-3 text-start">التاريخ</th><th className="p-3 text-start">إجراءات</th></tr></thead><tbody>
+    <div className="hidden overflow-x-auto sm:block"><table className="w-full min-w-[980px] text-sm"><thead><tr className="border-b border-border text-muted-foreground"><th className="p-3 text-start">المزوّد / النموذج</th><th className="p-3 text-start">الحالة</th><th className="p-3 text-start">الرموز المحجوزة</th><th className="p-3 text-start">الاستخدام الموثوق</th><th className="p-3 text-start">التاريخ</th><th className="p-3 text-start">إجراءات</th></tr></thead><tbody>
       {data.items.map((item) => <tr key={item.id} className="border-b border-border last:border-0"><td className="p-3"><div className="font-medium">{item.provider}</div><div className="text-xs text-muted-foreground">{item.actual_model ?? item.requested_model}</div></td><td className="p-3"><StatusBadge status={item.status} />{item.reviewed_at ? <div className="mt-1 text-xs text-emerald-700 dark:text-emerald-300">تمت المراجعة</div> : null}</td><td className="p-3">{formatNumber(item.reserved_tokens)}</td><td className="p-3">{item.usage_complete ? formatNumber(item.actual_total_tokens) : "غير متاح"}</td><td className="p-3">{formatDate(item.created_at)}</td><td className="p-3"><div className="flex flex-wrap gap-2"><Button variant="outline" className="px-3" onClick={() => onDetails(item.id)}>تفاصيل</Button>{item.status === "reserved" ? <Button variant="danger" className="px-3" onClick={() => onRelease(item)}>تحرير آمن</Button> : null}{item.status === "uncertain" && !item.reviewed_at ? <Button variant="outline" className="px-3" onClick={() => onReview(item)}>مراجعة</Button> : null}</div></td></tr>)}
     </tbody></table></div>
+    <div className="space-y-3 sm:hidden">
+      {data.items.map((item) => <Card key={item.id} className="space-y-3">
+        <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="font-medium">{item.provider}</p><p className="break-words text-xs text-muted-foreground">{item.actual_model ?? item.requested_model}</p></div><StatusBadge status={item.status} /></div>
+        {item.reviewed_at ? <p className="text-xs text-emerald-700 dark:text-emerald-300">تمت المراجعة</p> : null}
+        <div className="grid grid-cols-2 gap-3 text-sm"><Metric label="الرموز المحجوزة" value={item.reserved_tokens} /><Metric label="الاستخدام الموثوق" value={item.usage_complete ? item.actual_total_tokens : null} /></div>
+        <p className="text-xs text-muted-foreground">{formatDate(item.created_at)}</p>
+        <div className="flex flex-wrap gap-2"><Button variant="outline" className="flex-1" onClick={() => onDetails(item.id)}>تفاصيل الحجز</Button>{item.status === "reserved" ? <Button variant="danger" className="flex-1" onClick={() => onRelease(item)}>تحرير آمن</Button> : null}{item.status === "uncertain" && !item.reviewed_at ? <Button variant="outline" className="flex-1" onClick={() => onReview(item)}>مراجعة</Button> : null}</div>
+      </Card>)}
+    </div>
     <Pagination page={data.page} pageSize={data.page_size} total={data.total} onChange={onPageChange} />
   </>;
 }
 
 function AuditList({ data, onPageChange }: { data: { items: AutomationAuditEvent[]; page: number; page_size: number; total: number }; onPageChange: (page: number) => void }) {
   if (data.items.length === 0) return <EmptyState title="لا يوجد سجل عمليات" description="يسجل هذا العرض العمليات الناجحة فقط." />;
-  return <><div className="overflow-x-auto"><table className="w-full min-w-[800px] text-sm"><thead><tr className="border-b border-border text-muted-foreground"><th className="p-3 text-start">العملية</th><th className="p-3 text-start">الحالة</th><th className="p-3 text-start">الهدف</th><th className="p-3 text-start">السبب</th><th className="p-3 text-start">التاريخ</th></tr></thead><tbody>{data.items.map((event) => <tr key={event.id} className="border-b border-border last:border-0"><td className="p-3">{event.action === "reservation_release" ? "تحرير حجز" : "مراجعة حجز"}</td><td className="p-3"><StatusBadge status={event.outcome} /></td><td className="p-3 font-mono text-xs">{event.target_reservation_id}</td><td className="max-w-xs p-3">{event.reason}</td><td className="p-3">{formatDate(event.occurred_at)}</td></tr>)}</tbody></table></div><Pagination page={data.page} pageSize={data.page_size} total={data.total} onChange={onPageChange} /></>;
+  return <><div className="hidden overflow-x-auto sm:block"><table className="w-full min-w-[800px] text-sm"><thead><tr className="border-b border-border text-muted-foreground"><th className="p-3 text-start">العملية</th><th className="p-3 text-start">الحالة</th><th className="p-3 text-start">الهدف</th><th className="p-3 text-start">السبب</th><th className="p-3 text-start">التاريخ</th></tr></thead><tbody>{data.items.map((event) => <tr key={event.id} className="border-b border-border last:border-0"><td className="p-3">{event.action === "reservation_release" ? "تحرير حجز" : "مراجعة حجز"}</td><td className="p-3"><StatusBadge status={event.outcome} /></td><td className="p-3 font-mono text-xs">{event.target_reservation_id}</td><td className="max-w-xs p-3">{event.reason}</td><td className="p-3">{formatDate(event.occurred_at)}</td></tr>)}</tbody></table></div><div className="space-y-3 sm:hidden">{data.items.map((event) => <Card key={event.id} className="space-y-2"><div className="flex items-start justify-between gap-3"><p className="font-medium">{event.action === "reservation_release" ? "تحرير حجز" : "مراجعة حجز"}</p><StatusBadge status={event.outcome} /></div><p className="break-all font-mono text-xs">{event.target_reservation_id}</p><p className="break-words text-sm">{event.reason}</p><p className="text-xs text-muted-foreground">{formatDate(event.occurred_at)}</p></Card>)}</div><Pagination page={data.page} pageSize={data.page_size} total={data.total} onChange={onPageChange} /></>;
 }
 
 function DetailDialog({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
-  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label={title}><div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-border bg-surface p-5 shadow-xl"><div className="flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">{title}</h2><Button variant="ghost" onClick={onClose} aria-label="إغلاق">إغلاق</Button></div>{children}</div></div>;
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    dialogRef.current?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeRef.current();
+        return;
+      }
+      if (event.key !== "Tab" || !dialogRef.current) return;
+      const focusable = Array.from(dialogRef.current.querySelectorAll<HTMLElement>("button, textarea, input, select, [href], [tabindex]:not([tabindex='-1'])")).filter((element) => !element.hasAttribute("disabled"));
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => { document.removeEventListener("keydown", onKeyDown); previous?.focus(); };
+  }, []);
+  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="presentation"><div ref={dialogRef} className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-border bg-surface p-5 shadow-xl" role="dialog" aria-modal="true" aria-labelledby="automation-operation-dialog-title" tabIndex={-1}><div className="flex items-center justify-between gap-3"><h2 id="automation-operation-dialog-title" className="text-lg font-semibold">{title}</h2><Button variant="ghost" onClick={onClose} aria-label="إغلاق">إغلاق</Button></div>{children}</div></div>;
 }
 
 function ReservationDetails({ item, onClose }: { item: AutomationReservation; onClose: () => void }) {
