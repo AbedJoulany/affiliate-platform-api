@@ -3,16 +3,18 @@
 **Document Version:** 2.17
 **Last Updated:** 2026-12-04
 
-**2026-12-04 revision (Phase 9C.1 safety investigation):** Phase 9B.5.2 safe operator actions and
+**2026-12-04 revision (Phase 9C.2 Telegram publishing safety):** Phase 9B.5.2 safe operator actions and
 workspace-scoped audit history are merged in migration `023`. The frontend
 operations page is merged via PR #35 at `/automation/operations`; PR #36 corrected
 the deterministic PostgreSQL accounting-date regression test. The page uses
 server-side pagination, workspace-scoped query keys, stable action idempotency
 keys, explicit release/review confirmation, and safe handling of 401/403/404/409
 and ambiguous network outcomes. Phase 9B.5.4 integrated validation and closeout
-is merged via PR #37. Phase 9C.1 investigates Telegram attempt expiry and
-historical Phase 9 test debt without changing the API contract. The execution
-gate remains closed.
+is merged via PR #37. Phase 9C.2 keeps unresolved Telegram ``started`` attempts
+blocked after idempotency TTL expiry; the claim is serialized by the locked
+QueueItem row. No operator-resolution API exists yet, so such attempts remain
+blocked until a separately approved resolution workflow is provided. The
+execution gate remains closed.
 
 **2026-12-01 revision (Phase 9B.5.1):** Documented the five read-only,
 workspace-scoped automation operations endpoints, owner/admin authorization,

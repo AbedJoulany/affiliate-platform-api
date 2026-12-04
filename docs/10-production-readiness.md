@@ -235,14 +235,16 @@ Phase 9B.5.4 validation closeout were merged after that comparison. Phase 9C.1
 is rechecking only the eight Phase 9 nodes and the Telegram attempt-expiry
 concern; it does not reclassify or silently resolve unrelated historical debt.
 
-The current Telegram investigation reproduces a bounded residual risk: an
-unresolved Telegram `started` attempt is blocked while its 24-hour guard is
-active, but the current claim path can create a new attempt after that window
-expires. A worker crash after the durable pre-call commit can therefore leave
-an unresolved attempt; transport failures that reach the provider boundary
-continue to use the existing durable failure handling. Manual reposting of
-edited content remains covered by the existing content-hash behavior. Any
-correction belongs in a separately approved Phase 9C.2 scope.
+Phase 9C.2 corrects the Telegram expiry risk. An unresolved Telegram `started`
+attempt remains blocked after the 24-hour idempotency guard expires, and the
+check runs while the locked QueueItem claim transaction is held, preventing
+concurrent workers from creating another attempt. The durable `started` row is
+preserved; it is not automatically marked failed, successful, or safe to retry.
+No operator-resolution API exists yet, so an unresolved attempt remains blocked
+until a separately approved resolution workflow is provided. Edited content
+cannot bypass the unresolved-attempt guard, while the existing successful
+content-edit/manual-repost behavior remains unchanged. Facebook publishing is
+unchanged.
 
 ### Phase 9C.1 targeted historical-debt classification
 

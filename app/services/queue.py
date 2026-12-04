@@ -390,8 +390,9 @@ class TelegramPublishingService:
         """Lock the queue item, apply the idempotency guard, and claim a started attempt.
 
         Suppressed publishes raise ``ConflictError`` without inserting an attempt row.
-        On success, the started attempt is committed so the row lock is released before
-        any Telegram network I/O.
+        An unresolved Telegram ``started`` attempt remains blocking after the bounded
+        idempotency window expires. On success, the started attempt is committed so the
+        row lock is released before any Telegram network I/O.
         """
         item = await self.queue_repo.get_with_relations_for_update(queue_id)
         if not item:
@@ -449,6 +450,15 @@ class TelegramPublishingService:
             )
 
         latest = await self.attempt_repo.latest_attempt(item.id)
+        if (
+            snapshot.provider == "telegram"
+            and latest is not None
+            and latest.provider == "telegram"
+            and latest.status == "started"
+        ):
+            raise ConflictError(
+                "Telegram delivery is unresolved; verify the previous attempt before retrying"
+            )
         if (
             latest is not None
             and latest.provider == "facebook"
