@@ -277,7 +277,7 @@ describe("DashboardView", () => {
     expect(
       within(automationOverview as HTMLElement).getByText("completed"),
     ).toBeInTheDocument();
-    expect(screen.getByText("غير متاح")).toBeInTheDocument();
+    expect(screen.getAllByText("غير متاح").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("طلبات متبقية").parentElement).toHaveTextContent(
       "4",
     );
