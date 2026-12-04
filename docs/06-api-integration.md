@@ -3,14 +3,16 @@
 **Document Version:** 2.17
 **Last Updated:** 2026-12-04
 
-**2026-12-04 revision (Phase 9B.5.4 validation closeout):** Phase 9B.5.2 safe operator actions and
+**2026-12-04 revision (Phase 9C.1 safety investigation):** Phase 9B.5.2 safe operator actions and
 workspace-scoped audit history are merged in migration `023`. The frontend
 operations page is merged via PR #35 at `/automation/operations`; PR #36 corrected
 the deterministic PostgreSQL accounting-date regression test. The page uses
 server-side pagination, workspace-scoped query keys, stable action idempotency
 keys, explicit release/review confirmation, and safe handling of 401/403/404/409
-and ambiguous network outcomes. Phase 9B.5.4 is validating the integrated result;
-it is not itself merged. The execution gate remains closed.
+and ambiguous network outcomes. Phase 9B.5.4 integrated validation and closeout
+is merged via PR #37. Phase 9C.1 investigates Telegram attempt expiry and
+historical Phase 9 test debt without changing the API contract. The execution
+gate remains closed.
 
 **2026-12-01 revision (Phase 9B.5.1):** Documented the five read-only,
 workspace-scoped automation operations endpoints, owner/admin authorization,
@@ -62,7 +64,7 @@ never creates Queue items or publishes. See §4.14.
 
 OpenAPI: `/docs` · ReDoc: `/redoc` · Health: `GET /health` · Readiness: `GET /ready` · Worker health: `GET /worker/health`
 
-> **Current Product A contract:** The implementation is a single-operator MVP. PR #36 is merged and Alembic source head is `023` on main. Phase 6B discovery and Phase 7B content preview are explicit operations; Phase 8B Queue preparation, Phase 8C.3 durable runs, Phase 9B.4 AI request/token accounting, Phase 9B.5.1 read-only operations, Phase 9B.5.2 safe operator actions/audit, and Phase 9B.5.3 frontend operations at `/automation/operations` are implemented. Phase 9B.5.4 is validating the integrated result and remains unmerged. Unattended execution remains disabled: `WORKSPACE_ACTIVATION_IMPLEMENTED` is false and the runtime Redis latch is required. Older Product B sections are historical notes, not available endpoints. Publish providers are `telegram` and `facebook`; Facebook Page credentials are managed server-side and never returned.
+> **Current Product A contract:** The implementation is a single-operator MVP. PR #37 is merged and Alembic source head is `023` on main. Phase 6B discovery and Phase 7B content preview are explicit operations; Phase 8B Queue preparation, Phase 8C.3 durable runs, Phase 9B.4 AI request/token accounting, Phase 9B.5.1 read-only operations, Phase 9B.5.2 safe operator actions/audit, Phase 9B.5.3 frontend operations at `/automation/operations`, and Phase 9B.5.4 integrated validation are implemented. Phase 9C.1 is a read-only targeted safety investigation and does not change the API contract. Unattended execution remains disabled: `WORKSPACE_ACTIVATION_IMPLEMENTED` is false and the runtime Redis latch is required. Older Product B sections are historical notes, not available endpoints. Publish providers are `telegram` and `facebook`; Facebook Page credentials are managed server-side and never returned.
 
 ### Current provider-aware routes
 
@@ -715,8 +717,8 @@ credentials, raw provider payloads, generated content, or raw provider errors.
 They do not modify reservations or runs, invoke AI/Celery/Queue/publishing, or
 change the closed automation execution gate. Reservation release, uncertain
 review, and audit history are merged in PR #34; the operations UI is merged in
-PR #35 at `/automation/operations`. Phase 9B.5.4 remains a validation and
-documentation closeout, not a new backend contract.
+PR #35 at `/automation/operations`. Phase 9B.5.4 validation closeout is merged
+via PR #37. Phase 9C.1 is an investigation only, not a new backend contract.
 
 ### 4.19 Safe operator actions and audit (Phase 9B.5.2, merged PR #34)
 
