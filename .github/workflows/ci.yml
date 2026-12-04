@@ -123,3 +123,102 @@ jobs:
             frontend/test-results
           retention-days: 7
           if-no-files-found: ignore
+
+  operations-integrated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: operations_test
+          POSTGRES_PASSWORD: isolated_ci_only
+          POSTGRES_DB: operations_test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U operations_test -d operations_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6380:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      APP_ENV: development
+      DATABASE_URL: postgresql+asyncpg://operations_test:isolated_ci_only@127.0.0.1:5433/operations_test
+      TEST_POSTGRES_URL: postgresql+asyncpg://operations_test:isolated_ci_only@127.0.0.1:5433/operations_test
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: 6380
+      AUTOMATION_EXECUTION_ENABLED: "false"
+      AUTOMATION_EMERGENCY_STOP: "true"
+      PHASE7B_REDIS_URL: redis://127.0.0.1:6380/15
+      PHASE7B_REDIS_REQUIRED: "1"
+      PHASE954_SEED_FILE: tests/integration-seed.json
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: pip install -e ".[dev]"
+      - run: alembic upgrade head
+      - name: Seed disposable operations data
+        run: python tests/integration_seed.py
+      - name: Start isolated FastAPI server
+        run: |
+          nohup uvicorn app.main:app --host 127.0.0.1 --port 8000 > /tmp/phase954-api.log 2>&1 &
+          echo $! > /tmp/phase954-api.pid
+          for attempt in $(seq 1 30); do
+            curl --fail --silent http://127.0.0.1:8000/health && exit 0
+            sleep 2
+          done
+          cat /tmp/phase954-api.log
+          exit 1
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Build frontend against isolated API
+        working-directory: frontend
+        env:
+          NEXT_PUBLIC_API_URL: http://127.0.0.1:8000/api/v1
+        run: npm run build
+      - name: Install Playwright Chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      - name: Run real browser/API/database operations scenario
+        working-directory: frontend
+        env:
+          PHASE954_SEED_FILE: ../tests/integration-seed.json
+          CI: true
+        run: npx playwright test e2e/automation-operations-integrated.spec.ts
+      - name: Upload integrated screenshots and reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase954-integrated-operations
+          path: |
+            frontend/test-results
+            /tmp/phase954-api.log
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Cleanup disposable operations data
+        if: always()
+        run: python tests/integration_cleanup.py
+      - name: Stop isolated FastAPI server
+        if: always()
+        run: |
+          if [ -f /tmp/phase954-api.pid ]; then
+            kill "$(cat /tmp/phase954-api.pid)" || true
+          fi

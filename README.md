@@ -225,8 +225,11 @@ alembic upgrade head
 ```
 
 The main-branch migration head is `023` (Phase 9B.5.2 reservation reviews and
-operator audit events). The `/automation/operations` frontend page is being
-implemented in Phase 9B.5.3; unattended execution remains disabled.
+operator audit events). The `/automation/operations` frontend page is implemented
+and merged in Phase 9B.5.3 (PR #35); PR #36 corrected its deterministic PostgreSQL
+accounting-date regression test. Phase 9B.5.4 is validating the integrated result
+and reconciling documentation; it is not yet merged. Unattended execution remains
+disabled.
 Historical migrations `001–022` must not be edited; new schema changes require a
 later additive migration and verified downgrade path.
 

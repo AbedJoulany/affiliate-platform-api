@@ -1,9 +1,9 @@
 # Production Readiness and Release Runbook
 
 **Document Version:** 3.6
-**Last Updated:** 2026-12-03
+**Last Updated:** 2026-12-04
 
-> **Current baseline:** PR #34 is merged at `7788d2b4a9df66d5e4219883c37ad26750fe0862`; main migration head is `023`. Phase 8B Queue preparation, Phase 8C.3 durable runs, Phase 9B.4 AI usage reservations, Phase 9B.5.1 read-only operations APIs, and Phase 9B.5.2 safe actions/audit are implemented. Phase 9B.5.3 operations frontend is implemented locally and pending validation/merge; Phase 9B.5.4 and Phase 10 observability have not started. Unattended execution remains unavailable. Controlled live Facebook publishing was operator-verified separately; Telegram failure/retry remains pending. Use [product-a-mvp-roadmap.md](./product-a-mvp-roadmap.md) for canonical phase status.
+> **Current baseline:** PR #36 is merged at `a854d416c7d05d14e7767b9904df4751001d65f5`; main migration head is `023`. Phase 8B Queue preparation, Phase 8C.3 durable runs, Phase 9B.4 AI usage reservations, Phase 9B.5.1 read-only operations APIs, Phase 9B.5.2 safe actions/audit, and Phase 9B.5.3 operations frontend are implemented and merged. Phase 9B.5.4 validation and documentation closeout is in progress and is not merged; Phase 10 observability has not started. Unattended execution remains unavailable. Controlled live Facebook publishing was operator-verified separately; Telegram failure/retry remains pending. Use [product-a-mvp-roadmap.md](./product-a-mvp-roadmap.md) for canonical phase status.
 
 **2026-11-16 revision (Phase 3C.3 closeout):** PR #15 merged the publishing safety
 hardening and regression coverage. Already-published Queue items are rejected inside
@@ -197,8 +197,8 @@ still required, and the execution gate remains closed. Phase 9B.5.1 provides
 workspace-scoped read-only run, reservation, and current-day accounting views
 for authorized owners and administrators. Reservation release, uncertain review,
 append-only operator audit records are merged in PR #34. The `/automation/operations`
-frontend is implemented locally in Phase 9B.5.3 and the validation closeout remains
-planned. Release remains restricted to provably
+frontend is implemented and merged in Phase 9B.5.3; Phase 9B.5.4 validation
+closeout is in progress. Release remains restricted to provably
 pre-submission reservations; uncertain review preserves the reservation and
 does not settle, release, retry, or invoke a provider. Successful operator
 actions and audit records share one transaction, but audit immutability is
@@ -229,6 +229,11 @@ suite remains not fully green. The unresolved nodes are:
 
 These failures should be remediated before unattended automation activation and
 MVP release; no unrelated fixes are included in this documentation closeout.
+
+The Phase 9B.5.3 frontend and PR #36 PostgreSQL accounting-test correction were
+merged after that comparison. Phase 9B.5.4 validation must continue to distinguish
+current execution evidence from these historical baseline failures; it does not
+reclassify or silently resolve them.
 
 ---
 
