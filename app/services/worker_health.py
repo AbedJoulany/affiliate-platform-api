@@ -57,9 +57,17 @@ class WorkerHealthService:
         age_seconds = (datetime.now(UTC) - last_seen).total_seconds()
         ttl_seconds = self.settings.celery_heartbeat_ttl_seconds
         if age_seconds < 0 or age_seconds > ttl_seconds:
-            return WorkerHealthResponse(status="degraded", last_heartbeat_at=last_seen)
+            return WorkerHealthResponse(
+                status="degraded",
+                last_heartbeat_at=last_seen,
+                age_seconds=max(0, int(age_seconds)),
+            )
 
-        return WorkerHealthResponse(status="healthy", last_heartbeat_at=last_seen)
+        return WorkerHealthResponse(
+            status="healthy",
+            last_heartbeat_at=last_seen,
+            age_seconds=max(0, int(age_seconds)),
+        )
 
     async def _get_heartbeat_value(self) -> str | bytes | None:
         client = None

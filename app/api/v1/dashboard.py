@@ -20,4 +20,5 @@ async def get_dashboard(
     return await DashboardService(db).get_dashboard(
         workspace_id,
         activity_limit=activity_limit,
+        include_health=True,
     )

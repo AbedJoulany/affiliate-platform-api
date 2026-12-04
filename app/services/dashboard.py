@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.enums import ProductStatus, QueueStatus
+from app.events.deps import get_event_health_metrics
 from app.repositories.dashboard import DashboardRepository
 from app.schemas.dashboard import (
     ChannelCounts,
@@ -27,6 +28,12 @@ from app.schemas.dashboard import (
     RecentActivity,
     TelegramDestinationReadiness,
 )
+from app.schemas.health import (
+    DashboardEventHealth,
+    DashboardHealth,
+    DashboardHealthIndicator,
+)
+from app.services.worker_health import WorkerHealthService
 
 
 class DashboardService:
@@ -39,6 +46,7 @@ class DashboardService:
         *,
         activity_limit: int = 10,
         now: datetime | None = None,
+        include_health: bool = False,
     ) -> DashboardResponse:
         generated_at = self._as_utc(now or datetime.now(UTC))
         timezone_name = await self.dashboard_repo.get_workspace_timezone(workspace_id)
@@ -56,6 +64,7 @@ class DashboardService:
         queue_counts = {
             status: snapshot.queue_counts.get(status, 0) for status in QueueStatus
         }
+        health = await self._health_snapshot() if include_health else None
         return DashboardResponse(
             products=ProductTotals(
                 total=sum(product_counts.values()),
@@ -216,6 +225,56 @@ class DashboardService:
                     ],
                 ),
             ),
+            health=health,
+        )
+
+    async def _health_snapshot(self) -> DashboardHealth:
+        worker = await WorkerHealthService().check()
+        worker_status = {
+            "healthy": "healthy",
+            "degraded": "stale",
+            "unknown": "unavailable",
+        }[worker.status]
+        worker_indicator = DashboardHealthIndicator(
+            status=worker_status,
+            last_observed_at=worker.last_heartbeat_at,
+            age_seconds=worker.age_seconds,
+        )
+        metrics = get_event_health_metrics().snapshot()
+        event_status = DashboardHealthIndicator(
+            status=(
+                "healthy" if metrics.consumer_status == "healthy" else "unavailable"
+            ),
+            last_observed_at=metrics.consumer_observed_at,
+        )
+        activity_status = (
+            "healthy" if metrics.last_activity_at is not None else "unavailable"
+        )
+        activity_age = None
+        if metrics.last_activity_at is not None:
+            activity_age = max(
+                0,
+                int((datetime.now(UTC) - metrics.last_activity_at).total_seconds()),
+            )
+        event_health = DashboardEventHealth(
+            scope=metrics.scope,
+            consumer=event_status,
+            last_activity=DashboardHealthIndicator(
+                status=activity_status,
+                last_observed_at=metrics.last_activity_at,
+                age_seconds=activity_age,
+            ),
+            metrics_fresh_at=metrics.metrics_fresh_at,
+            reconnect_count=metrics.reconnect_count,
+            invalid_json_count=metrics.invalid_json_count,
+            invalid_schema_count=metrics.invalid_schema_count,
+            broadcaster_delivery_failure_count=metrics.broadcaster_delivery_failure_count,
+            last_broadcaster_failure_at=metrics.last_broadcaster_failure_at,
+        )
+        return DashboardHealth(
+            worker=worker_indicator,
+            scheduler=DashboardHealthIndicator(status="unavailable"),
+            events=event_health,
         )
 
     @staticmethod
