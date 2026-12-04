@@ -5,6 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel
 
 from app.core.enums import ProductStatus, QueueStatus
+from app.schemas.health import DashboardHealth
 
 
 class ProductTotals(BaseModel):
@@ -155,3 +156,4 @@ class DashboardResponse(BaseModel):
     attention_items: list[DashboardAttentionItem]
     destination_readiness: DashboardDestinationReadiness
     automation: DashboardAutomation
+    health: DashboardHealth | None = None

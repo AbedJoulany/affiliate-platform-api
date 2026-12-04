@@ -16,6 +16,13 @@ QueueItem row. No operator-resolution API exists yet, so such attempts remain
 blocked until a separately approved resolution workflow is provided. The
 execution gate remains closed.
 
+**2026-12-04 revision (Phase 10.2 worker/event health):** the workspace-scoped
+Dashboard response now has an additive `health` section. It reports durable
+worker-heartbeat freshness, explicitly unavailable scheduler health (the
+existing heartbeat has no separate scheduler signal), and process-local event
+consumer/broadcaster observations. Counters are not system-wide totals and
+missing telemetry is not represented as healthy or as zero failures.
+
 **2026-12-01 revision (Phase 9B.5.1):** Documented the five read-only,
 workspace-scoped automation operations endpoints, owner/admin authorization,
 bounded deterministic pagination/filtering, and safe reservation/run
@@ -218,7 +225,7 @@ Status definitions:
 
 | Endpoint | Frontend module | Status | Types / notes |
 | --- | --- | --- | --- |
-| `GET /dashboard` | `dashboard.api.ts` | Connected | `DashboardOverview` — counts, activity, DB status, reporting window, and publishing summary. **Requires** `X-Workspace-Id`. Queue, channel, and publishing aggregates/activity are scoped to the header workspace; **product** counts remain global (shared catalog). |
+| `GET /dashboard` | `dashboard.api.ts` | Connected | `DashboardOverview` — counts, activity, DB status, reporting window, publishing summary, and additive `health` indicators. **Requires** `X-Workspace-Id`. Queue, channel, publishing aggregates/activity, and response access are scoped to the authorized header workspace; **product** counts remain global (shared catalog). |
 | `GET /ready` | `categories.api.ts` | Connected | `ReadinessResponse` — settings pages still use this for **database + redis** badges only |
 | `GET /health` | — | Backend only | API process liveness (ops) |
 | `GET /worker/health` | — | Backend only | Celery Beat→worker pipeline heartbeat (ops; root path, not under `/api/v1`) |

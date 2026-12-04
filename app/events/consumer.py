@@ -8,12 +8,14 @@ No SSE/HTTP knowledge lives here.
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 from typing import Any, Protocol
 
 from pydantic import ValidationError
 
 from app.events.broadcaster import EventBroadcaster
+from app.events.health import EventHealthMetrics
 from app.events.publisher import DEFAULT_EVENT_STREAM_CHANNEL
 from app.events.schemas import QueueEventEnvelope
 
@@ -37,12 +39,14 @@ class EventConsumer:
         channel_name: str = DEFAULT_EVENT_STREAM_CHANNEL,
         reconnect_delay_seconds: float = 1.0,
         poll_timeout_seconds: float = 1.0,
+        metrics: EventHealthMetrics | None = None,
     ) -> None:
         self._redis = redis_client
         self._broadcaster = broadcaster
         self._channel_name = channel_name
         self._reconnect_delay_seconds = reconnect_delay_seconds
         self._poll_timeout_seconds = poll_timeout_seconds
+        self._metrics = metrics or broadcaster.metrics
         self._task: asyncio.Task[None] | None = None
         self._pubsub: Any | None = None
         self._stopped = True
@@ -87,6 +91,7 @@ class EventConsumer:
                     "EventConsumer Redis session failed on channel %s; reconnecting",
                     self._channel_name,
                 )
+                self._metrics.record_reconnect()
                 await self._close_pubsub()
                 if self._stopped:
                     break
@@ -96,6 +101,7 @@ class EventConsumer:
         pubsub = self._redis.pubsub()
         self._pubsub = pubsub
         await pubsub.subscribe(self._channel_name)
+        self._metrics.consumer_connected()
         try:
             while not self._stopped:
                 message = await pubsub.get_message(
@@ -112,12 +118,20 @@ class EventConsumer:
         if message.get("type") != "message":
             return
 
+        self._metrics.record_activity()
+
         raw = message.get("data")
         if raw is None:
             return
         if isinstance(raw, bytes):
-            raw = raw.decode("utf-8")
+            try:
+                raw = raw.decode("utf-8")
+            except UnicodeDecodeError:
+                self._metrics.record_invalid_json()
+                logger.error("Invalid event payload received, skipping")
+                return
         if not isinstance(raw, str):
+            self._metrics.record_invalid_json()
             logger.error(
                 "Invalid event payload received, skipping: data type %s",
                 type(raw).__name__,
@@ -125,8 +139,16 @@ class EventConsumer:
             return
 
         try:
-            envelope = QueueEventEnvelope.model_validate_json(raw)
-        except (ValidationError, ValueError):
+            payload = json.loads(raw)
+        except json.JSONDecodeError:
+            self._metrics.record_invalid_json()
+            logger.exception("Invalid event payload received, skipping")
+            return
+
+        try:
+            envelope = QueueEventEnvelope.model_validate(payload)
+        except ValidationError:
+            self._metrics.record_invalid_schema()
             logger.exception("Invalid event payload received, skipping")
             return
 
@@ -135,6 +157,7 @@ class EventConsumer:
     async def _close_pubsub(self) -> None:
         pubsub = self._pubsub
         self._pubsub = None
+        self._metrics.consumer_disconnected()
         if pubsub is None:
             return
         try:

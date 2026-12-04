@@ -13,17 +13,24 @@ from __future__ import annotations
 from fastapi import Request
 
 from app.events.broadcaster import EventBroadcaster
+from app.events.health import EventHealthMetrics
 from app.events.publisher import EventPublisher, NullEventPublisher, SupportsRedisPublish
 
 _broadcaster: EventBroadcaster | None = None
+_event_health_metrics = EventHealthMetrics()
 
 
 def get_event_broadcaster() -> EventBroadcaster:
     """Return the process-wide broadcaster, creating it on first use."""
     global _broadcaster
     if _broadcaster is None:
-        _broadcaster = EventBroadcaster()
+        _broadcaster = EventBroadcaster(_event_health_metrics)
     return _broadcaster
+
+
+def get_event_health_metrics() -> EventHealthMetrics:
+    """Return the process-local event health recorder."""
+    return _event_health_metrics
 
 
 def create_event_publisher(

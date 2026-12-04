@@ -3,7 +3,7 @@
 **Document Version:** 3.6
 **Last Updated:** 2026-12-04
 
-> **Current baseline:** Phase 9B.5.4 is merged in PR #37 at `79406a968e7fb7a33405208e305f0148166223cf`; main migration head is `023`. Phase 8B Queue preparation, Phase 8C.3 durable runs, Phase 9B.4 AI usage reservations, Phase 9B.5.1 read-only operations APIs, Phase 9B.5.2 safe actions/audit, and Phase 9B.5.3 operations frontend are implemented and merged. Phase 9C.1 targeted safety investigation is in progress; Phase 10 observability has not started. Unattended execution remains unavailable. Controlled live Facebook publishing was operator-verified separately; Telegram failure/retry remains pending. Use [product-a-mvp-roadmap.md](./product-a-mvp-roadmap.md) for canonical phase status.
+> **Current baseline:** Phase 10.1 is merged in PR #39 at `5b5b392cd02ec26c1b9a0bd35374bb6effeb583a`; main migration head is `023`. Phase 8B Queue preparation, Phase 8C.3 durable runs, Phase 9B.4 AI usage reservations, Phase 9B.5 operations, Phase 9C.2 Telegram expiry protection, and Phase 10.1 observability summary are implemented and merged. Phase 10.2 worker/event health is in progress. Unattended execution remains unavailable. Controlled live provider evidence remains separate from CI. Use [product-a-mvp-roadmap.md](./product-a-mvp-roadmap.md) for canonical phase status.
 
 **2026-11-16 revision (Phase 3C.3 closeout):** PR #15 merged the publishing safety
 hardening and regression coverage. Already-published Queue items are rejected inside
@@ -458,6 +458,18 @@ Queue mutation (API or Celery)
 - Observes publishing, discovery, and heartbeat tasks; does **not** change retries or business logic
 - **Prometheus:** deferred — no Prometheus service and no application `/metrics` endpoint
 - **Automated alerting/paging:** not implemented; operators use `/worker/health` + Flower UI manually
+
+#### Phase 10.2 measured health
+
+The Dashboard `health` extension reuses the durable worker heartbeat and adds
+bounded process-local event observations: consumer connection/activity,
+reconnects, invalid JSON/schema counts, broadcaster delivery failures, and
+metric freshness timestamps. These observations are scoped to one API process;
+they are not a system-wide history and reset with process restart. Scheduler
+health is reported as unavailable because the existing heartbeat does not
+separately identify scheduler activity. Missing telemetry is unavailable, not
+healthy or zero failures. Telemetry recording is best-effort and cannot
+interrupt event delivery or publishing.
 
 **Still future (not Phase B):**
 

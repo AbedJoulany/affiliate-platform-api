@@ -11,6 +11,7 @@ import logging
 from collections.abc import Awaitable, Callable
 from uuid import uuid4
 
+from app.events.health import EventHealthMetrics
 from app.events.schemas import QueueEventEnvelope
 
 logger = logging.getLogger(__name__)
@@ -21,8 +22,9 @@ EventSubscriber = Callable[[QueueEventEnvelope], Awaitable[None]]
 class EventBroadcaster:
     """Register async callbacks and deliver events sequentially."""
 
-    def __init__(self) -> None:
+    def __init__(self, metrics: EventHealthMetrics | None = None) -> None:
         self._subscribers: dict[str, EventSubscriber] = {}
+        self.metrics = metrics or EventHealthMetrics()
 
     def subscribe(self, callback: EventSubscriber) -> str:
         """Register ``callback`` and return a subscriber id for later removal."""
@@ -44,6 +46,7 @@ class EventBroadcaster:
             try:
                 await callback(event)
             except Exception:
+                self.metrics.record_broadcaster_failure()
                 logger.exception(
                     "EventBroadcaster subscriber %s failed for event %s queue_id=%s",
                     subscriber_id,
