@@ -1,21 +1,28 @@
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from uuid import UUID
+from zoneinfo import ZoneInfoNotFoundError
 
-from sqlalchemy import String, and_, case, cast, distinct, func, literal, select, union_all
+from sqlalchemy import String, and_, case, cast, distinct, exists, func, literal, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
+from app.core.config import get_settings
 from app.core.enums import (
     BotPermissionStatus,
     FacebookPageValidationStatus,
     ProductStatus,
     QueueStatus,
 )
+from app.models.automation_ai_usage import AutomationAIUsageReservation
+from app.models.automation_run import AutomationRun, AutomationRunItem
 from app.models.channel import TelegramChannel
 from app.models.facebook_page import FacebookPage
 from app.models.product import Product
 from app.models.queue import QueueItem, QueuePublishAttempt
 from app.models.workspace_settings import WorkspaceSettings
+from app.repositories.automation_operations import AutomationOperationsRepository
+from app.services.automation_scheduling import SchedulingError, resolve_timezone
 
 
 @dataclass(frozen=True)
@@ -83,6 +90,58 @@ class DashboardSnapshot:
     publishing: PublishingSummary
     attention_items: list[AttentionRecord]
     destination_readiness: DestinationReadiness
+    automation: "AutomationObservability"
+
+
+@dataclass(frozen=True)
+class AutomationRunRecord:
+    id: UUID
+    status: str
+    created_at: datetime
+    started_at: datetime | None
+    completed_at: datetime | None
+    selected_count: int
+    generated_count: int
+    queued_count: int
+    published_count: int | None
+    skipped_count: int
+    failed_count: int
+    error_category: str | None
+    stale: bool
+    duration_seconds: int | None
+    discovered_count: int | None = None
+
+
+@dataclass(frozen=True)
+class AutomationBudgetRecord:
+    status: str
+    usage_date: object | None
+    accounted_requests: int | None
+    accounted_tokens: int | None
+    remaining_requests: int | None
+    remaining_tokens: int | None
+
+
+@dataclass(frozen=True)
+class OperationalAlertRecord:
+    alert_type: str
+    severity: str
+    target_id: UUID | None
+    provider: str | None
+    status: str
+    occurred_at: datetime
+    age_seconds: int | None
+    count: int | None
+    message: str
+
+
+@dataclass(frozen=True)
+class AutomationObservability:
+    run: AutomationRunRecord | None
+    uncertain_reservation_count: int
+    unresolved_telegram_attempt_count: int
+    budget: AutomationBudgetRecord
+    alerts: list[OperationalAlertRecord]
 
 
 class DashboardRepository:
@@ -104,6 +163,7 @@ class DashboardRepository:
         activity_limit: int = 10,
         day_start_utc: datetime,
         day_end_utc: datetime,
+        generated_at: datetime,
     ) -> DashboardSnapshot:
         product_counts = await self._product_counts()
         queue_counts = await self._queue_counts(workspace_id)
@@ -119,6 +179,9 @@ class DashboardRepository:
         )
         attention_items = await self._attention_items(workspace_id)
         destination_readiness = await self._destination_readiness(workspace_id)
+        automation = await self._automation_observability(
+            workspace_id, generated_at, attention_items
+        )
         return DashboardSnapshot(
             product_counts=product_counts,
             queue_counts=queue_counts,
@@ -128,7 +191,285 @@ class DashboardRepository:
             publishing=publishing,
             attention_items=attention_items,
             destination_readiness=destination_readiness,
+            automation=automation,
         )
+
+    async def _automation_observability(
+        self,
+        workspace_id: UUID,
+        generated_at: datetime,
+        attention_items: list[AttentionRecord],
+    ) -> AutomationObservability:
+        run = await self.session.scalar(
+            select(AutomationRun)
+            .where(AutomationRun.workspace_id == workspace_id)
+            .order_by(AutomationRun.created_at.desc(), AutomationRun.id.desc())
+            .limit(1)
+        )
+        run_record = None
+        if run is not None:
+            duration = None
+            if run.started_at is not None:
+                end = run.completed_at or generated_at
+                duration = max(0, int((end - run.started_at).total_seconds()))
+            stale = bool(
+                run.status in {"claimed", "running"}
+                and run.lease_expires_at is not None
+                and run.lease_expires_at <= generated_at
+            )
+            published_count = await self.session.scalar(
+                select(func.count(QueueItem.id))
+                .join(
+                    AutomationRunItem,
+                    AutomationRunItem.queue_item_id == QueueItem.id,
+                )
+                .where(
+                    AutomationRunItem.run_id == run.id,
+                    QueueItem.workspace_id == workspace_id,
+                    QueueItem.status == QueueStatus.PUBLISHED,
+                )
+            )
+            run_record = AutomationRunRecord(
+                id=run.id,
+                status=run.status,
+                created_at=run.created_at,
+                started_at=run.started_at,
+                completed_at=run.completed_at,
+                selected_count=run.selected_count,
+                generated_count=run.generated_count,
+                queued_count=run.queued_count,
+                published_count=int(published_count or 0),
+                skipped_count=run.skipped_count,
+                failed_count=run.failed_count,
+                error_category=run.error_category,
+                stale=stale,
+                duration_seconds=duration,
+            )
+
+        uncertain_count = int(
+            await self.session.scalar(
+                select(func.count(AutomationAIUsageReservation.id)).where(
+                    AutomationAIUsageReservation.workspace_id == workspace_id,
+                    AutomationAIUsageReservation.status == "uncertain",
+                )
+            )
+            or 0
+        )
+        unresolved_count, unresolved = await self._unresolved_telegram_attempts(
+            workspace_id, generated_at
+        )
+        budget = await self._automation_budget(workspace_id, generated_at)
+
+        alerts: list[OperationalAlertRecord] = []
+        if run_record is not None and run_record.stale:
+            alerts.append(
+                OperationalAlertRecord(
+                    alert_type="stale_run",
+                    severity="critical",
+                    target_id=run_record.id,
+                    provider=None,
+                    status=run_record.status,
+                    occurred_at=run_record.started_at or run_record.created_at,
+                    age_seconds=self._age_seconds(
+                        run_record.started_at or run_record.created_at, generated_at
+                    ),
+                    count=None,
+                    message="Automation run lease has expired and requires review.",
+                )
+            )
+        if budget.status == "exhausted":
+            alerts.append(
+                OperationalAlertRecord(
+                    alert_type="ai_budget_exhausted",
+                    severity="warning",
+                    target_id=None,
+                    provider=None,
+                    status="exhausted",
+                    occurred_at=generated_at,
+                    age_seconds=0,
+                    count=None,
+                    message=(
+                        "AI request or token capacity is exhausted for the "
+                        "current accounting day."
+                    ),
+                )
+            )
+        if uncertain_count:
+            alerts.append(
+                OperationalAlertRecord(
+                    alert_type="ai_uncertain_reservations",
+                    severity="critical",
+                    target_id=None,
+                    provider=None,
+                    status="uncertain",
+                    occurred_at=generated_at,
+                    age_seconds=0,
+                    count=uncertain_count,
+                    message="AI provider outcome is uncertain; reserved usage remains retained.",
+                )
+            )
+        alerts.extend(unresolved)
+        alerts.extend(
+            OperationalAlertRecord(
+                alert_type="publishing_ambiguous",
+                severity="critical",
+                target_id=item.queue_id,
+                provider=item.provider,
+                status="ambiguous",
+                occurred_at=item.occurred_at,
+                age_seconds=self._age_seconds(item.occurred_at, generated_at),
+                count=None,
+                message="Publishing outcome is ambiguous and requires operator review.",
+            )
+            for item in attention_items
+            if item.issue == "ambiguous"
+        )
+        alerts.sort(
+            key=lambda item: (
+                -item.occurred_at.timestamp(),
+                str(item.target_id or ""),
+                item.alert_type,
+            )
+        )
+        return AutomationObservability(
+            run=run_record,
+            uncertain_reservation_count=uncertain_count,
+            unresolved_telegram_attempt_count=unresolved_count,
+            budget=budget,
+            alerts=alerts[:25],
+        )
+
+    async def _unresolved_telegram_attempts(
+        self, workspace_id: UUID, generated_at: datetime
+    ) -> tuple[int, list[OperationalAlertRecord]]:
+        later_attempt = aliased(QueuePublishAttempt)
+        unresolved_filter = (
+            QueuePublishAttempt.provider == "telegram",
+            QueuePublishAttempt.status == "started",
+            ~exists(
+                select(later_attempt.id).where(
+                    later_attempt.queue_id == QueuePublishAttempt.queue_id,
+                    later_attempt.attempt_number > QueuePublishAttempt.attempt_number,
+                    later_attempt.status.in_(
+                        ["succeeded", "failed", "ambiguous"]
+                    ),
+                )
+            ),
+        )
+        total = int(
+            await self.session.scalar(
+                select(func.count(QueuePublishAttempt.id))
+                .join(QueueItem, QueueItem.id == QueuePublishAttempt.queue_id)
+                .where(
+                    QueueItem.workspace_id == workspace_id,
+                    *unresolved_filter,
+                )
+            )
+            or 0
+        )
+        result = await self.session.execute(
+            select(
+                QueuePublishAttempt.queue_id,
+                QueuePublishAttempt.occurred_at,
+            )
+            .join(QueueItem, QueueItem.id == QueuePublishAttempt.queue_id)
+            .where(
+                QueueItem.workspace_id == workspace_id,
+                *unresolved_filter,
+            )
+            .order_by(
+                QueuePublishAttempt.occurred_at.desc(),
+                QueuePublishAttempt.queue_id.asc(),
+            )
+            .limit(25)
+        )
+        return total, [
+            OperationalAlertRecord(
+                alert_type="telegram_unresolved_attempt",
+                severity="critical",
+                target_id=row.queue_id,
+                provider="telegram",
+                status="started",
+                occurred_at=row.occurred_at,
+                age_seconds=self._age_seconds(row.occurred_at, generated_at),
+                count=None,
+                message=(
+                    "Telegram submission may have occurred; retry remains "
+                    "blocked pending operator resolution."
+                ),
+            )
+            for row in result
+        ]
+
+    async def _automation_budget(
+        self, workspace_id: UUID, generated_at: datetime
+    ) -> AutomationBudgetRecord:
+        settings = get_settings()
+        required = (
+            settings.automation_ai_workspace_daily_request_limit,
+            settings.automation_ai_global_daily_request_limit,
+            settings.automation_ai_workspace_daily_token_limit,
+            settings.automation_ai_global_daily_token_limit,
+            settings.automation_ai_max_output_tokens,
+        )
+        operations = AutomationOperationsRepository(self.session)
+        timezone_name = await operations.get_workspace_timezone(workspace_id)
+        try:
+            workspace_date = generated_at.astimezone(
+                resolve_timezone(timezone_name)
+            ).date()
+        except (SchedulingError, ZoneInfoNotFoundError, ValueError):
+            return AutomationBudgetRecord(
+                status="unavailable",
+                usage_date=None,
+                accounted_requests=None,
+                accounted_tokens=None,
+                remaining_requests=None,
+                remaining_tokens=None,
+            )
+        workspace_requests, workspace_tokens = await operations.budget_usage(
+            AutomationAIUsageReservation.workspace_id == workspace_id,
+            AutomationAIUsageReservation.workspace_usage_date == workspace_date,
+        )
+        global_date = generated_at.astimezone(UTC).date()
+        global_requests, global_tokens = await operations.budget_usage(
+            AutomationAIUsageReservation.global_usage_date == global_date,
+        )
+        if not settings.automation_ai_budget_enabled or any(
+            value is None or value <= 0 for value in required
+        ):
+            return AutomationBudgetRecord(
+                status="unavailable",
+                usage_date=workspace_date,
+                accounted_requests=workspace_requests,
+                accounted_tokens=workspace_tokens,
+                remaining_requests=None,
+                remaining_tokens=None,
+            )
+        exhausted = (
+            workspace_requests >= settings.automation_ai_workspace_daily_request_limit
+            or workspace_tokens >= settings.automation_ai_workspace_daily_token_limit
+            or global_requests >= settings.automation_ai_global_daily_request_limit
+            or global_tokens >= settings.automation_ai_global_daily_token_limit
+        )
+        return AutomationBudgetRecord(
+            status="exhausted" if exhausted else "configured",
+            usage_date=workspace_date,
+            accounted_requests=workspace_requests,
+            accounted_tokens=workspace_tokens,
+            remaining_requests=max(
+                settings.automation_ai_workspace_daily_request_limit - workspace_requests,
+                0,
+            ),
+            remaining_tokens=max(
+                settings.automation_ai_workspace_daily_token_limit - workspace_tokens,
+                0,
+            ),
+        )
+
+    @staticmethod
+    def _age_seconds(occurred_at: datetime, generated_at: datetime) -> int:
+        return max(0, int((generated_at - occurred_at).total_seconds()))
 
     async def _publishing_summary(
         self,

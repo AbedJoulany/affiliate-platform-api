@@ -236,18 +236,7 @@ class AutomationOperationsRepository:
     async def budget_rows(
         self, workspace_id: UUID, usage_date: date
     ) -> list[tuple[str, int, int]]:
-        charged_tokens = case(
-            (
-                AutomationAIUsageReservation.status == "settled",
-                func.coalesce(AutomationAIUsageReservation.actual_total_tokens, 0),
-            ),
-            (
-                AutomationAIUsageReservation.actual_total_tokens
-                > AutomationAIUsageReservation.reserved_tokens,
-                AutomationAIUsageReservation.actual_total_tokens,
-            ),
-            else_=AutomationAIUsageReservation.reserved_tokens,
-        )
+        charged_tokens = self._charged_tokens()
         result = await self.session.execute(
             select(
                 AutomationAIUsageReservation.status,
@@ -264,3 +253,32 @@ class AutomationOperationsRepository:
             (str(status), int(requests), int(tokens))
             for status, requests, tokens in result.all()
         ]
+
+    @staticmethod
+    def _charged_tokens():
+        return case(
+            (
+                AutomationAIUsageReservation.status == "settled",
+                func.coalesce(AutomationAIUsageReservation.actual_total_tokens, 0),
+            ),
+            (
+                AutomationAIUsageReservation.actual_total_tokens
+                > AutomationAIUsageReservation.reserved_tokens,
+                AutomationAIUsageReservation.actual_total_tokens,
+            ),
+            else_=AutomationAIUsageReservation.reserved_tokens,
+        )
+
+    async def budget_usage(self, *criteria) -> tuple[int, int]:
+        """Return usage using the same charge expression as budget admission."""
+        result = await self.session.execute(
+            select(
+                func.count(AutomationAIUsageReservation.id),
+                func.coalesce(func.sum(self._charged_tokens()), 0),
+            ).where(
+                *criteria,
+                AutomationAIUsageReservation.status != "released",
+            )
+        )
+        requests, tokens = result.one()
+        return int(requests), int(tokens)

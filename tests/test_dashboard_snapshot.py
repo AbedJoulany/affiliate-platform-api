@@ -1,4 +1,5 @@
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -8,6 +9,9 @@ from app.core.enums import (
     FacebookPageValidationStatus,
     QueueStatus,
 )
+from app.models.automation_ai_usage import AutomationAIUsageReservation
+from app.models.automation_policy import AutomationPolicy
+from app.models.automation_run import AutomationRun, AutomationRunItem
 from app.models.channel import TelegramChannel
 from app.models.facebook_page import FacebookPage
 from app.models.queue import QueueItem, QueuePublishAttempt
@@ -477,3 +481,167 @@ async def test_dashboard_invalid_or_missing_timezone_falls_back_to_utc(timezone)
     assert response.reporting.day_end_utc == datetime(
         2026, 11, 18, 0, 0, tzinfo=UTC
     )
+
+
+@pytest.mark.asyncio
+async def test_dashboard_automation_summary_reports_run_budget_and_safe_alerts(monkeypatch):
+    async with SessionLocal() as session:
+        workspace = Workspace(name="Automation observability workspace")
+        other_workspace = Workspace(name="Other automation observability workspace")
+        session.add_all([workspace, other_workspace])
+        await session.flush()
+        session.add(WorkspaceSettings(workspace_id=workspace.id, timezone="UTC"))
+        policy = AutomationPolicy(workspace_id=workspace.id)
+        session.add(policy)
+        await session.flush()
+
+        created_at = datetime(2026, 12, 4, 10, 0, tzinfo=UTC)
+        run = AutomationRun(
+            workspace_id=workspace.id,
+            policy_id=policy.id,
+            policy_revision=1,
+            local_date=created_at.date(),
+            scheduled_for=created_at,
+            status="running",
+            lease_expires_at=created_at + timedelta(hours=1),
+            started_at=created_at,
+            selected_count=3,
+            generated_count=2,
+            queued_count=1,
+            skipped_count=0,
+            failed_count=1,
+        )
+        session.add(run)
+        await session.flush()
+        run_item = AutomationRunItem(
+            run_id=run.id,
+            selection_rank=1,
+            status="queued",
+            generation_state="succeeded",
+        )
+        session.add(run_item)
+        await session.flush()
+        reservation = AutomationAIUsageReservation(
+            workspace_id=workspace.id,
+            run_id=run.id,
+            run_item_id=run_item.id,
+            provider_submission_id=uuid4(),
+            provider="openai",
+            requested_model="gpt-4o-mini-2024-07-18",
+            workspace_usage_date=created_at.date(),
+            global_usage_date=created_at.date(),
+            status="uncertain",
+            reserved_tokens=300,
+        )
+        session.add(reservation)
+        telegram_item = _queue_item(
+            workspace.id, provider="telegram", status=QueueStatus.FAILED
+        )
+        facebook_item = _queue_item(
+            workspace.id, provider="facebook", status=QueueStatus.FAILED
+        )
+        other_item = _queue_item(
+            other_workspace.id, provider="telegram", status=QueueStatus.FAILED
+        )
+        session.add_all([telegram_item, facebook_item, other_item])
+        await session.flush()
+        session.add_all(
+            [
+                _attempt(
+                    telegram_item.id,
+                    attempt_number=1,
+                    provider="telegram",
+                    status="started",
+                    occurred_at=created_at,
+                ),
+                _attempt(
+                    facebook_item.id,
+                    attempt_number=1,
+                    provider="facebook",
+                    status="ambiguous",
+                    occurred_at=created_at + timedelta(minutes=5),
+                ),
+                _attempt(
+                    other_item.id,
+                    attempt_number=1,
+                    provider="telegram",
+                    status="started",
+                    occurred_at=created_at,
+                ),
+            ]
+        )
+        await session.commit()
+
+        monkeypatch.setattr(
+            "app.repositories.dashboard.get_settings",
+            lambda: SimpleNamespace(
+                automation_ai_budget_enabled=True,
+                automation_ai_workspace_daily_request_limit=5,
+                automation_ai_global_daily_request_limit=20,
+                automation_ai_workspace_daily_token_limit=1_000,
+                automation_ai_global_daily_token_limit=2_000,
+                automation_ai_max_output_tokens=100,
+            ),
+        )
+        response = await DashboardService(session).get_dashboard(
+            workspace.id,
+            now=created_at + timedelta(hours=1),
+        )
+
+    summary = response.automation.observability
+    assert summary is not None
+    assert summary.latest_run_id == run.id
+    assert summary.latest_run_stale is True
+    assert summary.latest_run_duration_seconds == 3600
+    assert summary.selected_count == 3
+    assert summary.generated_count == 2
+    assert summary.queued_count == 1
+    assert summary.published_count == 0
+    assert summary.uncertain_reservation_count == 1
+    assert summary.unresolved_telegram_attempt_count == 1
+    assert summary.budget.status == "configured"
+    assert summary.budget.accounted_requests == 1
+    assert summary.budget.accounted_tokens == 300
+    assert summary.budget.remaining_workspace_requests == 4
+    assert summary.budget.remaining_workspace_tokens == 700
+    alert_types = {alert.alert_type for alert in summary.alerts}
+    assert alert_types == {
+        "stale_run",
+        "ai_uncertain_reservations",
+        "telegram_unresolved_attempt",
+        "publishing_ambiguous",
+    }
+    assert all(alert.target_id != other_item.id for alert in summary.alerts)
+
+
+@pytest.mark.asyncio
+async def test_dashboard_automation_summary_marks_budget_capacity_unavailable(monkeypatch):
+    async with SessionLocal() as session:
+        workspace = Workspace(name="Unavailable budget workspace")
+        session.add(workspace)
+        await session.flush()
+        session.add(WorkspaceSettings(workspace_id=workspace.id, timezone="UTC"))
+        await session.commit()
+        monkeypatch.setattr(
+            "app.repositories.dashboard.get_settings",
+            lambda: SimpleNamespace(
+                automation_ai_budget_enabled=False,
+                automation_ai_workspace_daily_request_limit=None,
+                automation_ai_global_daily_request_limit=None,
+                automation_ai_workspace_daily_token_limit=None,
+                automation_ai_global_daily_token_limit=None,
+                automation_ai_max_output_tokens=None,
+            ),
+        )
+        response = await DashboardService(session).get_dashboard(
+            workspace.id,
+            now=datetime(2026, 12, 4, 12, 0, tzinfo=UTC),
+        )
+
+    summary = response.automation.observability
+    assert summary is not None
+    assert summary.latest_run_id is None
+    assert summary.budget.status == "unavailable"
+    assert summary.budget.remaining_workspace_requests is None
+    assert summary.budget.remaining_workspace_tokens is None
+    assert summary.alerts == []

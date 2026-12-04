@@ -15,14 +15,16 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from alembic import command
 from app.auth.models import User
 from app.auth.security import hash_password
-from app.core.enums import UserRole, WorkspaceMembershipRole
+from app.core.enums import QueueStatus, UserRole, WorkspaceMembershipRole
 from app.models.automation_ai_usage import AutomationAIUsageReservation
 from app.models.automation_policy import AutomationPolicy
 from app.models.automation_run import AutomationRun, AutomationRunItem
+from app.models.queue import QueueItem, QueuePublishAttempt
 from app.models.workspace import Workspace, WorkspaceMembership
 from app.models.workspace_settings import WorkspaceSettings
 from app.schemas.automation_operations import AutomationReservationQuery, AutomationRunQuery
 from app.services.automation_operations import AutomationOperationsService
+from app.services.dashboard import DashboardService
 from app.services.exceptions import NotFoundError
 
 POSTGRES_URL = os.environ.get("TEST_POSTGRES_URL", "")
@@ -186,3 +188,80 @@ async def test_postgres_reads_do_not_mutate_reservations(pg_session_factory):
             )
         )
         assert before == after
+
+
+async def test_postgres_dashboard_observability_is_scoped_and_read_only(
+    pg_session_factory, monkeypatch
+):
+    frozen_now = datetime(2026, 12, 4, 7, 46, tzinfo=UTC)
+    _, workspace_id, run_id = await _seed_workspace(
+        pg_session_factory, "dashboard", now=frozen_now
+    )
+    monkeypatch.setattr(
+        "app.repositories.dashboard.get_settings",
+        lambda: type(
+            "Settings",
+            (),
+            {
+                "automation_ai_budget_enabled": True,
+                "automation_ai_workspace_daily_request_limit": 10,
+                "automation_ai_global_daily_request_limit": 20,
+                "automation_ai_workspace_daily_token_limit": 2_000,
+                "automation_ai_global_daily_token_limit": 4_000,
+                "automation_ai_max_output_tokens": 100,
+            },
+        )(),
+    )
+    async with pg_session_factory() as session:
+        run = await session.get(AutomationRun, run_id)
+        run.status = "running"
+        run.started_at = frozen_now - datetime.resolution
+        run.lease_expires_at = frozen_now
+        run_item = await session.scalar(
+            select(AutomationRunItem).where(AutomationRunItem.run_id == run_id)
+        )
+        queue_item = QueueItem(
+            workspace_id=workspace_id,
+            title="Dashboard Telegram item",
+            content="synthetic content",
+            provider="telegram",
+            status=QueueStatus.FAILED,
+        )
+        session.add(queue_item)
+        await session.flush()
+        run_item.queue_item_id = queue_item.id
+        session.add(
+            QueuePublishAttempt(
+                queue_id=queue_item.id,
+                attempt_number=1,
+                provider="telegram",
+                status="started",
+                content_hash="a" * 64,
+                idempotency_expires_at=frozen_now - datetime.resolution,
+                occurred_at=frozen_now - datetime.resolution,
+            )
+        )
+        await session.commit()
+        before = await session.scalar(
+            select(func.count(QueuePublishAttempt.id)).where(
+                QueuePublishAttempt.queue_id == queue_item.id
+            )
+        )
+        response = await DashboardService(session).get_dashboard(
+            workspace_id, now=frozen_now
+        )
+        after = await session.scalar(
+            select(func.count(QueuePublishAttempt.id)).where(
+                QueuePublishAttempt.queue_id == queue_item.id
+            )
+        )
+
+    summary = response.automation.observability
+    assert summary is not None
+    assert summary.latest_run_id == run_id
+    assert summary.latest_run_stale is True
+    assert summary.unresolved_telegram_attempt_count == 1
+    assert any(
+        alert.alert_type == "telegram_unresolved_attempt" for alert in summary.alerts
+    )
+    assert before == after == 1
