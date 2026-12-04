@@ -1,10 +1,10 @@
 # Phase 11.2B Validation Record
 
-**Status:** Partial evidence recorded; live-provider and full cross-component
-workflow checks remain not run.
+**Status:** Connected non-live workflow evidence recorded; live-provider checks
+remain not run.
 
 **Commit:** `5b3dd99bfa7fb7a202cf5679102546ef5fe61e79`<br>
-**CI run:** [47374870571](https://github.com/AbedJoulany/affiliate-platform-api/actions/runs/47374870571)<br>
+**CI run:** [47378344808](https://github.com/AbedJoulany/affiliate-platform-api/actions/runs/47378344808)<br>
 **Date (UTC):** 2026-12-04<br>
 **Reviewer:** Not assigned
 
@@ -12,7 +12,7 @@ workflow checks remain not run.
 | --- | --- | --- | --- | --- |
 | Disposable PostgreSQL/Redis operations environment | Integrated CI | Operations-integrated job; isolated ports 5433/6380 | Pass | Seed, migration, scenario, and cleanup completed |
 | Operations browser/API/database scenario | Integrated CI | Operations-integrated job | Pass | Existing real operations scenario; not the complete discovery pipeline |
-| Discovery → recommendation → AI → Queue → mocked publishing | Cross-component | No single approved scenario executed | Not run | Existing lower-layer tests remain the supporting evidence |
+| Discovery → recommendation → mocked AI → Queue → mocked publishing → Dashboard | PostgreSQL integration | `test_postgres_connected_discovery_to_queue_to_dashboard_flow` | Pass | Product identity, canonical affiliate URL, queued/published continuity, budget summary, attempt uniqueness, and cross-workspace Dashboard isolation asserted |
 | Affiliate URL integrity | Existing backend tests | Existing automation content/Queue coverage | Not re-executed in this run | No new evidence added by this run |
 | Workspace authorization and isolation | Existing backend/PostgreSQL tests | Existing CI selections | Not re-executed in this run | Reused accepted evidence |
 | AI budget and uncertain reservations | PostgreSQL CI | 48 tests passed | Pass | Existing PostgreSQL selection |
@@ -28,7 +28,7 @@ workflow checks remain not run.
 ## CI results
 
 - Backend: passed; `560 passed, 48 skipped`.
-- Backend PostgreSQL: passed; `48 passed, 16 warnings`.
+- Backend PostgreSQL: passed; `49 passed, 16 warnings`.
 - Frontend: passed; `56` test files and `264` tests.
 - Standard E2E: passed; `19` tests.
 - Operations-integrated: passed; existing integrated scenario completed.
