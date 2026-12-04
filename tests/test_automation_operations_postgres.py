@@ -23,14 +23,14 @@ from app.core.enums import (
     UserRole,
     WorkspaceMembershipRole,
 )
-from app.models.channel import TelegramChannel
 from app.models.automation_ai_usage import AutomationAIUsageReservation
 from app.models.automation_policy import AutomationPolicy
 from app.models.automation_run import AutomationRun, AutomationRunItem
+from app.models.channel import TelegramChannel
+from app.models.product import Product
 from app.models.queue import QueueItem, QueuePublishAttempt
 from app.models.workspace import Workspace, WorkspaceMembership
 from app.models.workspace_settings import WorkspaceSettings
-from app.models.product import Product
 from app.schemas.automation_content import (
     AutomationContentPreviewResponse,
     AutomationContentProductResult,
@@ -313,6 +313,7 @@ async def test_postgres_connected_discovery_to_queue_to_dashboard_flow(
         )
         policy.provider = "telegram"
         policy.telegram_channel_id = channel_id
+        policy.keywords = "connected synthetic"
         policy.products_per_run = 1
         policy.posts_per_day = 1
         policy.preferred_time_local = time(23, 0)
