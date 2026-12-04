@@ -3,7 +3,7 @@
 **Document Version:** 3.6
 **Last Updated:** 2026-12-03
 
-> **Current baseline:** PR #33 is merged at `4e4d246cd805c80efbd7efa5495dde256ad924bf`; main migration head is `022`. Phase 8B Queue preparation, Phase 8C.3 durable runs, Phase 9B.4 AI usage reservations, and Phase 9B.5.1 read-only automation operations APIs are implemented. The current Phase 9B.5.2 branch adds pending migration `023` and safe actions/audit; it is not merged. Unattended execution remains unavailable. Phase 9B.5.3–9B.5.4 and Phase 10 observability have not started. Controlled live Facebook publishing was operator-verified separately; Telegram failure/retry remains pending. Use [product-a-mvp-roadmap.md](./product-a-mvp-roadmap.md) for canonical phase status.
+> **Current baseline:** PR #34 is merged at `7788d2b4a9df66d5e4219883c37ad26750fe0862`; main migration head is `023`. Phase 8B Queue preparation, Phase 8C.3 durable runs, Phase 9B.4 AI usage reservations, Phase 9B.5.1 read-only operations APIs, and Phase 9B.5.2 safe actions/audit are implemented. Phase 9B.5.3 operations frontend is implemented locally and pending validation/merge; Phase 9B.5.4 and Phase 10 observability have not started. Unattended execution remains unavailable. Controlled live Facebook publishing was operator-verified separately; Telegram failure/retry remains pending. Use [product-a-mvp-roadmap.md](./product-a-mvp-roadmap.md) for canonical phase status.
 
 **2026-11-16 revision (Phase 3C.3 closeout):** PR #15 merged the publishing safety
 hardening and regression coverage. Already-published Queue items are rejected inside
@@ -56,7 +56,7 @@ Release gate supplement to documents 01–09. Defines security boundaries, envir
 
 ### Migrations
 
-Run `alembic upgrade head` once before API/worker promotion. Current head is migration **022** and includes the Phase 9B.4 AI usage reservation tables. Migrations `001`–`022` are protected history; no provider tokens are stored in plaintext database columns.
+Run `alembic upgrade head` once before API/worker promotion. Current source head is migration **023** and includes the Phase 9B.5.2 review and operator audit tables. Migrations `001`–`022` are protected history; no provider tokens are stored in plaintext database columns.
 
 See `.env.example` for the baseline variable list. The Facebook encryption key is
 documented above and must be supplied separately in the server-only environment;
@@ -196,9 +196,9 @@ Budget configuration is disabled or incomplete by default and fails closed.
 still required, and the execution gate remains closed. Phase 9B.5.1 provides
 workspace-scoped read-only run, reservation, and current-day accounting views
 for authorized owners and administrators. Reservation release, uncertain review,
-append-only operator audit records are implemented on the Phase 9B.5.2 feature
-branch, pending validation and merge. The operations UI and validation closeout
-remain planned Phase 9B.5 work. Release remains restricted to provably
+append-only operator audit records are merged in PR #34. The `/automation/operations`
+frontend is implemented locally in Phase 9B.5.3 and the validation closeout remains
+planned. Release remains restricted to provably
 pre-submission reservations; uncertain review preserves the reservation and
 does not settle, release, retry, or invoke a provider. Successful operator
 actions and audit records share one transaction, but audit immutability is

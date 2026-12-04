@@ -224,9 +224,9 @@ alembic revision --autogenerate -m "description"
 alembic upgrade head
 ```
 
-The main-branch migration head is `022` (Phase 9B.4 AI usage reservations). The
-Phase 9B.5.2 feature branch adds pending migration `023` for reservation reviews
-and operator audit events; it is not part of main until separately merged.
+The main-branch migration head is `023` (Phase 9B.5.2 reservation reviews and
+operator audit events). The `/automation/operations` frontend page is being
+implemented in Phase 9B.5.3; unattended execution remains disabled.
 Historical migrations `001–022` must not be edited; new schema changes require a
 later additive migration and verified downgrade path.
 

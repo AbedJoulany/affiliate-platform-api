@@ -1,0 +1,111 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useActiveWorkspaceId, workspaceScopedQueryKey } from "@/lib/workspace";
+import type { ApiError } from "@/services/api-client";
+import {
+  getAutomationBudgetSummary,
+  getAutomationReservation,
+  getAutomationRun,
+  listAutomationAuditEvents,
+  listAutomationReservations,
+  listAutomationRuns,
+  releaseAutomationReservation,
+  reviewAutomationReservation,
+} from "../api/operations.api";
+import type {
+  AuditQuery,
+  AutomationAuditEvent,
+  AutomationBudgetSummary,
+  AutomationReservation,
+  AutomationRun,
+  Paginated,
+  ReleaseRequest,
+  ReservationQuery,
+  ReviewRequest,
+  RunQuery,
+} from "../types/operations";
+
+export const automationOperationsKey = (workspaceId: string, ...parts: unknown[]) =>
+  workspaceScopedQueryKey("automation", workspaceId, "operations", ...parts);
+
+export function useAutomationBudgetSummary() {
+  const workspaceId = useActiveWorkspaceId();
+  return useQuery<AutomationBudgetSummary, ApiError>({
+    queryKey: workspaceId ? automationOperationsKey(workspaceId, "budget") : ["automation", "none", "operations", "budget"],
+    queryFn: () => getAutomationBudgetSummary(workspaceId as string),
+    enabled: Boolean(workspaceId),
+    retry: false,
+  });
+}
+
+export function useAutomationRuns(query: RunQuery, enabled = true) {
+  const workspaceId = useActiveWorkspaceId();
+  return useQuery<Paginated<AutomationRun>, ApiError>({
+    queryKey: workspaceId ? automationOperationsKey(workspaceId, "runs", query) : ["automation", "none", "operations", "runs", query],
+    queryFn: () => listAutomationRuns(workspaceId as string, query),
+    enabled: Boolean(workspaceId) && enabled,
+    retry: false,
+  });
+}
+
+export function useAutomationRun(runId: string | null) {
+  const workspaceId = useActiveWorkspaceId();
+  return useQuery<AutomationRun, ApiError>({
+    queryKey: workspaceId && runId ? automationOperationsKey(workspaceId, "run", runId) : ["automation", "none", "operations", "run", runId],
+    queryFn: () => getAutomationRun(workspaceId as string, runId as string),
+    enabled: Boolean(workspaceId && runId),
+    retry: false,
+  });
+}
+
+export function useAutomationReservations(query: ReservationQuery, enabled = true) {
+  const workspaceId = useActiveWorkspaceId();
+  return useQuery<Paginated<AutomationReservation>, ApiError>({
+    queryKey: workspaceId ? automationOperationsKey(workspaceId, "reservations", query) : ["automation", "none", "operations", "reservations", query],
+    queryFn: () => listAutomationReservations(workspaceId as string, query),
+    enabled: Boolean(workspaceId) && enabled,
+    retry: false,
+  });
+}
+
+export function useAutomationReservation(reservationId: string | null) {
+  const workspaceId = useActiveWorkspaceId();
+  return useQuery<AutomationReservation, ApiError>({
+    queryKey: workspaceId && reservationId ? automationOperationsKey(workspaceId, "reservation", reservationId) : ["automation", "none", "operations", "reservation", reservationId],
+    queryFn: () => getAutomationReservation(workspaceId as string, reservationId as string),
+    enabled: Boolean(workspaceId && reservationId),
+    retry: false,
+  });
+}
+
+export function useAutomationAuditEvents(query: AuditQuery, enabled = true) {
+  const workspaceId = useActiveWorkspaceId();
+  return useQuery<Paginated<AutomationAuditEvent>, ApiError>({
+    queryKey: workspaceId ? automationOperationsKey(workspaceId, "audit", query) : ["automation", "none", "operations", "audit", query],
+    queryFn: () => listAutomationAuditEvents(workspaceId as string, query),
+    enabled: Boolean(workspaceId) && enabled,
+    retry: false,
+  });
+}
+
+export function useReleaseAutomationReservation() {
+  return useMutation<AutomationReservation, ApiError, { workspaceId: string; reservationId: string; payload: ReleaseRequest }>({
+    mutationFn: ({ workspaceId, reservationId, payload }) => releaseAutomationReservation(workspaceId, reservationId, payload),
+    retry: false,
+  });
+}
+
+export function useReviewAutomationReservation() {
+  return useMutation<AutomationReservation, ApiError, { workspaceId: string; reservationId: string; payload: ReviewRequest }>({
+    mutationFn: ({ workspaceId, reservationId, payload }) => reviewAutomationReservation(workspaceId, reservationId, payload),
+    retry: false,
+  });
+}
+
+export function useRefreshAutomationOperations(workspaceId: string | null) {
+  const client = useQueryClient();
+  return () => workspaceId
+    ? client.invalidateQueries({ queryKey: automationOperationsKey(workspaceId) })
+    : Promise.resolve();
+}

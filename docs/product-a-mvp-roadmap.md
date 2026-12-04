@@ -2,9 +2,9 @@
 
 > **Document status:** Canonical active roadmap, reconciled through merged Phase 9B.5.1 closeout (PR #33).
 > **Repository:** `AbedJoulany/affiliate-platform-api`
-> **Development baseline:** `main` at `4e4d246cd805c80efbd7efa5495dde256ad924bf` (PR #33 merge).
+> **Development baseline:** `main` at `7788d2b4a9df66d5e4219883c37ad26750fe0862` (PR #34 merge).
 > **Verification source:** merged PRs and CI are implementation evidence; Phase 4.5 adds a traceable validation record. Controlled live provider checks remain separate from mocked tests and CI.
-> **Current development phase:** Phase 9B.5.2 — safe operator actions and audit is implemented on the feature branch and pending validation/merge. Phase 9B.5.1 read APIs are implemented; unattended execution remains disabled.
+> **Current development phase:** Phase 9B.5.3 — operations frontend is implemented locally and pending validation/approval. Phase 9B.5.2 is merged; unattended execution remains disabled.
 
 ### Naming convention
 
@@ -21,8 +21,8 @@
 - **Roadmap Phase 8C.3:** durable run foundation and disabled periodic dispatcher merged in PR #26; execution remains gated off.
 - **Roadmap Phase 9B.4:** durable AI usage reservations and fail-closed request/token budget enforcement merged in PR #30, migration `022`; no monetary cap, operator reservation UI/API, uncertain-outcome reconciliation, or execution activation.
 - **Roadmap Phase 9B.5.1:** workspace-scoped automation run/reservation read APIs and current-day budget summary implemented and merged in PR #32; PostgreSQL regression coverage and documentation closeout merged in PR #33; owner/admin authorization, bounded deterministic reads, and safe serialization; no mutations or activation.
-- **Roadmap Phase 9B.5.2:** implemented on the feature branch; pending validation/merge. Safe pre-submission reservation release, uncertain acknowledgement, review metadata, and append-only successful-action audit records with workspace-consistent database relationships; no retry, settlement, rejected-action audit, or activation.
-- **Roadmap Phase 9B.5.3:** planned only; operator operations frontend.
+- **Roadmap Phase 9B.5.2:** implemented and merged via PR #34, migration `023`. Safe pre-submission reservation release, uncertain acknowledgement, review metadata, and append-only successful-action audit records with workspace-consistent database relationships; no retry, settlement, rejected-action audit, or activation.
+- **Roadmap Phase 9B.5.3:** implemented locally; pending validation/approval. The `/automation/operations` page provides workspace-scoped budget, run, reservation, audit, release, and review views without activation controls.
 - **Roadmap Phase 9B.5.4:** planned only; validation and closeout.
 - **Roadmap Phase 10:** not started; observability remains future work.
 - **Roadmap Phases 6C, 7C, remaining activation hardening, and 9–11:** planned as described below.
@@ -53,8 +53,8 @@
 | Phase 8C.3 Disabled Orchestration Foundation | Implemented & merged | PR #26; migration `021`; dispatcher remains disabled by the closed execution gate |
 | Phase 9B.4 AI Usage Accounting & Budget Enforcement | Implemented & CI verified | PR #30; migration `022`; durable request/token reservations, trusted-usage settlement, uncertain reservation retention; not a monetary cap |
 | Phase 9B.5.1 Automation Operations Read APIs | Implemented & CI Verified | PR #32; five read-only workspace-scoped endpoints, owner/admin authorization, bounded pagination/filtering, and safe reservation accounting views |
-| Phase 9B.5.2 Safe Operator Actions & Audit | Implemented locally; pending validation/merge | Pre-submission-only release, uncertain acknowledgement, review metadata, and append-only audit records; no retry, settlement, or activation |
-| Phase 9B.5.3 Operations Frontend | Planned; not started | Operator reservation/run views and safe review controls |
+| Phase 9B.5.2 Safe Operator Actions & Audit | Implemented & merged | PR #34, migration `023`; pre-submission-only release, uncertain acknowledgement, review metadata, and append-only audit records; no retry, settlement, or activation |
+| Phase 9B.5.3 Operations Frontend | Implemented locally; pending validation/approval | `/automation/operations` workspace-scoped operational views and safe review controls |
 | Phase 9B.5.4 Validation & Closeout | Planned; not started | Regression, PostgreSQL, E2E, migration, and documentation validation |
 | Phase 10 Automation Observability | Not started | Future roadmap work |
 | Phase 0 live Telegram verification | Partially verified | Manual publish, image/link delivery, and scheduling verified; failure/retry pending |
