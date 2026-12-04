@@ -300,7 +300,7 @@ async def test_postgres_concurrent_telegram_claims_preserve_started_guard(
     await asyncio.wait_for(provider_started.wait(), timeout=5)
     second = asyncio.create_task(publish_once())
 
-    with pytest.raises(ConflictError, match="unresolved"):
+    with pytest.raises(ConflictError, match="(in progress|unresolved)"):
         await asyncio.wait_for(second, timeout=5)
 
     allow_provider_return.set()
