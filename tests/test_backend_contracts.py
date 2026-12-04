@@ -192,7 +192,9 @@ async def test_dashboard_returns_canonical_aggregates(client, session):
             "publishing_permission_verified": False,
         },
     }
-    assert body["automation"] == {"status": "not_configured", "last_run_at": None}
+    assert body["automation"]["status"] == "not_configured"
+    assert body["automation"]["last_run_at"] is None
+    assert "observability" in body["automation"]
 
     await session.execute(delete(QueueItem))
     await session.execute(delete(Product))

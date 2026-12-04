@@ -210,8 +210,9 @@ class DashboardRepository:
         if run is not None:
             duration = None
             if run.started_at is not None:
-                end = run.completed_at or generated_at
-                duration = max(0, int((end - run.started_at).total_seconds()))
+                started_at = self._as_utc(run.started_at)
+                end = self._as_utc(run.completed_at) if run.completed_at else generated_at
+                duration = max(0, int((end - started_at).total_seconds()))
             stale = bool(
                 run.status in {"claimed", "running"}
                 and run.lease_expires_at is not None
@@ -269,7 +270,9 @@ class DashboardRepository:
                     target_id=run_record.id,
                     provider=None,
                     status=run_record.status,
-                    occurred_at=run_record.started_at or run_record.created_at,
+                    occurred_at=self._as_utc(
+                        run_record.started_at or run_record.created_at
+                    ),
                     age_seconds=self._age_seconds(
                         run_record.started_at or run_record.created_at, generated_at
                     ),
@@ -469,7 +472,18 @@ class DashboardRepository:
 
     @staticmethod
     def _age_seconds(occurred_at: datetime, generated_at: datetime) -> int:
-        return max(0, int((generated_at - occurred_at).total_seconds()))
+        return max(
+            0,
+            int(
+                (generated_at - DashboardRepository._as_utc(occurred_at)).total_seconds()
+            ),
+        )
+
+    @staticmethod
+    def _as_utc(value: datetime) -> datetime:
+        if value.tzinfo is None:
+            return value.replace(tzinfo=UTC)
+        return value.astimezone(UTC)
 
     async def _publishing_summary(
         self,
