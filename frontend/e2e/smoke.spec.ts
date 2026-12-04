@@ -163,6 +163,9 @@ test("logs in, restores default workspace from /auth/me, and renders dashboard",
   await expect(
     page.getByRole("heading", { name: "لوحة التحكم" }),
   ).toBeVisible();
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
