@@ -23,6 +23,17 @@ existing heartbeat has no separate scheduler signal), and process-local event
 consumer/broadcaster observations. Counters are not system-wide totals and
 missing telemetry is not represented as healthy or as zero failures.
 
+**Phase 10.3 Dashboard integration:** the existing Dashboard frontend consumes
+the additive `automation.observability` and `health` fields without changing
+the API contract. It presents latest-run status and bounded counts, authoritative
+AI budget capacity, uncertain reservations, current operational alerts, and
+worker/event health. `null` or unavailable metrics remain unavailable rather than
+being shown as zero. Discovery counts may be unavailable, scheduler health is
+unavailable when no direct signal exists, and process-local event counters reset
+on restart. Unresolved Telegram attempts remain read-only and blocked because
+there is no operator-resolution workflow; the Dashboard adds no retry, release,
+activation, or provider actions.
+
 **2026-12-01 revision (Phase 9B.5.1):** Documented the five read-only,
 workspace-scoped automation operations endpoints, owner/admin authorization,
 bounded deterministic pagination/filtering, and safe reservation/run

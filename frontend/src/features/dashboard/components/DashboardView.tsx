@@ -3,18 +3,24 @@
 import Link from "next/link";
 import {
   AlertTriangle,
+  Activity,
   ArrowUpLeft,
   CalendarClock,
   CheckCircle2,
   CircleAlert,
+  Clock3,
+  Database,
   Globe2,
+  HeartPulse,
   Info,
   ListChecks,
   Package,
   Radio,
   Send,
+  Server,
   Settings2,
   TriangleAlert,
+  UsersRound,
 } from "lucide-react";
 import {
   ErrorState,
@@ -32,7 +38,7 @@ import {
 } from "@/features/queue/hooks/QueueRealtimePollingContext";
 import type { QueueEventStreamStatus } from "@/features/queue/hooks/useQueueEventStream";
 import { useDashboard } from "../hooks/useDashboard";
-import type { DashboardOverview } from "../types/api";
+import type { DashboardBudgetSummary, DashboardOverview } from "../types/api";
 
 const numberFormatter = new Intl.NumberFormat("ar");
 
@@ -127,6 +133,8 @@ export function DashboardView() {
       </div>
 
       <DashboardKpis data={data} />
+
+      <DashboardObservability data={data} />
 
       <section
         className="mt-6 grid gap-4 lg:grid-cols-[1fr_1.5fr]"
@@ -368,16 +376,343 @@ export function DashboardView() {
               icon={<Settings2 className="size-5" />}
               title="الأتمتة"
             />
-            <p className="mt-3 font-medium">غير مهيأة</p>
+            <p className="mt-3 font-medium">
+              {data.automation.observability?.latest_run_status ?? "غير مهيأة"}
+            </p>
             <p className="mt-1 text-sm text-muted-foreground">
-              لا توجد أتمتة قيد التشغيل. سيظهر وقت آخر تشغيل بعد تفعيل هذه
-              المرحلة.
+              {data.automation.observability
+                ? "تُعرض حالة آخر تشغيل من السجلات الدائمة."
+                : "لا توجد أتمتة قيد التشغيل. سيظهر وقت آخر تشغيل بعد تفعيل هذه المرحلة."}
             </p>
           </Card>
         </div>
       </section>
     </PageContainer>
   );
+}
+
+function DashboardObservability({ data }: { data: DashboardOverview }) {
+  const summary = data.automation.observability;
+  const health = data.health;
+  const alerts = summary?.alerts ?? [];
+
+  return (
+    <section
+      className="mt-6 space-y-4"
+      aria-label="مراقبة الأتمتة والصحة التشغيلية"
+    >
+      <div className="grid gap-4 lg:grid-cols-[1.35fr_1fr]">
+        <Card>
+          <SectionHeading
+            icon={<Activity className="size-5" />}
+            title="نظرة عامة على الأتمتة"
+          />
+          {!summary ? (
+            <UnavailableState text="بيانات تشغيل الأتمتة غير متاحة." />
+          ) : (
+            <>
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <Badge tone={summary.latest_run_stale ? "warning" : "info"}>
+                  {summary.latest_run_stale ? "تشغيل قديم" : "آخر تشغيل"}
+                </Badge>
+                <span className="text-sm font-medium">
+                  {summary.latest_run_status ?? "الحالة غير متاحة"}
+                </span>
+              </div>
+              <dl className="mt-4 grid gap-3 sm:grid-cols-3">
+                <SummaryValue
+                  label="بدأ في"
+                  value={summary.latest_run_started_at}
+                  timezone={data.reporting.timezone}
+                />
+                <SummaryValue
+                  label="اكتمل في"
+                  value={summary.latest_run_completed_at}
+                  timezone={data.reporting.timezone}
+                />
+                <SummaryValue
+                  label="المدة"
+                  value={
+                    summary.latest_run_duration_seconds == null
+                      ? null
+                      : `${numberFormatter.format(summary.latest_run_duration_seconds)} ث`
+                  }
+                />
+              </dl>
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <Metric label="المحدد" value={summary.selected_count} />
+                <Metric label="المولّد" value={summary.generated_count} />
+                <Metric label="في القائمة" value={summary.queued_count} />
+                <Metric
+                  label="فشل"
+                  value={summary.failed_count}
+                  tone="warning"
+                />
+              </div>
+              <p className="mt-3 text-xs text-muted-foreground">
+                المكتشف: {formatNullableNumber(summary.discovered_count)} ·
+                المنشور: {formatNullableNumber(summary.published_count)} ·
+                المتجاوز: {formatNullableNumber(summary.skipped_count)}
+              </p>
+              {summary.failure_category ? (
+                <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">
+                  فئة الفشل: {summary.failure_category}
+                </p>
+              ) : null}
+            </>
+          )}
+        </Card>
+
+        <Card>
+          <SectionHeading
+            icon={<Clock3 className="size-5" />}
+            title="استخدام الذكاء الاصطناعي"
+          />
+          {!summary ? (
+            <UnavailableState text="بيانات الميزانية غير متاحة." />
+          ) : (
+            <>
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                <Metric
+                  label="طلبات متبقية"
+                  value={summary.budget.remaining_workspace_requests}
+                />
+                <Metric
+                  label="رموز متبقية"
+                  value={summary.budget.remaining_workspace_tokens}
+                />
+                <Metric
+                  label="حجوزات غير مؤكدة"
+                  value={summary.uncertain_reservation_count}
+                  tone="warning"
+                />
+                <Metric
+                  label="محاولات Telegram غير محلولة"
+                  value={summary.unresolved_telegram_attempt_count}
+                  tone="warning"
+                />
+              </div>
+              <Badge
+                tone={
+                  summary.budget.status === "exhausted"
+                    ? "error"
+                    : summary.budget.status === "unavailable"
+                      ? "warning"
+                      : "success"
+                }
+                className="mt-4"
+              >
+                {budgetStatusLabel(summary.budget.status)}
+              </Badge>
+              <Link
+                href="/automation/operations"
+                className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-primary"
+              >
+                فتح عمليات الأتمتة{" "}
+                <ArrowUpLeft className="size-4" aria-hidden />
+              </Link>
+            </>
+          )}
+        </Card>
+      </div>
+
+      <Card>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <SectionHeading
+            icon={<TriangleAlert className="size-5 text-amber-600" />}
+            title="الاهتمام التشغيلي"
+          />
+          <Badge tone={alerts.length ? "warning" : "success"}>
+            {numberFormatter.format(alerts.length)} تنبيهات
+          </Badge>
+        </div>
+        {alerts.length === 0 ? (
+          <p className="mt-4 text-sm text-muted-foreground">
+            لا توجد تنبيهات أتمتة حالية.
+          </p>
+        ) : (
+          <ul
+            className="mt-4 grid gap-3 md:grid-cols-2"
+            aria-label="تنبيهات الأتمتة"
+          >
+            {alerts.map((alert, index) => (
+              <li
+                key={`${alert.alert_type}-${alert.target_id ?? "none"}-${index}`}
+                className="rounded-md border border-border p-3"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <p className="font-medium">{alert.message}</p>
+                  <Badge
+                    tone={alert.severity === "critical" ? "error" : "warning"}
+                  >
+                    {alert.status}
+                  </Badge>
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {alert.provider ? `${providerLabel(alert.provider)} · ` : ""}
+                  {formatTimestamp(alert.occurred_at, data.reporting.timezone)}
+                  {alert.count == null
+                    ? ""
+                    : ` · العدد: ${numberFormatter.format(alert.count)}`}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      <Card>
+        <SectionHeading
+          icon={<HeartPulse className="size-5" />}
+          title="صحة النظام"
+        />
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <HealthValue
+            icon={<Database className="size-4" />}
+            label="قاعدة البيانات"
+            status={
+              data.system_status.database === "up" ? "healthy" : "unavailable"
+            }
+          />
+          <HealthValue
+            icon={<Server className="size-4" />}
+            label="Redis"
+            status="unavailable"
+            detail="لا توجد إشارة Redis في عقد لوحة التحكم"
+          />
+          <HealthValue
+            icon={<UsersRound className="size-4" />}
+            label="العامل"
+            status={health?.worker.status ?? "unavailable"}
+            detail={
+              health?.worker.age_seconds == null
+                ? null
+                : `منذ ${numberFormatter.format(health.worker.age_seconds)} ث`
+            }
+          />
+          <HealthValue
+            icon={<Settings2 className="size-4" />}
+            label="المجدول"
+            status={health?.scheduler.status ?? "unavailable"}
+          />
+          <HealthValue
+            icon={<Radio className="size-4" />}
+            label="مستهلك الأحداث"
+            status={health?.events.consumer.status ?? "unavailable"}
+            detail={
+              health?.events.scope === "process" ? "مؤشر محلي للعملية" : null
+            }
+          />
+        </div>
+        <div className="mt-4 rounded-md bg-muted/40 p-3 text-sm">
+          <p className="font-medium">مؤشرات الأحداث</p>
+          {health?.events ? (
+            <p className="mt-1 text-muted-foreground">
+              إعادة الاتصال:{" "}
+              {formatNullableNumber(health.events.reconnect_count)} · JSON غير
+              صالح: {formatNullableNumber(health.events.invalid_json_count)} ·
+              مخطط غير صالح:{" "}
+              {formatNullableNumber(health.events.invalid_schema_count)} · فشل
+              التسليم:{" "}
+              {formatNullableNumber(
+                health.events.broadcaster_delivery_failure_count,
+              )}
+            </p>
+          ) : (
+            <p className="mt-1 text-muted-foreground">
+              بيانات الأحداث غير متاحة.
+            </p>
+          )}
+          <p className="mt-2 text-xs text-muted-foreground">
+            المؤشرات المحلية للعملية قد تُعاد إلى الصفر عند إعادة التشغيل، وليست
+            تجميعًا للنظام بأكمله.
+          </p>
+        </div>
+      </Card>
+    </section>
+  );
+}
+
+function SummaryValue({
+  label,
+  value,
+  timezone,
+}: {
+  label: string;
+  value: string | null;
+  timezone?: string;
+}) {
+  return (
+    <div>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="mt-1 text-sm font-medium">
+        {value == null
+          ? "غير متاح"
+          : timezone
+            ? formatTimestamp(value, timezone)
+            : value}
+      </dd>
+    </div>
+  );
+}
+
+function UnavailableState({ text }: { text: string }) {
+  return <p className="mt-4 text-sm text-muted-foreground">{text}</p>;
+}
+
+function formatNullableNumber(value: number | null | undefined) {
+  return value == null ? "غير متاح" : numberFormatter.format(value);
+}
+
+function budgetStatusLabel(status: DashboardBudgetSummary["status"]) {
+  if (status === "exhausted") return "الميزانية مستنفدة";
+  if (status === "unavailable") return "الميزانية غير متاحة";
+  return "الميزانية متاحة";
+}
+
+function HealthValue({
+  icon,
+  label,
+  status,
+  detail,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  status: string;
+  detail?: string | null;
+}) {
+  const tone =
+    status === "healthy"
+      ? "success"
+      : status === "unavailable"
+        ? "neutral"
+        : status === "stale"
+          ? "warning"
+          : "error";
+  return (
+    <div className="rounded-md border border-border p-3">
+      <p className="flex items-center gap-2 text-sm font-medium">
+        {icon}
+        {label}
+      </p>
+      <Badge tone={tone} className="mt-2">
+        {healthStatusLabel(status)}
+      </Badge>
+      {detail ? (
+        <p className="mt-2 text-xs text-muted-foreground">{detail}</p>
+      ) : null}
+    </div>
+  );
+}
+
+function healthStatusLabel(status: string) {
+  const labels: Record<string, string> = {
+    healthy: "سليم",
+    unhealthy: "غير سليم",
+    stale: "قديم",
+    unavailable: "غير متاح",
+  };
+  return labels[status] ?? "غير متاح";
 }
 
 function DashboardFreshnessBadge({
@@ -508,7 +843,7 @@ function Metric({
   tone = "neutral",
 }: {
   label: string;
-  value: number;
+  value: number | null | undefined;
   tone?: "neutral" | "warning";
 }) {
   return (
@@ -517,7 +852,7 @@ function Metric({
       <p
         className={`mt-1 text-xl font-semibold tabular-nums ${tone === "warning" ? "text-amber-700 dark:text-amber-300" : ""}`}
       >
-        {numberFormatter.format(value)}
+        {formatNullableNumber(value)}
       </p>
     </div>
   );

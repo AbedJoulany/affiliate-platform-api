@@ -98,7 +98,81 @@ function dashboardData(
         publishing_permission_verified: false,
       },
     },
-    automation: { status: "not_configured", last_run_at: null },
+    automation: {
+      status: "not_configured",
+      last_run_at: null,
+      observability: {
+        latest_run_id: "run-1",
+        latest_run_status: "completed",
+        latest_run_created_at: "2026-11-18T08:00:00Z",
+        latest_run_started_at: "2026-11-18T08:00:00Z",
+        latest_run_completed_at: "2026-11-18T08:02:00Z",
+        latest_run_duration_seconds: 120,
+        latest_run_stale: false,
+        discovered_count: null,
+        selected_count: 2,
+        generated_count: 1,
+        queued_count: 1,
+        published_count: 0,
+        skipped_count: 1,
+        failed_count: 0,
+        failure_category: null,
+        uncertain_reservation_count: 1,
+        unresolved_telegram_attempt_count: 1,
+        budget: {
+          status: "configured",
+          workspace_usage_date: "2026-11-18",
+          accounted_requests: 2,
+          accounted_tokens: 300,
+          remaining_workspace_requests: 4,
+          remaining_workspace_tokens: 900,
+        },
+        alerts: [
+          {
+            alert_type: "ai_uncertain_reservations",
+            severity: "warning",
+            target_id: "reservation-1",
+            provider: null,
+            status: "uncertain",
+            occurred_at: "2026-11-18T08:02:00Z",
+            age_seconds: 30,
+            count: 1,
+            message: "يوجد حجز ذكاء اصطناعي غير مؤكد.",
+          },
+        ],
+      },
+    },
+    health: {
+      worker: {
+        status: "healthy",
+        last_observed_at: "2026-11-18T10:29:00Z",
+        age_seconds: 60,
+      },
+      scheduler: {
+        status: "unavailable",
+        last_observed_at: null,
+        age_seconds: null,
+      },
+      events: {
+        scope: "process",
+        consumer: {
+          status: "healthy",
+          last_observed_at: "2026-11-18T10:29:00Z",
+          age_seconds: 60,
+        },
+        last_activity: {
+          status: "healthy",
+          last_observed_at: "2026-11-18T10:29:00Z",
+          age_seconds: 60,
+        },
+        metrics_fresh_at: "2026-11-18T10:29:00Z",
+        reconnect_count: 0,
+        invalid_json_count: 0,
+        invalid_schema_count: 1,
+        broadcaster_delivery_failure_count: 0,
+        last_broadcaster_failure_at: null,
+      },
+    },
     ...overrides,
   };
 }
@@ -136,18 +210,34 @@ describe("DashboardView", () => {
     expect(getDashboardMock).toHaveBeenCalledTimes(1);
 
     expect(screen.getByTestId("dashboard-kpi-queued")).toHaveTextContent("2");
-    expect(screen.getByTestId("dashboard-kpi-scheduled")).toHaveTextContent("3");
-    expect(screen.getByTestId("dashboard-kpi-published-today")).toHaveTextContent("4");
-    expect(screen.getByTestId("dashboard-kpi-failed-today")).toHaveTextContent("2");
-    expect(screen.getByTestId("dashboard-timezone")).toHaveTextContent("Asia/Hebron");
+    expect(screen.getByTestId("dashboard-kpi-scheduled")).toHaveTextContent(
+      "3",
+    );
+    expect(
+      screen.getByTestId("dashboard-kpi-published-today"),
+    ).toHaveTextContent("4");
+    expect(screen.getByTestId("dashboard-kpi-failed-today")).toHaveTextContent(
+      "2",
+    );
+    expect(screen.getByTestId("dashboard-timezone")).toHaveTextContent(
+      "Asia/Hebron",
+    );
 
     expect(screen.getByText("فشل النشر")).toBeInTheDocument();
-    expect(screen.getAllByText("نتيجة غير مؤكدة").length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByText("التحقق من الصفحة لا يثبت صلاحية النشر الفعلية عبر Meta.")).toBeInTheDocument();
+    expect(
+      screen.getAllByText("نتيجة غير مؤكدة").length,
+    ).toBeGreaterThanOrEqual(2);
+    expect(
+      screen.getByText(
+        "التحقق من الصفحة لا يثبت صلاحية النشر الفعلية عبر Meta.",
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByText("غير مهيأة")).toBeInTheDocument();
     expect(screen.getByText("منتج تجريبي")).toBeInTheDocument();
 
-    const queueLinks = screen.getAllByRole("link", { name: /فتح في قائمة النشر/ });
+    const queueLinks = screen.getAllByRole("link", {
+      name: /فتح في قائمة النشر/,
+    });
     expect(queueLinks[0]).toHaveAttribute("href", "/queue?item=queue-1");
     expect(queueLinks[1]).toHaveAttribute("href", "/queue?item=queue-2");
     expect(screen.getByRole("link", { name: /منتج تجريبي/ })).toHaveAttribute(
@@ -163,19 +253,78 @@ describe("DashboardView", () => {
     renderView();
     await screen.findByTestId("dashboard-kpi-published-today");
 
-    const providerSection = screen.getByText("الحالة حسب المزوّد").parentElement?.parentElement;
+    const providerSection =
+      screen.getByText("الحالة حسب المزوّد").parentElement?.parentElement;
     expect(providerSection).toBeTruthy();
-    expect(within(providerSection as HTMLElement).getByText("هذه الأرقام تعكس الحالة الحالية للعناصر، وليست نشاط اليوم.")).toBeInTheDocument();
+    expect(
+      within(providerSection as HTMLElement).getByText(
+        "هذه الأرقام تعكس الحالة الحالية للعناصر، وليست نشاط اليوم.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("renders measured automation, budget, attention, and process-local health data", async () => {
+    setActiveWorkspaceId(WORKSPACE_A);
+    getDashboardMock.mockResolvedValue(dashboardData());
+
+    renderView();
+    await screen.findByText("نظرة عامة على الأتمتة");
+
+    expect(screen.getByText("completed")).toBeInTheDocument();
+    expect(screen.getByText("غير متاح")).toBeInTheDocument();
+    expect(screen.getByText("طلبات متبقية").parentElement).toHaveTextContent(
+      "4",
+    );
+    expect(screen.getByText("الميزانية متاحة")).toBeInTheDocument();
+    expect(
+      screen.getByText("يوجد حجز ذكاء اصطناعي غير مؤكد."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("مؤشر محلي للعملية")).toBeInTheDocument();
+    expect(screen.getByText("المجدول").parentElement).toHaveTextContent(
+      "غير متاح",
+    );
+    expect(
+      screen.getByRole("link", { name: /فتح عمليات الأتمتة/ }),
+    ).toHaveAttribute("href", "/automation/operations");
+  });
+
+  it("labels unavailable budget values instead of treating them as zero", async () => {
+    setActiveWorkspaceId(WORKSPACE_A);
+    const data = dashboardData();
+    getDashboardMock.mockResolvedValue({
+      ...data,
+      automation: {
+        ...data.automation,
+        observability: {
+          ...data.automation.observability!,
+          budget: {
+            ...data.automation.observability!.budget,
+            status: "unavailable",
+            remaining_workspace_requests: null,
+            remaining_workspace_tokens: null,
+          },
+        },
+      },
+    });
+
+    renderView();
+    await screen.findByText("الميزانية غير متاحة");
+    expect(screen.getAllByText("غير متاح").length).toBeGreaterThanOrEqual(2);
   });
 
   it("shows a calm empty state when there are no attention items", async () => {
     setActiveWorkspaceId(WORKSPACE_A);
     getDashboardMock.mockResolvedValue(
-      dashboardData({ attention_items: [], publishing: { ...dashboardData().publishing, ambiguous_unresolved: 0 } }),
+      dashboardData({
+        attention_items: [],
+        publishing: { ...dashboardData().publishing, ambiguous_unresolved: 0 },
+      }),
     );
 
     renderView();
-    expect(await screen.findByText("لا توجد عناصر تحتاج إلى متابعة")).toBeInTheDocument();
+    expect(
+      await screen.findByText("لا توجد عناصر تحتاج إلى متابعة"),
+    ).toBeInTheDocument();
     expect(screen.queryByText("فتح في قائمة النشر")).not.toBeInTheDocument();
   });
 
@@ -197,7 +346,11 @@ describe("DashboardView", () => {
     setActiveWorkspaceId(WORKSPACE_A);
     getDashboardMock.mockRejectedValueOnce(new Error("dashboard unavailable"));
     renderView();
-    expect(await screen.findByRole("alert")).toHaveTextContent("dashboard unavailable");
-    expect(screen.getByRole("button", { name: "إعادة المحاولة" })).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "dashboard unavailable",
+    );
+    expect(
+      screen.getByRole("button", { name: "إعادة المحاولة" }),
+    ).toBeInTheDocument();
   });
 });
