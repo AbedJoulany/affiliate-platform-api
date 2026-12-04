@@ -9,7 +9,11 @@ export default defineConfig({
     : ["**/automation-operations-integrated.spec.ts"],
   fullyParallel: true,
   forbidOnly: isCI,
-  retries: isCI ? 2 : 0,
+  // Integrated validation mutates disposable reservation fixtures. A retry
+  // would reuse the already-mutated database state, so fail the single
+  // scenario deterministically instead of treating a contaminated retry as
+  // independent evidence.
+  retries: process.env.PHASE954_INTEGRATED ? 0 : isCI ? 2 : 0,
   // One worker: Next.js compiles routes on demand in `next dev`, and parallel
   // first-visits race the default 5s URL assertion. The smoke suite is small.
   workers: 1,

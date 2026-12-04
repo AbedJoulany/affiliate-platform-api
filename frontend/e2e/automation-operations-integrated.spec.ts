@@ -30,7 +30,7 @@ test("runs release and uncertain-review lifecycles through the real API", async 
   await page.getByLabel("الحالة").selectOption("reserved");
   await page.getByRole("button", { name: "تفاصيل" }).click();
   await expect(page.getByText(seed.release_reservation_id)).toBeVisible();
-  await page.getByRole("button", { name: "إغلاق" }).click();
+  await page.getByRole("button", { name: "إغلاق", exact: true }).click();
   await page.getByRole("button", { name: "تحرير آمن" }).click();
   await page.getByPlaceholder("اكتب سبباً واضحاً للتحرير").fill("integration release before submission");
   await page.getByRole("button", { name: "تأكيد التحرير" }).click();
@@ -39,7 +39,7 @@ test("runs release and uncertain-review lifecycles through the real API", async 
   await page.getByLabel("الحالة").selectOption("uncertain");
   await page.getByRole("button", { name: "تفاصيل" }).click();
   await expect(page.getByText(seed.review_reservation_id)).toBeVisible();
-  await page.getByRole("button", { name: "إغلاق" }).click();
+  await page.getByRole("button", { name: "إغلاق", exact: true }).click();
   await page.getByRole("button", { name: "مراجعة" }).click();
   await page.getByPlaceholder("اكتب ملاحظة تشغيلية قصيرة").fill("integration review");
   await page.getByRole("button", { name: "تأكيد المراجعة" }).click();
