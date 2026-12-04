@@ -3,9 +3,9 @@
 **Status:** Partial evidence recorded; live-provider and full cross-component
 workflow checks remain not run.
 
-**Commit:** `5b3dd99bfa7fb7a202cf5679102546ef5fe61e79`  
-**CI run:** [47374870571](https://github.com/AbedJoulany/affiliate-platform-api/actions/runs/47374870571)  
-**Date (UTC):** 2026-12-04  
+**Commit:** `5b3dd99bfa7fb7a202cf5679102546ef5fe61e79`<br>
+**CI run:** [47374870571](https://github.com/AbedJoulany/affiliate-platform-api/actions/runs/47374870571)<br>
+**Date (UTC):** 2026-12-04<br>
 **Reviewer:** Not assigned
 
 | Checkpoint | Layer | Evidence | Status | Notes |
