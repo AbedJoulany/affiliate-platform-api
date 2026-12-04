@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import os
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time, timedelta
+from decimal import Decimal
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -15,15 +16,30 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from alembic import command
 from app.auth.models import User
 from app.auth.security import hash_password
-from app.core.enums import QueueStatus, UserRole, WorkspaceMembershipRole
+from app.core.enums import (
+    BotPermissionStatus,
+    ProductStatus,
+    QueueStatus,
+    UserRole,
+    WorkspaceMembershipRole,
+)
+from app.models.channel import TelegramChannel
 from app.models.automation_ai_usage import AutomationAIUsageReservation
 from app.models.automation_policy import AutomationPolicy
 from app.models.automation_run import AutomationRun, AutomationRunItem
 from app.models.queue import QueueItem, QueuePublishAttempt
 from app.models.workspace import Workspace, WorkspaceMembership
 from app.models.workspace_settings import WorkspaceSettings
+from app.models.product import Product
+from app.schemas.automation_content import (
+    AutomationContentPreviewResponse,
+    AutomationContentProductResult,
+)
 from app.schemas.automation_operations import AutomationReservationQuery, AutomationRunQuery
+from app.schemas.automation_queue import AutomationQueuePrepareRequest
+from app.services.automation_discovery import AutomationDiscoveryService
 from app.services.automation_operations import AutomationOperationsService
+from app.services.automation_queue import AutomationQueueService
 from app.services.dashboard import DashboardService
 from app.services.exceptions import NotFoundError
 
@@ -265,3 +281,191 @@ async def test_postgres_dashboard_observability_is_scoped_and_read_only(
         alert.alert_type == "telegram_unresolved_attempt" for alert in summary.alerts
     )
     assert before == after == 1
+
+
+async def test_postgres_connected_discovery_to_queue_to_dashboard_flow(
+    pg_session_factory, monkeypatch
+):
+    """Verify cross-component continuity without invoking a live provider."""
+    owner, workspace_id, run_id = await _seed_workspace(pg_session_factory, "connected-a")
+    _, other_workspace_id, _ = await _seed_workspace(pg_session_factory, "connected-b")
+    affiliate_url = "https://affiliate.example/connected-flow"
+    channel_id = uuid4()
+    product_id = uuid4()
+
+    async with pg_session_factory() as session:
+        policy = await session.scalar(
+            select(AutomationPolicy).where(AutomationPolicy.workspace_id == workspace_id)
+        )
+        assert policy is not None
+        session.add(
+            TelegramChannel(
+                id=channel_id,
+                workspace_id=workspace_id,
+                telegram_channel_id=f"connected-{uuid4().hex}",
+                title="Connected test channel",
+                is_active=True,
+                bot_permission_status=BotPermissionStatus.GRANTED,
+                can_post_messages=True,
+                can_edit_messages=True,
+                can_delete_messages=True,
+            )
+        )
+        policy.provider = "telegram"
+        policy.telegram_channel_id = channel_id
+        policy.products_per_run = 1
+        policy.posts_per_day = 1
+        policy.preferred_time_local = time(23, 0)
+        session.add(
+            Product(
+                id=product_id,
+                aliexpress_product_id=f"connected-{uuid4().hex}",
+                title="Connected synthetic product",
+                description="Synthetic product for non-live validation",
+                price=Decimal("10.00"),
+                discount=Decimal("10"),
+                rating=Decimal("4.5"),
+                sales=100,
+                reviews=10,
+                image_url="https://example.com/connected.jpg",
+                product_url="https://example.com/product",
+                affiliate_url=affiliate_url,
+                commission_rate=Decimal("5"),
+                status=ProductStatus.ACTIVE,
+            )
+        )
+        await session.commit()
+
+    async with pg_session_factory() as session:
+        discovery = await AutomationDiscoveryService(session).preview(owner, workspace_id)
+        assert discovery.selected_count == 1
+        assert discovery.selected_products[0].product_id == product_id
+
+    async def fake_preview(self, user, selected_workspace_id, payload, *, authorize_policy=True):
+        del self, user, payload, authorize_policy
+        policy_id = await _policy_id(pg_session_factory, selected_workspace_id)
+        return AutomationContentPreviewResponse(
+            workspace_id=selected_workspace_id,
+            policy_id=policy_id,
+            policy_revision=1,
+            generated_at=datetime.now(UTC),
+            requested_max_products=1,
+            selected_count=1,
+            generated_count=1,
+            failed_count=0,
+            provider="openai",
+            results=[
+                AutomationContentProductResult(
+                    product_id=product_id,
+                    selection_rank=1,
+                    recommendation_score=80.0,
+                    status="generated",
+                    content="محتوى اصطناعي آمن",
+                    affiliate_url=affiliate_url,
+                )
+            ],
+        )
+
+    monkeypatch.setattr(
+        "app.services.automation_queue.AutomationContentGenerationService.preview",
+        fake_preview,
+    )
+    async with pg_session_factory() as session:
+        prepared = await AutomationQueueService(session).prepare(
+            owner,
+            workspace_id,
+            AutomationQueuePrepareRequest(
+                expected_policy_revision=1,
+                max_products=1,
+                acknowledge_ai_cost=True,
+                confirm_scheduled_publishing=True,
+                idempotency_key="connected-flow-1",
+            ),
+        )
+        assert prepared.scheduled_count == 1
+        queue_id = prepared.results[0].queue_item_id
+        assert queue_id is not None
+        queue_item = await session.get(QueueItem, queue_id)
+        assert queue_item is not None
+        assert queue_item.product_id == product_id
+        assert queue_item.button_url == affiliate_url
+        assert queue_item.button_url != "https://example.com/product"
+
+        run_item = await session.scalar(
+            select(AutomationRunItem).where(
+                AutomationRunItem.run_id == run_id,
+                AutomationRunItem.product_id.is_(None),
+            )
+        )
+        assert run_item is not None
+        run_item.product_id = product_id
+        run_item.status = "queued"
+        run_item.generation_state = "succeeded"
+        run_item.generated_content = "محتوى اصطناعي آمن"
+        run_item.affiliate_url_snapshot = affiliate_url
+        run_item.queue_item_id = queue_id
+        run_item.queue_created_at = datetime.now(UTC)
+        run = await session.get(AutomationRun, run_id)
+        assert run is not None
+        run.selected_count = 1
+        run.generated_count = 1
+        run.queued_count = 1
+        queue_item.status = QueueStatus.PUBLISHED
+        queue_item.published_at = datetime.now(UTC)
+        session.add(
+            QueuePublishAttempt(
+                queue_id=queue_id,
+                attempt_number=1,
+                provider="telegram",
+                status="succeeded",
+                content_hash="b" * 64,
+                idempotency_expires_at=datetime.now(UTC) + timedelta(days=1),
+                occurred_at=datetime.now(UTC),
+                provider_chat_id="connected-test-chat",
+                provider_message_id=12345,
+            )
+        )
+        await session.commit()
+
+    monkeypatch.setattr(
+        "app.repositories.dashboard.get_settings",
+        lambda: type(
+            "Settings",
+            (),
+            {
+                "automation_ai_budget_enabled": True,
+                "automation_ai_workspace_daily_request_limit": 10,
+                "automation_ai_global_daily_request_limit": 20,
+                "automation_ai_workspace_daily_token_limit": 2_000,
+                "automation_ai_global_daily_token_limit": 4_000,
+                "automation_ai_max_output_tokens": 100,
+            },
+        )(),
+    )
+    async with pg_session_factory() as session:
+        dashboard = await DashboardService(session).get_dashboard(
+            workspace_id, now=datetime.now(UTC)
+        )
+        other_dashboard = await DashboardService(session).get_dashboard(
+            other_workspace_id, now=datetime.now(UTC)
+        )
+        attempt_count = await session.scalar(
+            select(func.count(QueuePublishAttempt.id)).where(
+                QueuePublishAttempt.queue_id == queue_id
+            )
+        )
+
+    assert dashboard.automation.observability is not None
+    assert dashboard.automation.observability.published_count == 1
+    assert dashboard.publishing.by_provider.telegram.published == 1
+    assert dashboard.automation.observability.budget.accounted_requests == 4
+    assert dashboard.automation.observability.budget.accounted_tokens == 537
+    assert attempt_count == 1
+    assert other_dashboard.publishing.by_provider.telegram.published == 0
+
+
+async def _policy_id(session_factory, workspace_id):
+    async with session_factory() as session:
+        return await session.scalar(
+            select(AutomationPolicy.id).where(AutomationPolicy.workspace_id == workspace_id)
+        )
