@@ -9,11 +9,13 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
 import httpx
+from app.core.config import get_settings
 
 logger = logging.getLogger(__name__)
 
-# Fixed policy — intentionally not Settings-driven (Phase C' Task 2).
-AI_MAX_ATTEMPTS = 2
+# Backward-compatible default; the effective value is environment-backed via
+# Settings.ai_max_attempts.
+AI_MAX_ATTEMPTS = get_settings().ai_max_attempts
 AI_BASE_BACKOFF_SECONDS = 1.0
 AI_JITTER_SECONDS = 0.5
 # Cap untrusted Retry-After values so a sync request cannot hang indefinitely.
@@ -78,9 +80,10 @@ async def execute_with_retries[T](
     operation: Callable[[], Awaitable[T]],
     *,
     provider: str,
-    max_attempts: int = AI_MAX_ATTEMPTS,
+    max_attempts: int | None = None,
 ) -> T:
     """Run ``operation`` with at most ``max_attempts`` tries for transient failures."""
+    max_attempts = get_settings().ai_max_attempts if max_attempts is None else max_attempts
     if max_attempts < 1:
         raise ValueError("max_attempts must be >= 1")
 

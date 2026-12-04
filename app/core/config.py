@@ -63,6 +63,7 @@ class Settings(BaseSettings):
     gemini_api_key: str | None = None
     gemini_model: str = "gemini-2.0-flash"
     gemini_api_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
+    ai_max_attempts: int = Field(default=2, ge=1, le=10)
 
     redis_host: str = "localhost"
     redis_port: int = 6379
