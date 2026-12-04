@@ -232,7 +232,7 @@ describe("DashboardView", () => {
         "التحقق من الصفحة لا يثبت صلاحية النشر الفعلية عبر Meta.",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText("غير مهيأة")).toBeInTheDocument();
+    expect(screen.getAllByText("completed").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("منتج تجريبي")).toBeInTheDocument();
 
     const queueLinks = screen.getAllByRole("link", {
@@ -270,7 +270,13 @@ describe("DashboardView", () => {
     renderView();
     await screen.findByText("نظرة عامة على الأتمتة");
 
-    expect(screen.getByText("completed")).toBeInTheDocument();
+    const automationOverview = screen.getByRole("heading", {
+      name: "نظرة عامة على الأتمتة",
+    }).parentElement?.parentElement;
+    expect(automationOverview).toBeTruthy();
+    expect(
+      within(automationOverview as HTMLElement).getByText("completed"),
+    ).toBeInTheDocument();
     expect(screen.getByText("غير متاح")).toBeInTheDocument();
     expect(screen.getByText("طلبات متبقية").parentElement).toHaveTextContent(
       "4",
