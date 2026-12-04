@@ -207,7 +207,7 @@ function DetailDialog({ title, children, onClose, returnFocus }: { title: string
   closeRef.current = onClose;
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
-    dialogRef.current?.focus();
+    if (!dialogRef.current?.contains(document.activeElement)) dialogRef.current?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();

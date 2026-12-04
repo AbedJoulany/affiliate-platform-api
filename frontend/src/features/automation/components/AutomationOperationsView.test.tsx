@@ -98,6 +98,7 @@ describe("AutomationOperationsView", () => {
     fireEvent.click(screen.getByRole("tab", { name: "الحجوزات" }));
     fireEvent.click(desktopReservations().getByRole("button", { name: "تحرير آمن" }));
     const reason = await screen.findByPlaceholderText("اكتب سبباً واضحاً للتحرير");
+    expect(reason).toHaveFocus();
     fireEvent.change(reason, { target: { value: "تم التحقق" } });
     fireEvent.click(screen.getByRole("button", { name: "تأكيد التحرير" }));
 
@@ -125,6 +126,7 @@ describe("AutomationOperationsView", () => {
     fireEvent.click(screen.getByRole("tab", { name: "الحجوزات" }));
     fireEvent.click(desktopReservations().getByRole("button", { name: "مراجعة" }));
     const note = await screen.findByPlaceholderText("اكتب ملاحظة تشغيلية قصيرة");
+    expect(note).toHaveFocus();
     fireEvent.change(note, { target: { value: "تم التحقق يدويًا" } });
     fireEvent.click(screen.getByRole("button", { name: "تأكيد المراجعة" }));
 
