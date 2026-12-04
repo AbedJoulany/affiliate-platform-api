@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from datetime import UTC, datetime
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 import pytest
 from alembic.config import Config
@@ -49,7 +50,8 @@ async def pg_session_factory(postgres_migrated):
         await engine.dispose()
 
 
-async def _seed_workspace(session_factory, label: str):
+async def _seed_workspace(session_factory, label: str, *, now: datetime | None = None):
+    seed_now = now or datetime.now(UTC)
     async with session_factory() as session:
         user = User(
             email=f"phase951-{label}-{uuid4().hex}@example.com",
@@ -75,8 +77,8 @@ async def _seed_workspace(session_factory, label: str):
             workspace_id=workspace.id,
             policy_id=policy.id,
             policy_revision=policy.revision,
-            local_date=datetime.now(UTC).date(),
-            scheduled_for=datetime.now(UTC),
+            local_date=seed_now.date(),
+            scheduled_for=seed_now,
             status="completed_with_errors",
             selected_count=4,
         )
@@ -106,8 +108,10 @@ async def _seed_workspace(session_factory, label: str):
                     provider_submission_id=uuid4(),
                     provider="openai",
                     requested_model="test-model",
-                    workspace_usage_date=datetime.now(UTC).date(),
-                    global_usage_date=datetime.now(UTC).date(),
+                    workspace_usage_date=seed_now.astimezone(
+                        ZoneInfo("America/Los_Angeles")
+                    ).date(),
+                    global_usage_date=seed_now.astimezone(UTC).date(),
                     status=state,
                     reserved_tokens=reserved,
                     actual_input_tokens=1 if actual_total is not None else None,
@@ -141,8 +145,20 @@ async def test_postgres_operations_are_workspace_scoped_and_bounded(pg_session_f
             await service.get_run(owner_a, workspace_a, run_id_b)
 
 
-async def test_postgres_budget_summary_matches_enforcement_accounting(pg_session_factory):
-    owner, workspace_id, _ = await _seed_workspace(pg_session_factory, "summary")
+async def test_postgres_budget_summary_matches_enforcement_accounting(
+    pg_session_factory, monkeypatch
+):
+    frozen_now = datetime(2026, 12, 4, 7, 46, tzinfo=UTC)
+
+    class FrozenDateTime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return frozen_now if tz is None else frozen_now.astimezone(tz)
+
+    monkeypatch.setattr("app.services.automation_operations.datetime", FrozenDateTime)
+    owner, workspace_id, _ = await _seed_workspace(
+        pg_session_factory, "summary", now=frozen_now
+    )
     async with pg_session_factory() as session:
         summary = await AutomationOperationsService(session).budget_summary(owner, workspace_id)
         assert summary.accounted.requests == 4
