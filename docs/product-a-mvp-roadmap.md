@@ -1,10 +1,10 @@
 # Product A MVP — Implementation Roadmap
 
-> **Document status:** Canonical active roadmap, reconciled through merged Phase 10.2; Phase 10.3 Dashboard observability integration is in progress.
+> **Document status:** Canonical active roadmap, reconciled through merged Phase 10.3; Phase 11.2A validation runbook prepared and awaiting execution approval.
 > **Repository:** `AbedJoulany/affiliate-platform-api`
-> **Development baseline:** `main` at `c41a0f5bca588abbd4b21cc6ec7bceff1acf453a` (Phase 10.2 merge).
+> **Development baseline:** `main` at `e366c8ffa724e7fc67726d126b8c23e776ab4bed` (Phase 10.3 merge).
 > **Verification source:** merged PRs and CI are implementation evidence; Phase 4.5 adds a traceable validation record. Controlled live provider checks remain separate from mocked tests and CI.
-> **Current development phase:** Phase 10.3 — Dashboard observability integration. Unattended execution remains disabled.
+> **Current development phase:** Phase 11 — controlled full-MVP validation planning. Unattended execution remains disabled.
 
 ### Naming convention
 
@@ -20,15 +20,8 @@
 - **Roadmap Phase 8B:** explicit, member-authorized preparation of up to two `SCHEDULED` Queue items is merged via PR #25; `execution_available` remains false.
 - **Roadmap Phase 8C.3:** durable run foundation and disabled periodic dispatcher merged in PR #26; execution remains gated off.
 - **Roadmap Phase 9B.4:** durable AI usage reservations and fail-closed request/token budget enforcement merged in PR #30, migration `022`; no monetary cap, operator reservation UI/API, uncertain-outcome reconciliation, or execution activation.
-- **Roadmap Phase 9B.5.1:** workspace-scoped automation run/reservation read APIs and current-day budget summary implemented and merged in PR #32; PostgreSQL regression coverage and documentation closeout merged in PR #33; owner/admin authorization, bounded deterministic reads, and safe serialization; no mutations or activation.
-- **Roadmap Phase 9B.5.2:** implemented and merged via PR #34, migration `023`. Safe pre-submission reservation release, uncertain acknowledgement, review metadata, and append-only successful-action audit records with workspace-consistent database relationships; no retry, settlement, rejected-action audit, or activation.
-- **Roadmap Phase 9B.5.3:** implemented and merged via PR #35; PR #36 corrected the deterministic PostgreSQL accounting-date regression test. The `/automation/operations` page provides workspace-scoped budget, run, reservation, audit, release, and review views without activation controls.
-- **Roadmap Phase 9B.5.4:** implemented and merged via PR #37 after integrated evidence, focused regression coverage, visual/accessibility review, and documentation reconciliation. It does not activate automation or claim production/live-provider readiness.
-- **Roadmap Phase 9C.1:** investigation completed; the eight historical Phase 9 nodes retain their documented classifications and the event broadcaster/consumer cases moved to Phase 10.
-- **Roadmap Phase 9C.2/9C.3:** Telegram unresolved-attempt expiry protection implemented and merged via PR #38; unresolved attempts remain blocked because no operator-resolution workflow exists.
-- **Roadmap Phase 10.1:** workspace automation observability summary implemented and merged via PR #39.
-- **Roadmap Phase 10.2:** worker and event health instrumentation is implemented and merged via PR #40; it adds measured, process-local event telemetry and reuses the durable worker heartbeat without enabling automation. Scheduler health remains unavailable and counters reset on process restart.
-- **Roadmap Phase 10.3:** Dashboard observability integration is in progress; the frontend consumes the existing additive `GET /api/v1/dashboard` automation and health fields. It preserves unavailable-vs-zero semantics, workspace cache isolation, RTL/responsive behavior, and the read-only Telegram resolution limitation.
+- **Roadmap Phase 9B.5:** implemented and merged through PRs #32–#37; accepted evidence-scope limitations remain documented.
+- **Roadmap Phase 10:** implemented and merged through PRs #39–#41; process-local telemetry and unavailable scheduler/discovery metrics remain documented limitations.
 - **Roadmap Phases 6C, 7C, remaining activation hardening, and 9–11:** planned as described below.
 - A merged PR and green mocked CI do **not** substitute for a live provider test.
 
@@ -56,14 +49,8 @@
 | Phase 8B Automation → Scheduled Queue | Implemented & merged | PR #25, merge commit `e53fd5c0dbc9452b968736d861c5c3248ef88408`; explicit preparation uses the existing Queue/Scheduler; execution remains disabled |
 | Phase 8C.3 Disabled Orchestration Foundation | Implemented & merged | PR #26; migration `021`; dispatcher remains disabled by the closed execution gate |
 | Phase 9B.4 AI Usage Accounting & Budget Enforcement | Implemented & CI verified | PR #30; migration `022`; durable request/token reservations, trusted-usage settlement, uncertain reservation retention; not a monetary cap |
-| Phase 9B.5.1 Automation Operations Read APIs | Implemented & CI Verified | PR #32; five read-only workspace-scoped endpoints, owner/admin authorization, bounded pagination/filtering, and safe reservation accounting views |
-| Phase 9B.5.2 Safe Operator Actions & Audit | Implemented & merged | PR #34, migration `023`; pre-submission-only release, uncertain acknowledgement, review metadata, and append-only audit records; no retry, settlement, or activation |
-| Phase 9B.5.3 Operations Frontend | Implemented & merged | PR #35; `/automation/operations` workspace-scoped operational views and safe review controls; PR #36 corrected the PostgreSQL accounting test |
-| Phase 9B.5.4 Validation & Closeout | Implemented & merged | PR #37; integrated regression, PostgreSQL, E2E, visual/accessibility, and documentation evidence |
-| Phase 9C.1 Targeted Safety Investigation | Completed; no production changes | Telegram attempt-expiry investigation and Phase 9 historical-debt classification |
-| Phase 10.1 Automation Observability Summary | Implemented & merged | PR #39; additive Dashboard summary from durable records |
-| Phase 10.2 Worker and Event Health | Implemented & merged | PR #40; measured worker heartbeat and process-local event transport health; no activation |
-| Phase 10.3 Dashboard Observability Integration | In progress | Existing Dashboard frontend integration; no backend contract, migration, activation, or Telegram resolution workflow |
+| Phase 9B.5 AI Usage & Reservation Operations | Implemented & merged | PRs #32–#37; read APIs, safe actions, audit, frontend, and validation closeout |
+| Phase 10 Automation Observability | Implemented & merged | PRs #39–#41; summary, worker/event health, Dashboard integration; no activation |
 | Phase 0 live Telegram verification | Partially verified | Manual publish, image/link delivery, and scheduling verified; failure/retry pending |
 | PR #11 CI | Passed | Backend, frontend, and E2E checks completed successfully |
 | PR #12 documentation synchronization | Completed | Documentation-only roadmap synchronization |
@@ -1048,7 +1035,7 @@ allow no-CTA post
 
 # 15. Phase 10 — Automation Observability
 
-**Status:** not implemented.
+**Status:** implemented and merged through PRs #39–#41; Phase 10.3 Dashboard integration is validated. Screenshot retention and live-provider validation remain separate evidence items.
 
 **MVP scope:** minimal run identity, status, counts, failures, timestamps, and
 operator-visible diagnostics. Begin recording run outcomes when automation begins;
@@ -1603,13 +1590,13 @@ remains Phase 8 work.
 
 **Goal:** معرفة نتائج Automation.
 
-**Completion:** المستخدم يرى آخر Run وحالته ونتائجه.
+**Completion:** المستخدم يرى آخر Run وحالته ونتائجه، مع accepted limitations for discovery availability, scheduler health, process-local telemetry, and blocked Telegram resolution.
 
 ---
 
 ## Phase 11 — Full Validation
 
-**Status:** not implemented.
+**Status:** planning; Phase 11.2A controlled validation runbook prepared, execution not started.
 
 **MVP scope:** full manual and automated workflow validation, provider-specific
 live delivery, failure/recovery, duplicate prevention, workspace isolation,
