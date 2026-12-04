@@ -3,7 +3,7 @@
 **Document Version:** 3.6
 **Last Updated:** 2026-12-04
 
-> **Current baseline:** PR #36 is merged at `a854d416c7d05d14e7767b9904df4751001d65f5`; main migration head is `023`. Phase 8B Queue preparation, Phase 8C.3 durable runs, Phase 9B.4 AI usage reservations, Phase 9B.5.1 read-only operations APIs, Phase 9B.5.2 safe actions/audit, and Phase 9B.5.3 operations frontend are implemented and merged. Phase 9B.5.4 validation and documentation closeout is in progress and is not merged; Phase 10 observability has not started. Unattended execution remains unavailable. Controlled live Facebook publishing was operator-verified separately; Telegram failure/retry remains pending. Use [product-a-mvp-roadmap.md](./product-a-mvp-roadmap.md) for canonical phase status.
+> **Current baseline:** Phase 9B.5.4 is merged in PR #37 at `79406a968e7fb7a33405208e305f0148166223cf`; main migration head is `023`. Phase 8B Queue preparation, Phase 8C.3 durable runs, Phase 9B.4 AI usage reservations, Phase 9B.5.1 read-only operations APIs, Phase 9B.5.2 safe actions/audit, and Phase 9B.5.3 operations frontend are implemented and merged. Phase 9C.1 targeted safety investigation is in progress; Phase 10 observability has not started. Unattended execution remains unavailable. Controlled live Facebook publishing was operator-verified separately; Telegram failure/retry remains pending. Use [product-a-mvp-roadmap.md](./product-a-mvp-roadmap.md) for canonical phase status.
 
 **2026-11-16 revision (Phase 3C.3 closeout):** PR #15 merged the publishing safety
 hardening and regression coverage. Already-published Queue items are rejected inside
@@ -230,10 +230,33 @@ suite remains not fully green. The unresolved nodes are:
 These failures should be remediated before unattended automation activation and
 MVP release; no unrelated fixes are included in this documentation closeout.
 
-The Phase 9B.5.3 frontend and PR #36 PostgreSQL accounting-test correction were
-merged after that comparison. Phase 9B.5.4 validation must continue to distinguish
-current execution evidence from these historical baseline failures; it does not
-reclassify or silently resolve them.
+The Phase 9B.5.3 frontend, PR #36 PostgreSQL accounting-test correction, and
+Phase 9B.5.4 validation closeout were merged after that comparison. Phase 9C.1
+is rechecking only the eight Phase 9 nodes and the Telegram attempt-expiry
+concern; it does not reclassify or silently resolve unrelated historical debt.
+
+Phase 9C.2 corrects the Telegram expiry risk. An unresolved Telegram `started`
+attempt remains blocked after the 24-hour idempotency guard expires, and the
+check runs while the locked QueueItem claim transaction is held, preventing
+concurrent workers from creating another attempt. The durable `started` row is
+preserved; it is not automatically marked failed, successful, or safe to retry.
+No operator-resolution API exists yet, so an unresolved attempt remains blocked
+until a separately approved resolution workflow is provided. Edited content
+cannot bypass the unresolved-attempt guard, while the existing successful
+content-edit/manual-repost behavior remains unchanged. Facebook publishing is
+unchanged.
+
+### Phase 9C.1 targeted historical-debt classification
+
+The eight Phase 9 nodes remain tracked separately from the resolved PR #36
+timezone-test correction. The migration-022 node and the six automation-policy
+PostgreSQL nodes are not reproduced in the accepted current PostgreSQL CI
+selection; the historical root cause is therefore unconfirmed rather than
+declared fixed. The AI content checkpoint node passes in the accepted current
+backend evidence, but its original failure mechanism was not independently
+reproduced in this Windows validation environment. These classifications are
+**not reproduced in current accepted evidence; targeted closure remains
+pending**. The three broadcaster/consumer nodes remain deferred to Phase 10.
 
 ---
 

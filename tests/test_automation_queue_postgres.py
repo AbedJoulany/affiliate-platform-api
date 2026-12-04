@@ -23,7 +23,8 @@ from app.models.workspace import Workspace
 from app.repositories.queue import QueueRepository
 from app.schemas.queue import QueueCreate, QueueUpdate
 from app.services.exceptions import ConflictError
-from app.services.queue import QueueService
+from app.services.queue import QueueService, TelegramPublishingService
+from app.telegram.types import TelegramPublishResult
 
 POSTGRES_URL = os.environ.get("TEST_POSTGRES_URL", "")
 pytestmark = [
@@ -227,6 +228,84 @@ async def test_automation_queue_creation_persists_scheduled_item(pg_session_fact
         result = await session.get(QueueItem, item.id)
         assert result is not None
         assert result.status == QueueStatus.SCHEDULED
+
+
+async def test_postgres_concurrent_telegram_claims_preserve_started_guard(
+    pg_session_factory,
+    monkeypatch,
+):
+    """A concurrent claim cannot allocate a second Telegram attempt."""
+    workspace = await _workspace(pg_session_factory, f"Phase 9C.2 claim {uuid4().hex}")
+    channel_id = uuid4()
+    queue_id = uuid4()
+    async with pg_session_factory() as session:
+        session.add(
+            TelegramChannel(
+                id=channel_id,
+                workspace_id=workspace.id,
+                telegram_channel_id=f"pg-9c2-claim-{uuid4().hex}",
+                title="Concurrent claim",
+                bot_permission_status=BotPermissionStatus.GRANTED,
+                can_post_messages=True,
+                can_edit_messages=True,
+                can_delete_messages=True,
+                is_active=True,
+            )
+        )
+        session.add(
+            QueueItem(
+                id=queue_id,
+                workspace_id=workspace.id,
+                provider="telegram",
+                channel_id=channel_id,
+                content="Concurrent Telegram claim",
+                status=QueueStatus.QUEUED,
+            )
+        )
+        await session.commit()
+
+    provider_started = asyncio.Event()
+    allow_provider_return = asyncio.Event()
+    provider_calls = 0
+
+    async def fake_publish(
+        self,
+        chat_id,
+        text,
+        *,
+        image_url=None,
+        button=None,
+        parse_mode=None,
+    ):
+        nonlocal provider_calls
+        provider_calls += 1
+        provider_started.set()
+        await allow_provider_return.wait()
+        return TelegramPublishResult(
+            chat_id=str(chat_id),
+            message_id=987654321,
+            message_type="text",
+        )
+
+    monkeypatch.setattr(
+        "app.telegram.publisher.TelegramPublisher.publish",
+        fake_publish,
+    )
+
+    async def publish_once():
+        async with pg_session_factory() as session:
+            return await TelegramPublishingService(session).publish_queue_item(queue_id)
+
+    first = asyncio.create_task(publish_once())
+    await asyncio.wait_for(provider_started.wait(), timeout=5)
+    second = asyncio.create_task(publish_once())
+
+    with pytest.raises(ConflictError, match="(in progress|unresolved)"):
+        await asyncio.wait_for(second, timeout=5)
+
+    allow_provider_return.set()
+    await asyncio.wait_for(first, timeout=5)
+    assert provider_calls == 1
 
 
 async def test_published_timestamp_wins_when_schedule_crosses_local_day(

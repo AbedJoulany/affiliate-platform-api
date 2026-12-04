@@ -1,10 +1,10 @@
 # Product A MVP — Implementation Roadmap
 
-> **Document status:** Canonical active roadmap, reconciled through merged Phase 9B.5.3 and its PR #36 PostgreSQL accounting-test correction; Phase 9B.5.4 validation is in progress.
+> **Document status:** Canonical active roadmap, reconciled through merged Phase 9B.5.4 and its PR #36 PostgreSQL accounting-test correction; Phase 9C.1 targeted safety investigation is in progress.
 > **Repository:** `AbedJoulany/affiliate-platform-api`
 > **Development baseline:** `main` at `a854d416c7d05d14e7767b9904df4751001d65f5` (PR #36 merge).
 > **Verification source:** merged PRs and CI are implementation evidence; Phase 4.5 adds a traceable validation record. Controlled live provider checks remain separate from mocked tests and CI.
-> **Current development phase:** Phase 9B.5.4 — integrated validation and documentation closeout for the merged Phase 9B.5.3 operations frontend. Phase 10 has not started; unattended execution remains disabled.
+> **Current development phase:** Phase 9C.1 — targeted Telegram publishing safety and historical Phase 9 debt investigation. Phase 10 has not started; unattended execution remains disabled.
 
 ### Naming convention
 
@@ -23,7 +23,8 @@
 - **Roadmap Phase 9B.5.1:** workspace-scoped automation run/reservation read APIs and current-day budget summary implemented and merged in PR #32; PostgreSQL regression coverage and documentation closeout merged in PR #33; owner/admin authorization, bounded deterministic reads, and safe serialization; no mutations or activation.
 - **Roadmap Phase 9B.5.2:** implemented and merged via PR #34, migration `023`. Safe pre-submission reservation release, uncertain acknowledgement, review metadata, and append-only successful-action audit records with workspace-consistent database relationships; no retry, settlement, rejected-action audit, or activation.
 - **Roadmap Phase 9B.5.3:** implemented and merged via PR #35; PR #36 corrected the deterministic PostgreSQL accounting-date regression test. The `/automation/operations` page provides workspace-scoped budget, run, reservation, audit, release, and review views without activation controls.
-- **Roadmap Phase 9B.5.4:** current validation and closeout scope; not merged. It covers integrated evidence, focused regression coverage, visual/accessibility review, and documentation reconciliation. It does not activate automation or claim production/live-provider readiness.
+- **Roadmap Phase 9B.5.4:** implemented and merged via PR #37 after integrated evidence, focused regression coverage, visual/accessibility review, and documentation reconciliation. It does not activate automation or claim production/live-provider readiness.
+- **Roadmap Phase 9C.1:** targeted safety investigation in progress. It covers the Telegram unresolved-attempt expiry concern and classification of the eight Phase 9 historical debt nodes; it does not change production behavior or activate automation.
 - **Roadmap Phase 10:** not started; observability remains future work.
 - **Roadmap Phases 6C, 7C, remaining activation hardening, and 9–11:** planned as described below.
 - A merged PR and green mocked CI do **not** substitute for a live provider test.
@@ -55,7 +56,8 @@
 | Phase 9B.5.1 Automation Operations Read APIs | Implemented & CI Verified | PR #32; five read-only workspace-scoped endpoints, owner/admin authorization, bounded pagination/filtering, and safe reservation accounting views |
 | Phase 9B.5.2 Safe Operator Actions & Audit | Implemented & merged | PR #34, migration `023`; pre-submission-only release, uncertain acknowledgement, review metadata, and append-only audit records; no retry, settlement, or activation |
 | Phase 9B.5.3 Operations Frontend | Implemented & merged | PR #35; `/automation/operations` workspace-scoped operational views and safe review controls; PR #36 corrected the PostgreSQL accounting test |
-| Phase 9B.5.4 Validation & Closeout | In validation; not merged | Integrated regression, PostgreSQL, E2E, visual/accessibility, and documentation evidence |
+| Phase 9B.5.4 Validation & Closeout | Implemented & merged | PR #37; integrated regression, PostgreSQL, E2E, visual/accessibility, and documentation evidence |
+| Phase 9C.1 Targeted Safety Investigation | In progress; no production changes | Telegram attempt-expiry investigation and Phase 9 historical-debt classification |
 | Phase 10 Automation Observability | Not started | Future roadmap work |
 | Phase 0 live Telegram verification | Partially verified | Manual publish, image/link delivery, and scheduling verified; failure/retry pending |
 | PR #11 CI | Passed | Backend, frontend, and E2E checks completed successfully |
