@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setActiveWorkspaceId } from "@/lib/workspace";
@@ -68,6 +68,10 @@ function renderView() {
   return render(createElement(QueryClientProvider, { client }, createElement(AutomationOperationsView)));
 }
 
+function desktopReservations() {
+  return within(screen.getByLabelText("عرض سطح المكتب للحجوزات"));
+}
+
 afterEach(() => {
   session.clear();
   reservation.status = "reserved";
@@ -92,8 +96,9 @@ describe("AutomationOperationsView", () => {
     releaseMutateAsync.mockResolvedValue({ ...reservation, status: "released" });
     renderView();
     fireEvent.click(screen.getByRole("tab", { name: "الحجوزات" }));
-    fireEvent.click(screen.getByRole("button", { name: "تحرير آمن" }));
+    fireEvent.click(desktopReservations().getByRole("button", { name: "تحرير آمن" }));
     const reason = await screen.findByPlaceholderText("اكتب سبباً واضحاً للتحرير");
+    expect(reason).toHaveFocus();
     fireEvent.change(reason, { target: { value: "تم التحقق" } });
     fireEvent.click(screen.getByRole("button", { name: "تأكيد التحرير" }));
 
@@ -108,7 +113,7 @@ describe("AutomationOperationsView", () => {
     setActiveWorkspaceId(WORKSPACE_A);
     renderView();
     fireEvent.click(screen.getByRole("tab", { name: "الحجوزات" }));
-    expect(screen.getByRole("button", { name: "تحرير آمن" })).toBeInTheDocument();
+    expect(desktopReservations().getByRole("button", { name: "تحرير آمن" })).toBeInTheDocument();
     setActiveWorkspaceId(WORKSPACE_B);
     await waitFor(() => expect(screen.getByText("التشغيل التلقائي غير متاح")).toBeInTheDocument());
   });
@@ -119,8 +124,9 @@ describe("AutomationOperationsView", () => {
     reviewMutateAsync.mockResolvedValue({ ...reservation, reviewed_at: "2026-12-03T09:00:00Z" });
     renderView();
     fireEvent.click(screen.getByRole("tab", { name: "الحجوزات" }));
-    fireEvent.click(screen.getByRole("button", { name: "مراجعة" }));
+    fireEvent.click(desktopReservations().getByRole("button", { name: "مراجعة" }));
     const note = await screen.findByPlaceholderText("اكتب ملاحظة تشغيلية قصيرة");
+    expect(note).toHaveFocus();
     fireEvent.change(note, { target: { value: "تم التحقق يدويًا" } });
     fireEvent.click(screen.getByRole("button", { name: "تأكيد المراجعة" }));
 
@@ -139,7 +145,7 @@ describe("AutomationOperationsView", () => {
     releaseMutateAsync.mockImplementation(() => new Promise((resolve) => { resolveRelease = resolve; }));
     renderView();
     fireEvent.click(screen.getByRole("tab", { name: "الحجوزات" }));
-    fireEvent.click(screen.getByRole("button", { name: "تحرير آمن" }));
+    fireEvent.click(desktopReservations().getByRole("button", { name: "تحرير آمن" }));
     const reason = await screen.findByPlaceholderText("اكتب سبباً واضحاً للتحرير");
     fireEvent.change(reason, { target: { value: "تم التحقق" } });
     fireEvent.click(screen.getByRole("button", { name: "تأكيد التحرير" }));

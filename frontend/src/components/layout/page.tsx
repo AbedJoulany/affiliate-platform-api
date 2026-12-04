@@ -11,7 +11,7 @@ export function PageContainer({
   return (
     <main
       className={cn(
-        "mx-auto w-full p-4 sm:p-6 lg:p-8",
+        "mx-auto min-w-0 w-full overflow-x-hidden p-4 sm:p-6 lg:p-8",
         wide ? "max-w-none" : "max-w-7xl",
       )}
     >
