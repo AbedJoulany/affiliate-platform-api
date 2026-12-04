@@ -11,7 +11,10 @@ from app.schemas.dashboard import (
     ChannelCounts,
     DashboardAttentionItem,
     DashboardAutomation,
+    DashboardAutomationSummary,
+    DashboardBudgetSummary,
     DashboardDestinationReadiness,
+    DashboardOperationalAlert,
     DashboardPublishing,
     DashboardReporting,
     DashboardResponse,
@@ -45,6 +48,7 @@ class DashboardService:
             activity_limit=activity_limit,
             day_start_utc=reporting.day_start_utc,
             day_end_utc=reporting.day_end_utc,
+            generated_at=reporting.generated_at,
         )
         product_counts = {
             status: snapshot.product_counts.get(status, 0) for status in ProductStatus
@@ -134,6 +138,83 @@ class DashboardService:
             automation=DashboardAutomation(
                 status="not_configured",
                 last_run_at=None,
+                observability=DashboardAutomationSummary(
+                    latest_run_id=snapshot.automation.run.id
+                    if snapshot.automation.run
+                    else None,
+                    latest_run_status=snapshot.automation.run.status
+                    if snapshot.automation.run
+                    else None,
+                    latest_run_created_at=snapshot.automation.run.created_at
+                    if snapshot.automation.run
+                    else None,
+                    latest_run_started_at=snapshot.automation.run.started_at
+                    if snapshot.automation.run
+                    else None,
+                    latest_run_completed_at=snapshot.automation.run.completed_at
+                    if snapshot.automation.run
+                    else None,
+                    latest_run_duration_seconds=snapshot.automation.run.duration_seconds
+                    if snapshot.automation.run
+                    else None,
+                    latest_run_stale=snapshot.automation.run.stale
+                    if snapshot.automation.run
+                    else False,
+                    discovered_count=snapshot.automation.run.discovered_count
+                    if snapshot.automation.run
+                    else None,
+                    selected_count=snapshot.automation.run.selected_count
+                    if snapshot.automation.run
+                    else None,
+                    generated_count=snapshot.automation.run.generated_count
+                    if snapshot.automation.run
+                    else None,
+                    queued_count=snapshot.automation.run.queued_count
+                    if snapshot.automation.run
+                    else None,
+                    published_count=snapshot.automation.run.published_count
+                    if snapshot.automation.run
+                    else None,
+                    skipped_count=snapshot.automation.run.skipped_count
+                    if snapshot.automation.run
+                    else None,
+                    failed_count=snapshot.automation.run.failed_count
+                    if snapshot.automation.run
+                    else None,
+                    failure_category=snapshot.automation.run.error_category
+                    if snapshot.automation.run
+                    else None,
+                    uncertain_reservation_count=snapshot.automation.uncertain_reservation_count,
+                    unresolved_telegram_attempt_count=(
+                        snapshot.automation.unresolved_telegram_attempt_count
+                    ),
+                    budget=DashboardBudgetSummary(
+                        status=snapshot.automation.budget.status,
+                        workspace_usage_date=snapshot.automation.budget.usage_date,
+                        accounted_requests=snapshot.automation.budget.accounted_requests,
+                        accounted_tokens=snapshot.automation.budget.accounted_tokens,
+                        remaining_workspace_requests=(
+                            snapshot.automation.budget.remaining_requests
+                        ),
+                        remaining_workspace_tokens=(
+                            snapshot.automation.budget.remaining_tokens
+                        ),
+                    ),
+                    alerts=[
+                        DashboardOperationalAlert(
+                            alert_type=alert.alert_type,
+                            severity=alert.severity,
+                            target_id=alert.target_id,
+                            provider=alert.provider,
+                            status=alert.status,
+                            occurred_at=alert.occurred_at,
+                            age_seconds=alert.age_seconds,
+                            count=alert.count,
+                            message=alert.message,
+                        )
+                        for alert in snapshot.automation.alerts
+                    ],
+                ),
             ),
         )
 
