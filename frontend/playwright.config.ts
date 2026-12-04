@@ -4,6 +4,9 @@ const isCI = Boolean(process.env.CI);
 
 export default defineConfig({
   testDir: "./e2e",
+  testIgnore: process.env.PHASE954_INTEGRATED
+    ? []
+    : ["**/automation-operations-integrated.spec.ts"],
   fullyParallel: true,
   forbidOnly: isCI,
   retries: isCI ? 2 : 0,

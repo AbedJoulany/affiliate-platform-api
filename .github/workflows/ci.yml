@@ -201,6 +201,7 @@ jobs:
         working-directory: frontend
         env:
           PHASE954_SEED_FILE: ../tests/integration-seed.json
+          PHASE954_INTEGRATED: "1"
           CI: true
         run: npx playwright test e2e/automation-operations-integrated.spec.ts
       - name: Upload integrated screenshots and reports

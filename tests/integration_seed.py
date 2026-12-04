@@ -27,7 +27,7 @@ async def main() -> None:
     settings = get_settings()
     engine = create_async_engine(str(settings.database_url), pool_pre_ping=True)
     session_factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
-    email = f"phase954-owner-{uuid4().hex[:12]}@example.test"
+    email = f"phase954-owner-{uuid4().hex[:12]}@example.com"
     password = "Phase9B5_4-test-only-password"
     today = datetime.now(UTC).date()
 
