@@ -67,11 +67,13 @@ test("runs release and uncertain-review lifecycles through the real API", async 
   await page.getByRole("button", { name: "تأكيد المراجعة" }).click();
   await expect(page.getByText("تم تسجيل المراجعة. بقيت حالة الحساب كما هي.")).toBeVisible();
   await expect.poll(() => budgetResponses.at(-1)?.accounted).toEqual({ requests: 1, tokens: 200 });
-  await expect(page.getByText("تمت المراجعة")).toBeVisible();
+  const mobileReservations = page.getByLabel("عرض الجوال للحجوزات");
+  await expect(mobileReservations.getByText("تمت المراجعة")).toHaveCount(1);
+  await expect(mobileReservations.getByText("تمت المراجعة")).toBeVisible();
 
   await page.getByRole("tab", { name: "سجل العمليات" }).click();
-  await expect(page.getByText("تحرير حجز")).toHaveCount(1);
-  await expect(page.getByText("مراجعة حجز")).toHaveCount(1);
+  await expect(page.getByText("تحرير حجز").filter({ visible: true })).toHaveCount(1);
+  await expect(page.getByText("مراجعة حجز").filter({ visible: true })).toHaveCount(1);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({ path: "test-results/phase954-desktop.png", fullPage: true });
 
