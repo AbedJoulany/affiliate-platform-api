@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -78,8 +78,13 @@ describe("QueueTable failed status", () => {
       />,
     );
 
-    expect(screen.getByText("فشل")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "إعادة المحاولة" }));
+    const mobileRegion = screen.getByRole("region", {
+      name: "عرض عمليات النشر على الجوال",
+    });
+    expect(within(mobileRegion).getByText("فشل")).toBeInTheDocument();
+    await user.click(
+      within(mobileRegion).getByRole("button", { name: "إعادة المحاولة" }),
+    );
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 });
