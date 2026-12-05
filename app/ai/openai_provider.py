@@ -1,7 +1,7 @@
 import httpx
 
 from app.ai.base import AIProvider
-from app.ai.retry import AI_MAX_ATTEMPTS, execute_with_retries
+from app.ai.retry import execute_with_retries
 from app.ai.usage import ProviderGeneration, parse_openai_usage
 from app.core.config import get_settings
 from app.services.exceptions import AIProviderError
@@ -66,7 +66,7 @@ class OpenAIProvider(AIProvider):
             data = await execute_with_retries(
                 _request_once,
                 provider=self.name,
-                max_attempts=AI_MAX_ATTEMPTS if allow_retries else 1,
+                max_attempts=None if allow_retries else 1,
             )
         except httpx.HTTPStatusError as exc:
             status_code = exc.response.status_code

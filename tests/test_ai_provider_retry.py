@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import httpx
 import pytest
+from pydantic import ValidationError
 
 from app.ai.gemini_provider import GeminiProvider
 from app.ai.openai_provider import OpenAIProvider
@@ -16,6 +17,7 @@ from app.ai.retry import (
     execute_with_retries,
     parse_retry_after,
 )
+from app.core.config import Settings
 from app.services.exceptions import AIProviderError
 
 
@@ -185,6 +187,20 @@ def _gemini_provider() -> GeminiProvider:
         model="gemini-test",
         base_url="https://gemini.test/v1beta",
     )
+
+
+def test_ai_max_attempts_defaults_to_two_and_reads_environment(monkeypatch):
+    monkeypatch.setenv("AI_MAX_ATTEMPTS", "1")
+    configured = Settings(_env_file=None)
+
+    assert AI_MAX_ATTEMPTS == 2
+    assert configured.ai_max_attempts == 1
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "11", "not-an-int"])
+def test_ai_max_attempts_rejects_invalid_configuration(value: str):
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, ai_max_attempts=value)
 
 
 def _total_posts() -> int:
@@ -502,6 +518,23 @@ async def test_gemini_retry_exhaustion_raises_ai_provider_error(monkeypatch):
 
     assert _total_posts() == 2
     assert len(sleeps) == 1
+
+
+@pytest.mark.asyncio
+async def test_configured_single_attempt_makes_no_second_gemini_call(monkeypatch):
+    monkeypatch.setattr(
+        "app.ai.retry.get_settings",
+        lambda: type("RetrySettings", (), {"ai_max_attempts": 1})(),
+    )
+    _install_post_queue(
+        monkeypatch,
+        [httpx.ConnectError("down"), _json_response(_gemini_success_payload("must not run"))],
+    )
+
+    with pytest.raises(AIProviderError, match="network request failed"):
+        await _gemini_provider().generate_content("prompt")
+
+    assert _total_posts() == 1
 
 
 @pytest.mark.asyncio
