@@ -3,7 +3,7 @@
 **Document Version:** 3.6
 **Last Updated:** 2026-12-04
 
-> **Current baseline:** Phase 10.2 is merged in PR #40 at `c41a0f5bca588abbd4b21cc6ec7bceff1acf453a`; main migration head is `023`. Phase 8B Queue preparation, Phase 8C.3 durable runs, Phase 9B.4 AI usage reservations, Phase 9B.5 operations, Phase 9C.2 Telegram expiry protection, and Phase 10.1/10.2 observability are implemented and merged. Phase 10.3 Dashboard observability integration is in progress. Unattended execution remains unavailable. Controlled live provider evidence remains separate from CI. Use [product-a-mvp-roadmap.md](./product-a-mvp-roadmap.md) for canonical phase status.
+> **Current baseline:** Phase 10 and Phase 11.2–11.3 validation work are implemented and accepted through approved main `4f28a44d8e6396ef235d323bd4d6efde4afe98e2`; source migration head is `024`. Phase 11.4A readiness and 11.4B disposable recovery rehearsal are complete. Phase 11.4C supervised-local deployment hardening is in progress. Unattended execution and public production remain unavailable. Controlled live provider evidence remains separate from CI. Use [product-a-mvp-roadmap.md](./product-a-mvp-roadmap.md) for canonical phase status.
 
 **2026-11-16 revision (Phase 3C.3 closeout):** PR #15 merged the publishing safety
 hardening and regression coverage. Already-published Queue items are rejected inside
@@ -56,7 +56,7 @@ Release gate supplement to documents 01–09. Defines security boundaries, envir
 
 ### Migrations
 
-Run `alembic upgrade head` once before API/worker promotion. Current source head is migration **023** and includes the Phase 9B.5.2 review and operator audit tables. Migrations `001`–`022` are protected history; no provider tokens are stored in plaintext database columns.
+Run the migration as an explicit operator step before API promotion; do not rely on API startup to migrate automatically. Current source head is migration **024**, which preserves long affiliate URLs. Migrations `001`–`023` are protected history; no provider tokens are stored in plaintext database columns. Back up first and do not downgrade a database containing long affiliate URLs.
 
 See `.env.example` for the baseline variable list. The Facebook encryption key is
 documented above and must be supplied separately in the server-only environment;
