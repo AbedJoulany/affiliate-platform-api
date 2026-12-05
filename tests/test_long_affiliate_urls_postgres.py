@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -9,9 +10,8 @@ from uuid import uuid4
 
 import pytest
 from alembic.config import Config
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from sqlalchemy.orm import Session
 
 from alembic import command
 from app.models.automation_policy import AutomationPolicy
@@ -31,25 +31,29 @@ pytestmark = [
 def postgres_at_023():
     assert os.environ.get("DATABASE_URL") == POSTGRES_URL
     command.upgrade(Config("alembic.ini"), "023")
-    sync_url = POSTGRES_URL.replace("+asyncpg", "")
-    sync_engine = create_engine(sync_url)
-    try:
-        with Session(sync_engine) as session:
-            legacy_product = Product(
-                aliexpress_product_id=uuid4().hex[:12],
-                title="Legacy URL product",
-                price=Decimal("9.00"),
-                image_url="https://example.com/legacy.jpg",
-                product_url="https://www.aliexpress.com/item/legacy.html",
-                affiliate_url="https://s.click.aliexpress.com/e/_legacy",
-            )
-            session.add(legacy_product)
-            session.commit()
-            legacy_product_id = legacy_product.id
-        command.upgrade(Config("alembic.ini"), "024")
-        yield legacy_product_id
-    finally:
-        sync_engine.dispose()
+
+    async def insert_legacy_product():
+        engine = create_async_engine(POSTGRES_URL)
+        try:
+            session_factory = async_sessionmaker(engine, expire_on_commit=False)
+            async with session_factory() as session:
+                legacy_product = Product(
+                    aliexpress_product_id=uuid4().hex[:12],
+                    title="Legacy URL product",
+                    price=Decimal("9.00"),
+                    image_url="https://example.com/legacy.jpg",
+                    product_url="https://www.aliexpress.com/item/legacy.html",
+                    affiliate_url="https://s.click.aliexpress.com/e/_legacy",
+                )
+                session.add(legacy_product)
+                await session.commit()
+                return legacy_product.id
+        finally:
+            await engine.dispose()
+
+    legacy_product_id = asyncio.run(insert_legacy_product())
+    command.upgrade(Config("alembic.ini"), "024")
+    yield legacy_product_id
 
 
 @pytest.fixture
