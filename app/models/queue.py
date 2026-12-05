@@ -116,7 +116,7 @@ class QueueItem(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     )
     image_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
     button_text: Mapped[str | None] = mapped_column(String(128), nullable=True)
-    button_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    button_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     telegram_message_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
     channel: Mapped["TelegramChannel | None"] = relationship("TelegramChannel")

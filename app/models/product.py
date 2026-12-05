@@ -37,7 +37,7 @@ class Product(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         JSON().with_variant(JSONB, "postgresql")
     )
     product_url: Mapped[str] = mapped_column(String(512), nullable=False)
-    affiliate_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    affiliate_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     category: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
     store_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     currency: Mapped[str] = mapped_column(String(8), default="USD", nullable=False)

@@ -123,7 +123,7 @@ class AutomationRunItem(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     generation_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     generation_completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     generated_content: Mapped[str | None] = mapped_column(Text, nullable=True)
-    affiliate_url_snapshot: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    affiliate_url_snapshot: Mapped[str | None] = mapped_column(Text, nullable=True)
     queue_item_id: Mapped[UUID | None] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("queue_items.id", ondelete="SET NULL"), nullable=True
     )
