@@ -9,8 +9,9 @@ from uuid import uuid4
 
 import pytest
 from alembic.config import Config
-from sqlalchemy import select
+from sqlalchemy import create_engine, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.orm import Session
 
 from alembic import command
 from app.models.automation_policy import AutomationPolicy
@@ -30,7 +31,25 @@ pytestmark = [
 def postgres_at_023():
     assert os.environ.get("DATABASE_URL") == POSTGRES_URL
     command.upgrade(Config("alembic.ini"), "023")
-    yield
+    sync_url = POSTGRES_URL.replace("+asyncpg", "")
+    sync_engine = create_engine(sync_url)
+    try:
+        with Session(sync_engine) as session:
+            legacy_product = Product(
+                aliexpress_product_id=uuid4().hex[:12],
+                title="Legacy URL product",
+                price=Decimal("9.00"),
+                image_url="https://example.com/legacy.jpg",
+                product_url="https://www.aliexpress.com/item/legacy.html",
+                affiliate_url="https://s.click.aliexpress.com/e/_legacy",
+            )
+            session.add(legacy_product)
+            session.commit()
+            legacy_product_id = legacy_product.id
+        command.upgrade(Config("alembic.ini"), "024")
+        yield legacy_product_id
+    finally:
+        sync_engine.dispose()
 
 
 @pytest.fixture
@@ -43,26 +62,12 @@ async def session_factory(postgres_at_023):
 
 
 async def test_long_affiliate_urls_round_trip_and_downgrade_refuses_truncation(
-    session_factory,
+    session_factory, postgres_at_023
 ):
     long_url = "https://s.click.aliexpress.com/e/_long?tracking=" + "a" * 1400
 
     async with session_factory() as session:
-        legacy_product = Product(
-            aliexpress_product_id=uuid4().hex[:12],
-            title="Legacy URL product",
-            price=Decimal("9.00"),
-            image_url="https://example.com/legacy.jpg",
-            product_url="https://www.aliexpress.com/item/legacy.html",
-            affiliate_url="https://s.click.aliexpress.com/e/_legacy",
-        )
-        session.add(legacy_product)
-        await session.commit()
-
-    command.upgrade(Config("alembic.ini"), "024")
-
-    async with session_factory() as session:
-        legacy_row = await session.get(Product, legacy_product.id)
+        legacy_row = await session.get(Product, postgres_at_023)
         assert legacy_row is not None
         assert legacy_row.affiliate_url == "https://s.click.aliexpress.com/e/_legacy"
 
@@ -124,4 +129,3 @@ async def test_long_affiliate_urls_round_trip_and_downgrade_refuses_truncation(
         command.downgrade(Config("alembic.ini"), "023")
 
     # The failed downgrade leaves the schema and data untouched.
-    command.upgrade(Config("alembic.ini"), "024")
