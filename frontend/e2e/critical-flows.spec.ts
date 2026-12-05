@@ -154,7 +154,9 @@ test("publish a queued item now", async ({ page }) => {
   await login(page);
   await page.goto("/queue");
   await expect(page.getByRole("heading", { name: "مركز عمليات النشر" })).toBeVisible();
-  await expect(page.getByText("Wireless Earbuds")).toBeVisible();
+  const queueTable = page.getByRole("table");
+  await expect(queueTable).toBeVisible();
+  await expect(queueTable.getByText("Wireless Earbuds")).toBeVisible();
   await page.getByRole("button", { name: "نشر الآن" }).click();
   await expect(page.getByText(/تم نشر .* منشور بنجاح/)).toBeVisible();
   expect(published).toBe(true);
