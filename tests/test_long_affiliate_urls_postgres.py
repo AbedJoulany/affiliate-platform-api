@@ -123,6 +123,7 @@ async def test_long_affiliate_urls_round_trip_and_downgrade_refuses_truncation(
             select(Product, QueueItem, AutomationRunItem)
             .join(QueueItem, QueueItem.product_id == Product.id)
             .join(AutomationRunItem, AutomationRunItem.product_id == Product.id)
+            .where(Product.id == product.id)
         )
         product_row, queue_row, run_item_row = rows.one()
         assert product_row.affiliate_url == long_url
