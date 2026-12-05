@@ -1,8 +1,8 @@
 # Product A MVP — Implementation Roadmap
 
-> **Document status:** Canonical active roadmap, reconciled through merged Phase 10.3; Phase 11.2A validation runbook prepared and awaiting execution approval.
+> **Document status:** Canonical active roadmap, reconciled through merged Phase 10 and completed Phase 11.3 provider validation; Phase 11.4C supervised-local deployment hardening is in progress.
 > **Repository:** `AbedJoulany/affiliate-platform-api`
-> **Development baseline:** `main` at `e366c8ffa724e7fc67726d126b8c23e776ab4bed` (Phase 10.3 merge).
+> **Development baseline:** approved `main` at `4f28a44d8e6396ef235d323bd4d6efde4afe98e2` (migration `024`, long affiliate URL preservation).
 > **Verification source:** merged PRs and CI are implementation evidence; Phase 4.5 adds a traceable validation record. Controlled live provider checks remain separate from mocked tests and CI.
 > **Current development phase:** Phase 11 — controlled full-MVP validation planning. Unattended execution remains disabled.
 
@@ -51,6 +51,10 @@
 | Phase 9B.4 AI Usage Accounting & Budget Enforcement | Implemented & CI verified | PR #30; migration `022`; durable request/token reservations, trusted-usage settlement, uncertain reservation retention; not a monetary cap |
 | Phase 9B.5 AI Usage & Reservation Operations | Implemented & merged | PRs #32–#37; read APIs, safe actions, audit, frontend, and validation closeout |
 | Phase 10 Automation Observability | Implemented & merged | PRs #39–#41; summary, worker/event health, Dashboard integration; no activation |
+| Phase 11.2 Controlled non-live validation | Implemented & merged | PR #42; connected workflow validation completed with live-provider boundaries documented |
+| Phase 11.3 Controlled provider validation | Implemented & validated | Gemini, Telegram, Facebook, and AliExpress evidence accepted; migration `024` preserves long affiliate URLs |
+| Phase 11.4A–B Deployment readiness and recovery rehearsal | Validated | Readiness assessment and disposable backup/restore/rollback rehearsal completed |
+| Phase 11.4C Supervised local deployment | In progress | Dedicated loopback-only profile, explicit migrations, and recovery documentation under review |
 | Phase 0 live Telegram verification | Partially verified | Manual publish, image/link delivery, and scheduling verified; failure/retry pending |
 | PR #11 CI | Passed | Backend, frontend, and E2E checks completed successfully |
 | PR #12 documentation synchronization | Completed | Documentation-only roadmap synchronization |
@@ -1596,7 +1600,7 @@ remains Phase 8 work.
 
 ## Phase 11 — Full Validation
 
-**Status:** planning; Phase 11.2A controlled validation runbook prepared, execution not started.
+**Status:** Phase 11.2 and Phase 11.3 validation are complete. Phase 11.4C supervised-local deployment hardening is in progress; public production and unattended activation remain blocked.
 
 **MVP scope:** full manual and automated workflow validation, provider-specific
 live delivery, failure/recovery, duplicate prevention, workspace isolation,
