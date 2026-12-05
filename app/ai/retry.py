@@ -9,12 +9,14 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
 import httpx
+
 from app.core.config import get_settings
 
 logger = logging.getLogger(__name__)
 
 # Backward-compatible default; the effective value is environment-backed via
-# Settings.ai_max_attempts.
+# Settings.ai_max_attempts. The upper bound keeps configuration errors from
+# turning one request into an unbounded amplification loop.
 AI_MAX_ATTEMPTS = get_settings().ai_max_attempts
 AI_BASE_BACKOFF_SECONDS = 1.0
 AI_JITTER_SECONDS = 0.5
