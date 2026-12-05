@@ -131,6 +131,6 @@ async def test_long_affiliate_urls_round_trip_and_downgrade_refuses_truncation(
         assert run_item_row.affiliate_url_snapshot == long_url
 
     with pytest.raises(RuntimeError, match="exceed 512 characters"):
-        command.downgrade(Config("alembic.ini"), "023")
+        await asyncio.to_thread(command.downgrade, Config("alembic.ini"), "023")
 
     # The failed downgrade leaves the schema and data untouched.
