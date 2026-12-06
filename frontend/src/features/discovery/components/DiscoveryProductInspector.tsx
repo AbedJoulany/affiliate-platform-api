@@ -70,8 +70,17 @@ export function DiscoveryProductInspector({
           >
             استيراد المنتج
           </Button>
-          <Button className="w-full" variant="outline" onClick={() => onGenerateAi(product)}>
-            إنشاء محتوى AI
+          <Button
+            className="w-full"
+            variant="outline"
+            loading={importing && !product.id}
+            onClick={() => onGenerateAi(product)}
+          >
+            {product.id
+              ? "إنشاء محتوى AI"
+              : importing
+                ? "جارٍ استيراد المنتج..."
+                : "استيراد وإنشاء محتوى"}
           </Button>
           <Button
             className="w-full"

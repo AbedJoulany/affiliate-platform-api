@@ -153,6 +153,114 @@ it("opens AI Studio with the persisted product id from recommended results", asy
   expect(pushMock).toHaveBeenCalledWith("/ai?product=product-1");
 });
 
+it("imports an unimported result before opening AI Studio with the returned product id", async () => {
+  const user = userEvent.setup();
+  discoverMock.mockResolvedValue({
+    ...discoveryResponse([product]),
+    mode: "recommended",
+  });
+  importMock.mockResolvedValue({
+    imported: true,
+    aliexpress_product_id: product.aliexpress_product_id,
+    image_count: 1,
+    product: {
+      id: "imported-product-1",
+      title: product.title,
+      affiliate_url: "https://affiliate.example/canonical",
+    } as never,
+  });
+
+  renderView();
+  await user.click(screen.getByRole("tab", { name: "التوصيات" }));
+  await user.click(screen.getAllByRole("button", { name: "تشغيل الاكتشاف" })[0]);
+  await screen.findByText("Wireless Earbuds");
+  await user.click(screen.getByRole("button", { name: "AI" }));
+
+  await waitFor(() => expect(importMock).toHaveBeenCalledTimes(1));
+  expect(importMock.mock.calls[0]?.[0]).toBe("100500");
+  expect(pushMock).toHaveBeenCalledWith("/ai?product=imported-product-1");
+});
+
+it("does not navigate when the explicit import prerequisite fails", async () => {
+  const user = userEvent.setup();
+  discoverMock.mockResolvedValue({
+    ...discoveryResponse([product]),
+    mode: "recommended",
+  });
+  importMock.mockRejectedValue(new Error("import failed"));
+
+  renderView();
+  await user.click(screen.getByRole("tab", { name: "التوصيات" }));
+  await user.click(screen.getAllByRole("button", { name: "تشغيل الاكتشاف" })[0]);
+  await screen.findByText("Wireless Earbuds");
+  await user.click(screen.getByRole("button", { name: "AI" }));
+
+  await waitFor(() => expect(importMock).toHaveBeenCalledTimes(1));
+  expect(pushMock).not.toHaveBeenCalled();
+});
+
+it("does not submit duplicate imports while the AI handoff import is pending", async () => {
+  const user = userEvent.setup();
+  let resolveImport: ((value: unknown) => void) | undefined;
+  discoverMock.mockResolvedValue({
+    ...discoveryResponse([product]),
+    mode: "recommended",
+  });
+  importMock.mockReturnValue(
+    new Promise((resolve) => {
+      resolveImport = resolve;
+    }) as never,
+  );
+
+  renderView();
+  await user.click(screen.getByRole("tab", { name: "التوصيات" }));
+  await user.click(screen.getAllByRole("button", { name: "تشغيل الاكتشاف" })[0]);
+  await screen.findByText("Wireless Earbuds");
+  const aiButton = screen.getByRole("button", { name: "AI" });
+  await user.click(aiButton);
+  await user.click(aiButton);
+
+  expect(importMock).toHaveBeenCalledTimes(1);
+  resolveImport?.({
+    imported: true,
+    aliexpress_product_id: product.aliexpress_product_id,
+    image_count: 1,
+    product: { id: "imported-product-1" },
+  });
+  await waitFor(() => expect(pushMock).toHaveBeenCalledWith("/ai?product=imported-product-1"));
+});
+
+it("does not navigate from a stale import completion after the workspace changes", async () => {
+  const user = userEvent.setup();
+  let resolveImport: ((value: unknown) => void) | undefined;
+  setActiveWorkspaceId(WORKSPACE_A);
+  discoverMock.mockResolvedValue({
+    ...discoveryResponse([product]),
+    mode: "recommended",
+  });
+  importMock.mockReturnValue(
+    new Promise((resolve) => {
+      resolveImport = resolve;
+    }) as never,
+  );
+
+  renderView();
+  await user.click(screen.getByRole("tab", { name: "التوصيات" }));
+  await user.click(screen.getAllByRole("button", { name: "تشغيل الاكتشاف" })[0]);
+  await screen.findByText("Wireless Earbuds");
+  await user.click(screen.getByRole("button", { name: "AI" }));
+  setActiveWorkspaceId("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+
+  resolveImport?.({
+    imported: true,
+    aliexpress_product_id: product.aliexpress_product_id,
+    image_count: 1,
+    product: { id: "imported-product-1" },
+  });
+  await waitFor(() => expect(importMock).toHaveBeenCalledTimes(1));
+  expect(pushMock).not.toHaveBeenCalled();
+});
+
 describe("Discovery image search flow", () => {
   it("keeps the existing discovery empty state until image search runs", () => {
     renderView();

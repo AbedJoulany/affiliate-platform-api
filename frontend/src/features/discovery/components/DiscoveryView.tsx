@@ -10,6 +10,7 @@ import { generateContent } from "@/features/ai/api/ai.api";
 import { createQueueItem } from "@/features/queue/api/queue.api";
 import { getApiErrorMessage } from "@/services/api-client";
 import { useWorkspaceSettings } from "@/features/settings/hooks/useWorkspaceSettings";
+import { getActiveWorkspaceId } from "@/lib/workspace";
 import { exportDiscoveryProductsCsv } from "../lib/export";
 import { DEFAULT_VISIBLE_COLUMNS, normalizeUiPrefs } from "../lib/ui-prefs";
 import {
@@ -305,11 +306,30 @@ export function DiscoveryView() {
     if (products.length === 0) return;
     if (products.length === 1) {
       const product = products[0];
-      router.push(
-        product.id
-          ? `/ai?product=${encodeURIComponent(product.id)}`
-          : `/ai?url=${encodeURIComponent(product.product_url)}`,
-      );
+      if (product.id) {
+        router.push(`/ai?product=${encodeURIComponent(product.id)}`);
+        return;
+      }
+      if (!canImport || singleImport.isPending) return;
+
+      const workspaceAtStart = getActiveWorkspaceId();
+      setActionError(null);
+      try {
+        const imported = await singleImport.mutateAsync(product.aliexpress_product_id);
+        if (workspaceAtStart !== getActiveWorkspaceId()) {
+          setActionError("تغيّر مساحة العمل أثناء الاستيراد؛ أعد المحاولة من المساحة الحالية.");
+          return;
+        }
+        const productId = imported.product?.id;
+        if (!productId) {
+          setActionError("تم الاستيراد دون معرّف منتج صالح؛ لم يتم فتح مساحة المحتوى.");
+          return;
+        }
+        trackImported([product.aliexpress_product_id]);
+        router.push(`/ai?product=${encodeURIComponent(productId)}`);
+      } catch (error) {
+        setActionError(getApiErrorMessage(error, "تعذر الاستيراد قبل فتح مساحة المحتوى."));
+      }
       return;
     }
     setBatchBusy(true);
