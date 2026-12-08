@@ -30,6 +30,7 @@ Full project documentation lives in [`docs/`](./docs/):
 | [08-implementation-roadmap.md](./docs/08-implementation-roadmap.md) | Feature checklist & roadmap |
 | [09-cursor-prompts.md](./docs/09-cursor-prompts.md) | AI development prompts |
 | [10-production-readiness.md](./docs/10-production-readiness.md) | Release & security runbook |
+| [12-current-state-and-automation-roadmap.md](./docs/12-current-state-and-automation-roadmap.md) | Current state and controlled-automation dependencies |
 | [product-a-mvp-roadmap.md](./docs/product-a-mvp-roadmap.md) | Canonical Product A roadmap and acceptance gates |
 
 ## Architecture
@@ -224,13 +225,14 @@ alembic revision --autogenerate -m "description"
 alembic upgrade head
 ```
 
-The main-branch migration head is `023` (Phase 9B.5.2 reservation reviews and
-operator audit events). The `/automation/operations` frontend page is implemented
-and merged in Phase 9B.5.3 (PR #35); PR #36 corrected its deterministic PostgreSQL
- accounting-date regression test. Phase 9B.5.4 integrated validation and closeout
- was merged in PR #37. Phase 9C.1 is a targeted, read-only safety investigation;
- unattended execution remains disabled.
-Historical migrations `001–022` must not be edited; new schema changes require a
+The main-branch migration head is `024`. Migration `023` adds reservation reviews
+and operator audit events; migration `024` changes the product, Queue, and
+automation snapshot affiliate URL columns to `TEXT` so long provider URLs are
+preserved. Phase 9B.5.4, Phase 9C.2, Phase 10, Phase 11 validation, supervised
+deployment hardening, and Phase 12.1B/12.1C.2 are merged. The Import First flow
+requires explicit import before product-backed AI navigation and never substitutes
+`product_url` for a missing affiliate URL. Unattended execution remains disabled.
+Historical migrations `001–023` must not be edited; new schema changes require a
 later additive migration and verified downgrade path.
 
 ## Tests
