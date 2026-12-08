@@ -1,9 +1,9 @@
 # Production Readiness and Release Runbook
 
-**Document Version:** 3.6
-**Last Updated:** 2026-12-04
+**Document Version:** 3.7
+**Last Updated:** 2026-12-07
 
-> **Current baseline:** Phase 10 and Phase 11.2–11.3 validation work are implemented and accepted through approved main `4f28a44d8e6396ef235d323bd4d6efde4afe98e2`; source migration head is `024`. Phase 11.4A readiness and 11.4B disposable recovery rehearsal are complete. Phase 11.4C supervised-local deployment hardening is in progress. Unattended execution and public production remain unavailable. Controlled live provider evidence remains separate from CI. Use [product-a-mvp-roadmap.md](./product-a-mvp-roadmap.md) for canonical phase status.
+> **Current baseline:** Phase 12.1C.2 is merged in PR #48 at `7687e2836031b3405e99b57da7408af8851d3a71`; source migration head is `024`. Phase 11.4A–C supervised-local readiness and deployment hardening are accepted, but this does not constitute public production deployment. Unattended execution and public production remain unavailable. Controlled live provider evidence remains separate from CI. Use [product-a-mvp-roadmap.md](./product-a-mvp-roadmap.md) and [12-current-state-and-automation-roadmap.md](./12-current-state-and-automation-roadmap.md) for canonical status and activation dependencies.
 
 **2026-11-16 revision (Phase 3C.3 closeout):** PR #15 merged the publishing safety
 hardening and regression coverage. Already-published Queue items are rejected inside
@@ -198,7 +198,8 @@ workspace-scoped read-only run, reservation, and current-day accounting views
 for authorized owners and administrators. Reservation release, uncertain review,
 append-only operator audit records are merged in PR #34. The `/automation/operations`
 frontend is implemented and merged in Phase 9B.5.3; Phase 9B.5.4 validation
-closeout is in progress. Release remains restricted to provably
+closeout is merged. Phase 11 controlled validation and Phase 12.1C.2 frontend
+workflow handoff are also merged. Release remains restricted to provably
 pre-submission reservations; uncertain review preserves the reservation and
 does not settle, release, retry, or invoke a provider. Successful operator
 actions and audit records share one transaction, but audit immutability is

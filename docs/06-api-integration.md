@@ -1,7 +1,15 @@
 # API Integration Guide
 
-**Document Version:** 2.17
-**Last Updated:** 2026-12-04
+**Document Version:** 2.18
+**Last Updated:** 2026-12-07
+
+**2026-12-07 reconciliation (Phase 11–12.1C.2):** Main is at merge commit
+`7687e2836031b3405e99b57da7408af8851d3a71` and the Alembic source head is
+`024`. Phase 11 provider validation, supervised-local deployment hardening, and
+Phase 12.1B/12.1C.2 Import First navigation are merged. The connected browser
+validation for the Import First flow used mocked APIs; mobile, accessibility,
+visual screenshot, normal-length URL, and commission-attribution evidence remain
+deferred. See the canonical roadmap and current-state activation plan.
 
 **2026-12-04 revision (Phase 9C.2 Telegram publishing safety):** Phase 9B.5.2 safe operator actions and
 workspace-scoped audit history are merged in migration `023`. The frontend
@@ -84,7 +92,7 @@ never creates Queue items or publishes. See §4.14.
 
 OpenAPI: `/docs` · ReDoc: `/redoc` · Health: `GET /health` · Readiness: `GET /ready` · Worker health: `GET /worker/health`
 
-> **Current Product A contract:** The implementation is a single-operator MVP. PR #37 is merged and Alembic source head is `023` on main. Phase 6B discovery and Phase 7B content preview are explicit operations; Phase 8B Queue preparation, Phase 8C.3 durable runs, Phase 9B.4 AI request/token accounting, Phase 9B.5.1 read-only operations, Phase 9B.5.2 safe operator actions/audit, Phase 9B.5.3 frontend operations at `/automation/operations`, and Phase 9B.5.4 integrated validation are implemented. Phase 9C.1 is a read-only targeted safety investigation and does not change the API contract. Unattended execution remains disabled: `WORKSPACE_ACTIVATION_IMPLEMENTED` is false and the runtime Redis latch is required. Older Product B sections are historical notes, not available endpoints. Publish providers are `telegram` and `facebook`; Facebook Page credentials are managed server-side and never returned.
+> **Current Product A contract:** The implementation is a single-operator MVP. Main is `7687e2836031b3405e99b57da7408af8851d3a71` and Alembic source head is `024`. Phase 6B discovery, Phase 7B content preview, Phase 8B Queue preparation, Phase 8C.3 durable runs, Phase 9B.4 AI request/token accounting, Phase 9B.5 operations, Phase 9C.2 Telegram expiry protection, Phase 10 observability, Phase 11 validation, supervised deployment hardening, and Phase 12.1B/12.1C.2 frontend workflow handoff are implemented as described by their evidence. Phase 12.1C.2 uses explicit import before product-backed AI navigation; it does not auto-generate, queue, or publish. Unattended execution remains disabled: `WORKSPACE_ACTIVATION_IMPLEMENTED` is false and the runtime Redis latch is required. Older Product B sections are historical notes, not available endpoints. Publish providers are `telegram` and `facebook`; Facebook Page credentials are managed server-side and never returned.
 
 ### Current provider-aware routes
 
@@ -773,6 +781,22 @@ rows; it does not alter the existing reservation records. Phase 9B.5.3 uses
 these contracts without changing the backend. Phase 9B.5.4 does not introduce a
 new migration, activation behavior, monetary budget, settlement action, or
 automatic uncertain-provider retry.
+
+### 4.20 Long affiliate URLs and Import First handoff (Phase 11.3E.4 and 12.1C.2)
+
+Migration `024` changes `products.affiliate_url`, `queue_items.button_url`, and
+`automation_run_items.affiliate_url_snapshot` from `VARCHAR(512)` to `TEXT`.
+The downgrade refuses to proceed when an affected value exceeds 512 characters,
+so it cannot silently truncate a provider URL. The source-of-truth URL flow is:
+
+`Discovery → Product → AI product context → Queue button_url → Publisher`.
+
+The Import First frontend handoff uses an explicit import for an unimported
+discovery result, then navigates with the authoritative returned product ID.
+Navigation alone does not import, generate, queue, or publish. A missing
+affiliate URL remains missing; `product_url` is never substituted as a CTA.
+Connected Phase 12.1C.2 browser evidence used mocked APIs and does not establish
+live commission attribution or public-provider behavior.
 
 ---
 

@@ -1,10 +1,10 @@
 # Product A MVP — Implementation Roadmap
 
-> **Document status:** Canonical active roadmap, reconciled through merged Phase 10 and completed Phase 11.3 provider validation; Phase 11.4C supervised-local deployment hardening is in progress.
+> **Document status:** Canonical active roadmap, reconciled through merged Phase 12.1C.2; Phase 12.1E accessibility/visual closeout and Phase 12.4 revenue attribution remain deferred.
 > **Repository:** `AbedJoulany/affiliate-platform-api`
-> **Development baseline:** approved `main` at `4f28a44d8e6396ef235d323bd4d6efde4afe98e2` (migration `024`, long affiliate URL preservation).
+> **Development baseline:** approved `main` at `7687e2836031b3405e99b57da7408af8851d3a71` (PR #48; migration `024`, long affiliate URL preservation).
 > **Verification source:** merged PRs and CI are implementation evidence; Phase 4.5 adds a traceable validation record. Controlled live provider checks remain separate from mocked tests and CI.
-> **Current development phase:** Phase 11 — controlled full-MVP validation planning. Unattended execution remains disabled.
+> **Current development phase:** Post-Phase-12.1C.2 documentation reconciliation; the next separately approved validation scope is Phase 12.1E. Unattended execution remains disabled.
 
 ### Naming convention
 
@@ -22,7 +22,9 @@
 - **Roadmap Phase 9B.4:** durable AI usage reservations and fail-closed request/token budget enforcement merged in PR #30, migration `022`; no monetary cap, operator reservation UI/API, uncertain-outcome reconciliation, or execution activation.
 - **Roadmap Phase 9B.5:** implemented and merged through PRs #32–#37; accepted evidence-scope limitations remain documented.
 - **Roadmap Phase 10:** implemented and merged through PRs #39–#41; process-local telemetry and unavailable scheduler/discovery metrics remain documented limitations.
-- **Roadmap Phases 6C, 7C, remaining activation hardening, and 9–11:** planned as described below.
+- **Roadmap Phase 11:** controlled non-live and provider validation, deployment readiness, recovery rehearsal, and supervised-local deployment hardening are accepted; this is not public production or unattended activation.
+- **Roadmap Phase 12.1B:** responsive Products and Queue work is merged through PR #47. Phase 12.1C.2 Import First contextual workflow is merged through PR #48; mocked connected validation passed, while mobile/accessibility/visual evidence remains deferred.
+- **Roadmap Phases 6C, 7C, 12.1D, 12.1E, 12.2–12.6, 13, and 14:** proposed or deferred as described below; none authorizes activation by itself.
 - A merged PR and green mocked CI do **not** substitute for a live provider test.
 
 ### Current delivery status
@@ -54,7 +56,11 @@
 | Phase 11.2 Controlled non-live validation | Implemented & merged | PR #42; connected workflow validation completed with live-provider boundaries documented |
 | Phase 11.3 Controlled provider validation | Implemented & validated | Gemini, Telegram, Facebook, and AliExpress evidence accepted; migration `024` preserves long affiliate URLs |
 | Phase 11.4A–B Deployment readiness and recovery rehearsal | Validated | Readiness assessment and disposable backup/restore/rollback rehearsal completed |
-| Phase 11.4C Supervised local deployment | In progress | Dedicated loopback-only profile, explicit migrations, and recovery documentation under review |
+| Phase 11.4C Supervised local deployment | Validated | Dedicated loopback-only profile, explicit migrations, and recovery documentation accepted; not public production |
+| Phase 11.5 Supervised local MVP | Validated for supervised operation | Approved main deployed to the supervised profile; no public deployment, workers, Beat, or unattended activation |
+| Phase 12.1B Responsive Products & Queue | Implemented & merged | PR #47; desktop/mobile responsive cards, overflow protections, and regression coverage |
+| Phase 12.1C.2 Import First contextual workflow | Implemented & merged | PR #48; explicit import, authoritative product-ID navigation, affiliate URL preservation, and destination readiness |
+| Phase 12.1E Accessibility & visual closeout | Deferred | Mobile connected workflow, RTL, keyboard/focus, accessibility, overflow, screenshots, and normal-length URL evidence remain required |
 | Phase 0 live Telegram verification | Partially verified | Manual publish, image/link delivery, and scheduling verified; failure/retry pending |
 | PR #11 CI | Passed | Backend, frontend, and E2E checks completed successfully |
 | PR #12 documentation synchronization | Completed | Documentation-only roadmap synchronization |
@@ -1600,7 +1606,7 @@ remains Phase 8 work.
 
 ## Phase 11 — Full Validation
 
-**Status:** Phase 11.2 and Phase 11.3 validation are complete. Phase 11.4C supervised-local deployment hardening is in progress; public production and unattended activation remain blocked.
+**Status:** Phase 11.2–11.5 validation and supervised-local deployment evidence are accepted. Public production and unattended activation remain blocked.
 
 **MVP scope:** full manual and automated workflow validation, provider-specific
 live delivery, failure/recovery, duplicate prevention, workspace isolation,
@@ -1625,6 +1631,82 @@ Retries
 +
 Deduplication
 ```
+
+---
+
+# 12. Phase 12 — Product Experience and Contextual Workflows
+
+**Status:** Phase 12.1B responsive Products/Queue work and Phase 12.1C.2 Import
+First contextual handoff are implemented and merged through PRs #47 and #48.
+The connected workflow used mocked APIs and verified explicit import, authoritative
+product identity, Queue destination selection, and affiliate URL continuity.
+
+## 12.1D — Dashboard hierarchy
+
+**Status:** Proposed. Reuse the existing Dashboard and observability contracts;
+do not add activation controls or duplicate Operations functionality.
+
+## 12.1E — Accessibility and visual closeout
+
+**Status:** Deferred acceptance work. Required evidence is a mobile connected
+workflow, RTL rendering, keyboard navigation, visible focus, accessible names,
+responsive overflow checks, successful screenshots, and a separate normal-length
+affiliate URL scenario. These are validation requirements, not permission to
+change backend safety semantics.
+
+## 12.2 — Product discovery and selection
+
+**Status:** Partially implemented. Existing deterministic recommendations,
+filters, product import, duplicate checks, and missing-affiliate fail-closed
+behavior are reusable. Remaining work must be based on demonstrated discovery
+or selection gaps and must preserve the global catalog/workspace boundaries.
+
+## 12.3 — AI marketing content
+
+**Status:** Partially implemented. Manual generation, product context, editing,
+Queue handoff, model retry limits, and request/token accounting exist. Channel-
+specific templates, factual-quality review, and Arabic-content quality remain
+product validation questions, not confirmed defects or activation prerequisites.
+
+## 12.4 — Affiliate revenue and analytics
+
+**Status:** Deferred. The application preserves provider affiliate URLs and
+publishing records but does not establish clicks, conversions, orders, or
+confirmed commissions by itself. Do not fabricate revenue metrics; authoritative
+provider/reporting data and attribution rules are required before implementation.
+
+## 12.5 — Security and reliability
+
+**Status:** Ongoing maintenance. Preserve workspace authorization, encrypted
+Facebook tokens, durable attempt history, ambiguous-outcome blocking, AI
+reservation retention, backup/recovery, and process-local observability limits.
+Historical test debt and GitHub Actions runtime deprecation warnings remain
+separate maintenance items.
+
+## 12.6 — Controlled automation readiness
+
+**Status:** Not activated. The dispatcher, worker tasks, AI budget admission,
+run leases, stale recovery, Queue reuse, and emergency-stop boundary exist, but
+`WORKSPACE_ACTIVATION_IMPLEMENTED = False`, the Redis latch remains closed, and
+unresolved Telegram attempts have no operator-resolution workflow. Activation
+requires a separately approved implementation and controlled rollout.
+
+---
+
+# 13. Production readiness (proposed)
+
+Secure deployment, HTTPS, server-only secrets, explicit migrations, backups,
+restore rehearsal, monitoring, rollback, and incident procedures remain required
+for public production. The supervised-local profile is not a public deployment
+and does not provide high availability, external secret management, remote
+backup retention, or automated alerting.
+
+# 14. Controlled production release (proposed)
+
+Any public release must use a staged rollout, explicit operator authorization,
+bounded workspaces and destinations, emergency-stop procedures, provider and
+affiliate compliance review, and post-release monitoring. It must not be inferred
+from green CI, mocked browser tests, or a supervised local runtime.
 
 ---
 

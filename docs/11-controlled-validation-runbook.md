@@ -1,9 +1,11 @@
-# Phase 11.2A — Controlled Validation Runbook
+# Phase 11.2A — Controlled Validation Runbook (Historical)
 
-**Status:** Prepared for approval; not executed.
+**Status:** Historical runbook. The connected non-live validation was later
+recorded in `records/phase-11-2b-validation-record.md`; live-provider checks and
+deployment evidence were handled by later Phase 11 records.
 
 **Baseline:** `e366c8ffa724e7fc67726d126b8c23e776ab4bed`<br>
-**Alembic source head:** `023`<br>
+**Preparation-time Alembic source head:** `023` (current main is `024`)<br>
 **Execution gate:** closed; `WORKSPACE_ACTIVATION_IMPLEMENTED = False`
 
 This runbook is for supervised validation only. It does not authorize live
