@@ -453,6 +453,12 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
     assert reservations and reservations[0].status == "settled"
     assert int(redis_client.get(ai_call_key) or 0) == 1
 
+    async with session_factory() as session:
+        due_queue = await session.get(QueueItem, queue.id)
+        assert due_queue is not None
+        due_queue.scheduled_at = datetime.now(UTC) - timedelta(seconds=1)
+        await session.commit()
+
     redis_client.delete(AUTOMATION_EXECUTION_LATCH_KEY)
     publish_deadline = time.monotonic() + 5
     while time.monotonic() < publish_deadline:
