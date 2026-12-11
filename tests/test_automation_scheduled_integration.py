@@ -192,8 +192,6 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
     worker_code = textwrap.dedent(
         """
         import os
-        import sys
-        import traceback
         from redis import Redis
 
         import app.services.automation_execution_gate as gate
@@ -220,22 +218,6 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
             SyntheticConfiguredProvider()
         )
 
-        def report_generation_exception(_message, *_args, **_kwargs):
-            info = sys.exc_info()
-            frames = traceback.extract_tb(info[2]) if info[2] is not None else []
-            locations = ",".join(
-                f"{frame.filename}:{frame.lineno}:{frame.name}" for frame in frames[-8:]
-            )
-            print(
-                "STEP2_GENERATION_EXCEPTION "
-                f"type={info[0].__name__ if info[0] else 'unknown'} "
-                f"locations={locations}",
-                file=sys.stderr,
-                flush=True,
-            )
-
-        automation_content.logger.exception = report_generation_exception
-        orchestration.logger.exception = report_generation_exception
         redis_client = Redis.from_url(os.environ["CELERY_BROKER_URL"])
 
         async def fake_ai(self, product, **kwargs):

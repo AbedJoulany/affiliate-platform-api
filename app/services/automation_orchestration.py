@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import logging
 from datetime import UTC, date, datetime, time, timedelta
 from inspect import signature
 from uuid import UUID, uuid4
@@ -29,7 +28,6 @@ from app.services.exceptions import ServiceError
 MAX_PRODUCTS_PER_RUN = 2
 MAX_DISPATCH_LATENESS = timedelta(minutes=5)
 RUN_LEASE = timedelta(minutes=10)
-logger = logging.getLogger(__name__)
 
 
 def daily_slot(
@@ -173,12 +171,7 @@ class AutomationOrchestrationService:
             current.error_summary = str(exc)[:240]
             await self.session.commit()
             return {"status": "cancelled"}
-        except Exception as exc:
-            logger.exception(
-                "Automation run execution failed run_id=%s exception_type=%s",
-                run_id,
-                type(exc).__name__,
-            )
+        except Exception:
             await self.session.rollback()
             failed_run = await self._lock_owned_run(run_id, lease_owner)
             if failed_run is not None:
