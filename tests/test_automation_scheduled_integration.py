@@ -170,9 +170,9 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
             )
             session.add(product)
             await session.commit()
-            return workspace.id
+            return workspace.id, str(channel.telegram_channel_id)
 
-    workspace_id = await seed()
+    workspace_id, target_chat_id = await seed()
     redis_client.set(AUTOMATION_EXECUTION_LATCH_KEY, AUTOMATION_EXECUTION_LATCH_VALUE)
     celery_app.conf.beat_schedule = {
         "integration-dispatch": {
@@ -301,7 +301,8 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
         async def fake_publish(
             self, chat_id, text, *, image_url=None, button=None, parse_mode=None
         ):
-            redis_client.incr(os.environ["STEP2_PUBLISH_CALL_KEY"])
+            if str(chat_id) == os.environ["STEP2_TARGET_CHAT_ID"]:
+                redis_client.incr(os.environ["STEP2_PUBLISH_CALL_KEY"])
             return TelegramPublishResult(
                 chat_id=str(chat_id), message_id=990001, message_type="text"
             )
@@ -323,6 +324,7 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
     worker_env["TEST_POSTGRES_URL"] = POSTGRES_URL
     worker_env["STEP2_AI_CALL_KEY"] = ai_call_key
     worker_env["STEP2_PUBLISH_CALL_KEY"] = publish_call_key
+    worker_env["STEP2_TARGET_CHAT_ID"] = target_chat_id
     worker_env["STEP2_DIAGNOSTIC_KEY"] = diagnostic_key
     worker_env["AUTOMATION_AI_BUDGET_ENABLED"] = "true"
     # The PostgreSQL job runs this scenario after other budget tests against
