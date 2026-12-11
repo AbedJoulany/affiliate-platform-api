@@ -272,7 +272,13 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
                 break
             await asyncio.sleep(0.25)
         else:
-            pytest.fail("Beat/worker did not complete a durable automation run")
+            beat_process.terminate()
+            beat_stdout, beat_stderr = beat_process.communicate(timeout=5)
+            pytest.fail(
+                "Beat/worker did not complete a durable automation run. "
+                f"Beat stdout: {beat_stdout[-4000:]} "
+                f"Beat stderr: {beat_stderr[-4000:]}"
+            )
 
         assert run.status == "completed"
         assert run.lease_owner is None
