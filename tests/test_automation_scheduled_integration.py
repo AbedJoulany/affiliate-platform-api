@@ -227,20 +227,28 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
         tempfile.gettempdir(), f"step2-celerybeat-{uuid4().hex}"
     )
 
+    beat_code = (
+        "import os;"
+        "import app.services.automation_execution_gate as gate;"
+        "import app.services.automation_orchestration as orchestration;"
+        "import app.worker.tasks.automation as automation_task;"
+        "from celery.beat import Service;"
+        "from app.worker.celery_app import celery_app;"
+        "gate.WORKSPACE_ACTIVATION_IMPLEMENTED = True;"
+        "gate.automation_execution_available = lambda *_: True;"
+        "orchestration.automation_execution_available = lambda *_: True;"
+        "automation_task.automation_execution_available = lambda *_: True;"
+        "celery_app.conf.beat_schedule = {"
+        "'integration-dispatch': {'task': 'app.worker.tasks.automation.dispatch_due_automations', 'schedule': 0.5},"
+        "'integration-publish': {'task': 'app.worker.tasks.publishing.process_publish_queue', 'schedule': 0.5}};"
+        "celery_app.conf.beat_schedule_filename = os.environ['STEP2_BEAT_SCHEDULE_FILE'];"
+        "Service(app=celery_app, max_interval=0.2).start(embedded_process=True)"
+    )
+    beat_env = os.environ.copy()
+    beat_env["STEP2_BEAT_SCHEDULE_FILE"] = celery_app.conf.beat_schedule_filename
     beat_process = subprocess.Popen(
-        [
-            sys.executable,
-            "-m",
-            "celery",
-            "-A",
-            "app.worker.celery_app:celery_app",
-            "beat",
-            "--loglevel=WARNING",
-            "--schedule",
-            celery_app.conf.beat_schedule_filename,
-            "--pidfile=",
-        ],
-        env=os.environ.copy(),
+        [sys.executable, "-c", beat_code],
+        env=beat_env,
         cwd=os.getcwd(),
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
