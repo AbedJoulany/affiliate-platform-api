@@ -188,7 +188,8 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
 
     ai_call_key = f"step2:ai:{uuid4().hex}"
     publish_call_key = f"step2:publish:{uuid4().hex}"
-    redis_client.delete(ai_call_key, publish_call_key)
+    diagnostic_key = f"step2:diagnostic:{uuid4().hex}"
+    redis_client.delete(ai_call_key, publish_call_key, diagnostic_key)
     worker_code = textwrap.dedent(
         """
         import os
@@ -231,17 +232,18 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
                 locations = ",".join(
                     f"{frame.filename}:{frame.lineno}:{frame.name}" for frame in frames[-10:]
                 )
-                print(
-                    "STEP2_PIPELINE_EXCEPTION "
-                    f"type={type(exc).__name__} locations={locations}",
-                    file=sys.stderr,
-                    flush=True,
+                record_diagnostic(
+                    "pipeline_exception "
+                    f"type={type(exc).__name__} locations={locations}"
                 )
                 raise
 
         orchestration.AutomationOrchestrationService._execute_pipeline = traced_execute_pipeline
 
         redis_client = Redis.from_url(os.environ["CELERY_BROKER_URL"])
+
+        def record_diagnostic(value):
+            redis_client.set(os.environ["STEP2_DIAGNOSTIC_KEY"], value)
 
         original_preview_for_run = (
             automation_content.AutomationContentGenerationService.preview_for_run
@@ -251,23 +253,16 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
             try:
                 response = await original_preview_for_run(self, *args, **kwargs)
             except BaseException as exc:
-                print(
-                    "STEP2_PREVIEW_EXCEPTION "
-                    f"type={type(exc).__name__}",
-                    file=sys.stderr,
-                    flush=True,
-                )
+                record_diagnostic(f"preview_exception type={type(exc).__name__}")
                 raise
             results = ",".join(
                 f"{result.status}:{result.error_category or 'none'}" for result in response.results
             )
-            print(
-                "STEP2_PREVIEW_RESULT "
+            record_diagnostic(
+                "preview_result "
                 f"selected={response.selected_count} generated={response.generated_count} "
                 f"results={results} "
-                f"ai_calls={redis_client.get(os.environ['STEP2_AI_CALL_KEY']) or 0}",
-                file=sys.stderr,
-                flush=True,
+                f"ai_calls={redis_client.get(os.environ['STEP2_AI_CALL_KEY']) or 0}"
             )
             return response
 
@@ -324,6 +319,7 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
     worker_env["TEST_POSTGRES_URL"] = POSTGRES_URL
     worker_env["STEP2_AI_CALL_KEY"] = ai_call_key
     worker_env["STEP2_PUBLISH_CALL_KEY"] = publish_call_key
+    worker_env["STEP2_DIAGNOSTIC_KEY"] = diagnostic_key
     worker_env["AUTOMATION_AI_BUDGET_ENABLED"] = "true"
     worker_env["AUTOMATION_AI_WORKSPACE_DAILY_REQUEST_LIMIT"] = "10"
     worker_env["AUTOMATION_AI_GLOBAL_DAILY_REQUEST_LIMIT"] = "20"
@@ -420,6 +416,7 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
             f"generation={item.generation_state if item else None} "
             f"item_error={item.failure_category if item else None} "
             f"queue_id={item.queue_item_id if item else None}. "
+            f"diagnostic={redis_client.get(diagnostic_key)}. "
             f"Worker stdout: {worker_stdout[-4000:]} "
             f"Worker stderr: {worker_stderr[-4000:]} "
             f"Beat stdout: {beat_stdout[-4000:]} "
@@ -524,6 +521,11 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
         except subprocess.TimeoutExpired:
             process.kill()
             process.wait(timeout=5)
-    redis_client.delete(AUTOMATION_EXECUTION_LATCH_KEY, ai_call_key, publish_call_key)
+    redis_client.delete(
+        AUTOMATION_EXECUTION_LATCH_KEY,
+        ai_call_key,
+        publish_call_key,
+        diagnostic_key,
+    )
     redis_client.close()
     await engine.dispose()
