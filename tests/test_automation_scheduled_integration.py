@@ -256,6 +256,8 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
         """
     )
     worker_env = os.environ.copy()
+    worker_env["DATABASE_URL"] = POSTGRES_URL
+    worker_env["TEST_POSTGRES_URL"] = POSTGRES_URL
     worker_env["STEP2_AI_CALL_KEY"] = ai_call_key
     worker_env["STEP2_PUBLISH_CALL_KEY"] = publish_call_key
     worker_process = subprocess.Popen(
@@ -287,6 +289,8 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
         "schedule=os.environ['STEP2_BEAT_SCHEDULE_FILE'], max_interval=0.2).run()"
     )
     beat_env = os.environ.copy()
+    beat_env["DATABASE_URL"] = POSTGRES_URL
+    beat_env["TEST_POSTGRES_URL"] = POSTGRES_URL
     beat_env["STEP2_BEAT_SCHEDULE_FILE"] = celery_app.conf.beat_schedule_filename
     beat_env["STEP2_AI_CALL_KEY"] = ai_call_key
     beat_env["STEP2_PUBLISH_CALL_KEY"] = publish_call_key
