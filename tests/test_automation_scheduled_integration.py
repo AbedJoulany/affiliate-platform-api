@@ -232,7 +232,7 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
         "import app.services.automation_execution_gate as gate;"
         "import app.services.automation_orchestration as orchestration;"
         "import app.worker.tasks.automation as automation_task;"
-        "from celery.beat import Service;"
+        "from celery.bin.beat import beat as BeatCommand;"
         "from app.worker.celery_app import celery_app;"
         "gate.WORKSPACE_ACTIVATION_IMPLEMENTED = True;"
         "gate.automation_execution_available = lambda *_: True;"
@@ -244,7 +244,9 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
         "'integration-publish': {"
         "'task': 'app.worker.tasks.publishing.process_publish_queue', 'schedule': 0.5}};"
         "celery_app.conf.beat_schedule_filename = os.environ['STEP2_BEAT_SCHEDULE_FILE'];"
-        "Service(app=celery_app, max_interval=0.2).start(embedded_process=True)"
+        "BeatCommand(app=celery_app).run(loglevel='WARNING', "
+        "schedule=os.environ['STEP2_BEAT_SCHEDULE_FILE'], pidfile=None, "
+        "max_interval=0.2)"
     )
     beat_env = os.environ.copy()
     beat_env["STEP2_BEAT_SCHEDULE_FILE"] = celery_app.conf.beat_schedule_filename
