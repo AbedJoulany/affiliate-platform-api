@@ -284,6 +284,7 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
                 f"now={datetime.now(UTC)} "
                 f"initial_status={kwargs['initial_status']} "
                 f"existing={existing.id if existing else None} "
+                f"existing_created_at={existing.created_at if existing else None} "
                 f"claimed={result is not None}",
                 flush=True,
             )
