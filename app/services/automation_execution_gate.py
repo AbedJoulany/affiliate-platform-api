@@ -15,9 +15,10 @@ logger = logging.getLogger(__name__)
 AUTOMATION_EXECUTION_LATCH_KEY = "product-a:automation:execution-enabled"
 AUTOMATION_EXECUTION_LATCH_VALUE = "enabled"
 
-# These switches remain intentionally closed until the separately approved
-# activation phase.  Keep the shared availability calculation in this module
-# so policy inspection and orchestration do not import each other.
+# The legacy constant remains a test-compatible hook; production capability is
+# controlled by the explicit server-side setting and remains false by default.
+# Keep the shared availability calculation here so policy inspection and
+# orchestration do not import each other.
 WORKSPACE_ACTIVATION_IMPLEMENTED = False
 AI_BUDGET_ENFORCEMENT_IMPLEMENTED = True
 
@@ -47,7 +48,7 @@ def automation_execution_available(settings: Settings | None = None) -> bool:
     return bool(
         current.automation_execution_enabled
         and not current.automation_emergency_stop
-        and WORKSPACE_ACTIVATION_IMPLEMENTED
+        and (WORKSPACE_ACTIVATION_IMPLEMENTED or current.automation_workspace_activation_enabled)
         and AI_BUDGET_ENFORCEMENT_IMPLEMENTED
     )
 

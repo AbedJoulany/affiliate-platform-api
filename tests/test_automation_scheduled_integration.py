@@ -16,7 +16,7 @@ from uuid import uuid4
 import pytest
 from alembic.config import Config
 from redis import Redis
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from alembic import command
@@ -28,7 +28,7 @@ from app.models.automation_policy import AutomationPolicy
 from app.models.automation_run import AutomationRun, AutomationRunItem
 from app.models.channel import TelegramChannel
 from app.models.product import Product
-from app.models.queue import QueueItem
+from app.models.queue import QueueItem, QueuePublishAttempt
 from app.models.workspace import Workspace, WorkspaceMembership
 from app.models.workspace_settings import WorkspaceSettings
 from app.services.automation_execution_gate import (
@@ -474,3 +474,245 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
     )
     redis_client.close()
     await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_worker_crash_after_ai_submission_recovers_without_resubmission():
+    """A killed worker leaves the AI outcome protected for operator review."""
+
+    await asyncio.to_thread(command.upgrade, Config("alembic.ini"), "025")
+    engine = create_async_engine(POSTGRES_URL, pool_size=4, max_overflow=4)
+    session_factory = async_sessionmaker(engine, expire_on_commit=False)
+    redis_client = Redis.from_url(
+        os.environ.get("CELERY_BROKER_URL", "redis://127.0.0.1:6379/0"),
+        decode_responses=True,
+    )
+    redis_client.delete(AUTOMATION_EXECUTION_LATCH_KEY)
+
+    async with session_factory() as session:
+        owner = User(
+            email=f"restart-{uuid4().hex}@example.com",
+            hashed_password="test-hash",
+            full_name="Restart Test Owner",
+            role=UserRole.USER,
+        )
+        workspace = Workspace(name=f"restart-{uuid4().hex}", created_by=owner)
+        session.add_all([owner, workspace])
+        await session.flush()
+        session.add(WorkspaceMembership(
+            workspace_id=workspace.id,
+            user_id=owner.id,
+            role=WorkspaceMembershipRole.OWNER,
+        ))
+        channel = TelegramChannel(
+            workspace_id=workspace.id,
+            telegram_channel_id=f"-100{uuid4().int % 10**8}",
+            title="Synthetic restart destination",
+            username="restart_test",
+            bot_permission_status=BotPermissionStatus.GRANTED,
+            can_post_messages=True,
+            is_active=True,
+        )
+        session.add(channel)
+        await session.flush()
+        session.add(WorkspaceSettings(
+            workspace_id=workspace.id,
+            timezone="UTC",
+            default_ai_provider="openai",
+            default_content_type="telegram",
+        ))
+        marker = f"restart-{uuid4().hex}"
+        now = datetime.now(UTC)
+        policy = AutomationPolicy(
+            workspace_id=workspace.id,
+            enabled=True,
+            keywords=marker,
+            provider="telegram",
+            telegram_channel_id=channel.id,
+            products_per_run=1,
+            posts_per_day=1,
+            preferred_time_local=(now - timedelta(minutes=1)).time().replace(microsecond=0),
+        )
+        session.add(policy)
+        session.add(WorkspaceAutomationActivation(
+            workspace_id=workspace.id,
+            policy_revision=1,
+            active=True,
+            changed_by_id=owner.id,
+            changed_at=now,
+            reason="isolated restart validation",
+        ))
+        product = Product(
+            aliexpress_product_id=marker,
+            title=f"Synthetic restart product {marker}",
+            description="Disposable restart validation product",
+            price=Decimal("12.00"),
+            rating=Decimal("4.50"),
+            sales=10,
+            image_url="https://example.test/restart.png",
+            product_url="https://example.test/restart-product",
+            affiliate_url="https://affiliate.example/restart-canonical",
+            status=ProductStatus.ACTIVE,
+            currency="USD",
+        )
+        session.add(product)
+        await session.commit()
+        workspace_id = workspace.id
+
+    redis_client.set(AUTOMATION_EXECUTION_LATCH_KEY, AUTOMATION_EXECUTION_LATCH_VALUE)
+    ai_call_key = f"step3:restart-ai:{uuid4().hex}"
+    checkpoint_key = f"step3:restart-checkpoint:{uuid4().hex}"
+    redis_client.delete(ai_call_key, checkpoint_key)
+    schedule_file = os.path.join(tempfile.gettempdir(), f"step3-celerybeat-{uuid4().hex}")
+    worker_code = textwrap.dedent(
+        """
+        import asyncio
+        import os
+        from redis import Redis
+        import app.services.automation_execution_gate as gate
+        import app.services.automation_content as automation_content
+        import app.services.automation_orchestration as orchestration
+        import app.worker.tasks.automation as automation_task
+        from app.ai.usage import ProviderUsage
+        from app.schemas.ai_content import GenerateContentResponse
+        from app.services.ai_content import AIContentService
+        from app.worker.celery_app import celery_app
+
+        gate.WORKSPACE_ACTIVATION_IMPLEMENTED = True
+        gate.automation_execution_available = lambda *_: True
+        orchestration.automation_execution_available = lambda *_: True
+        automation_task.automation_execution_available = lambda *_: True
+        class SyntheticConfiguredProvider:
+            model = "gpt-4o-mini-2024-07-18"
+            is_configured = True
+        automation_content.get_ai_provider = lambda *_args, **_kwargs: SyntheticConfiguredProvider()
+        redis_client = Redis.from_url(os.environ["CELERY_BROKER_URL"], decode_responses=True)
+
+        async def fake_ai(self, product, **kwargs):
+            redis_client.incr(os.environ["STEP3_AI_CALL_KEY"])
+            redis_client.set(os.environ["STEP3_CHECKPOINT_KEY"], "provider-submitted")
+            while True:
+                await asyncio.sleep(0.05)
+
+        AIContentService.generate_for_product_with_usage = fake_ai
+        celery_app.worker_main([
+            "worker", "--pool=solo", "--loglevel=INFO",
+            "--without-gossip", "--without-mingle", "--without-heartbeat",
+        ])
+        """
+    )
+    env = os.environ.copy()
+    env.update({
+        "DATABASE_URL": POSTGRES_URL,
+        "TEST_POSTGRES_URL": POSTGRES_URL,
+        "STEP3_AI_CALL_KEY": ai_call_key,
+        "STEP3_CHECKPOINT_KEY": checkpoint_key,
+        "AUTOMATION_EXECUTION_ENABLED": "true",
+        "AUTOMATION_EMERGENCY_STOP": "false",
+        "AUTOMATION_WORKSPACE_ACTIVATION_ENABLED": "true",
+        "AUTOMATION_AI_BUDGET_ENABLED": "true",
+        "AUTOMATION_AI_WORKSPACE_DAILY_REQUEST_LIMIT": "1000000",
+        "AUTOMATION_AI_GLOBAL_DAILY_REQUEST_LIMIT": "1000000",
+        "AUTOMATION_AI_WORKSPACE_DAILY_TOKEN_LIMIT": "1000000000",
+        "AUTOMATION_AI_GLOBAL_DAILY_TOKEN_LIMIT": "1000000000",
+        "AUTOMATION_AI_MAX_OUTPUT_TOKENS": "100",
+    })
+    worker = subprocess.Popen(
+        [sys.executable, "-c", worker_code], env=env, cwd=os.getcwd(),
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+    )
+    beat_code = textwrap.dedent(
+        f"""
+        import os
+        from celery.apps.beat import Beat
+        from app.worker.celery_app import celery_app
+        celery_app.conf.beat_schedule = {{
+            'restart-dispatch': {{
+                'task': 'app.worker.tasks.automation.dispatch_due_automations',
+                'schedule': 0.5,
+            }},
+        }}
+        Beat(app=celery_app, loglevel='INFO', pidfile=None,
+             schedule={schedule_file!r}, max_interval=0.2).run()
+        """
+    )
+    beat = subprocess.Popen(
+        [sys.executable, "-c", beat_code], env=env, cwd=os.getcwd(),
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+    )
+    restart_worker = None
+    try:
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            if redis_client.get(checkpoint_key) == "provider-submitted":
+                break
+            if worker.poll() is not None:
+                pytest.fail(f"worker exited before checkpoint: {worker.returncode}")
+            await asyncio.sleep(0.2)
+        assert redis_client.get(checkpoint_key) == "provider-submitted"
+        assert int(redis_client.get(ai_call_key) or 0) == 1
+
+        worker.kill()
+        worker.wait(timeout=5)
+        async with session_factory() as session:
+            run = await session.scalar(
+                select(AutomationRun)
+                .where(AutomationRun.workspace_id == workspace_id)
+                .order_by(AutomationRun.created_at.desc())
+            )
+            assert run is not None
+            await session.execute(
+                update(AutomationRun)
+                .where(AutomationRun.id == run.id)
+                .values(lease_expires_at=datetime.now(UTC) - timedelta(seconds=1))
+            )
+            await session.commit()
+            run_id = run.id
+
+        restart_worker = subprocess.Popen(
+            [sys.executable, "-c", worker_code], env=env, cwd=os.getcwd(),
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        recovery_deadline = time.monotonic() + 30
+        while time.monotonic() < recovery_deadline:
+            async with session_factory() as session:
+                recovered = await session.get(AutomationRun, run_id)
+                item = await session.scalar(
+                    select(AutomationRunItem).where(AutomationRunItem.run_id == run_id)
+                )
+                reservations = list(await session.scalars(
+                    select(AutomationAIUsageReservation).where(
+                        AutomationAIUsageReservation.run_id == run_id
+                    )
+                ))
+                queue_items = list(await session.scalars(
+                    select(QueueItem).where(QueueItem.workspace_id == workspace_id)
+                ))
+                attempts = list(await session.scalars(
+                    select(QueuePublishAttempt)
+                    .join(QueueItem, QueuePublishAttempt.queue_id == QueueItem.id)
+                    .where(QueueItem.workspace_id == workspace_id)
+                ))
+            if recovered and recovered.status == "needs_operator_review":
+                break
+            await asyncio.sleep(0.25)
+        assert recovered.status == "needs_operator_review"
+        assert item.generation_state == "uncertain"
+        assert reservations and reservations[0].status == "uncertain"
+        assert not queue_items
+        assert not attempts
+        assert int(redis_client.get(ai_call_key) or 0) == 1
+    finally:
+        for process in (worker, restart_worker, beat):
+            if process is not None and process.poll() is None:
+                process.terminate()
+        for process in (worker, restart_worker, beat):
+            if process is not None:
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=5)
+        redis_client.delete(AUTOMATION_EXECUTION_LATCH_KEY, ai_call_key, checkpoint_key)
+        redis_client.close()
+        await engine.dispose()

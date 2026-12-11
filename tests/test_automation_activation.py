@@ -17,6 +17,26 @@ async def test_recorded_activation_cannot_open_closed_execution_gate():
     assert automation_execution_available(settings) is False
 
 
+async def test_explicit_activation_capability_can_open_shared_gate():
+    settings = Settings(
+        automation_execution_enabled=True,
+        automation_emergency_stop=False,
+        automation_workspace_activation_enabled=True,
+        automation_ai_budget_enabled=True,
+    )
+    assert automation_execution_available(settings) is True
+
+
+async def test_activation_capability_defaults_closed():
+    settings = Settings(
+        automation_execution_enabled=True,
+        automation_emergency_stop=False,
+        automation_ai_budget_enabled=True,
+    )
+    assert settings.automation_workspace_activation_enabled is False
+    assert automation_execution_available(settings) is False
+
+
 async def test_automation_owned_queue_item_is_blocked_at_publish_boundary(session, monkeypatch):
     service = TelegramPublishingService(session)
     item = SimpleNamespace(
