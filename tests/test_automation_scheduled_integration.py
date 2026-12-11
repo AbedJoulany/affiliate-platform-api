@@ -136,7 +136,7 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
                 telegram_channel_id=channel.id,
                 products_per_run=1,
                 posts_per_day=1,
-                preferred_time_local=(now - timedelta(minutes=1)).time().replace(
+                preferred_time_local=now.time().replace(
                     second=0, microsecond=0
                 ),
             )
