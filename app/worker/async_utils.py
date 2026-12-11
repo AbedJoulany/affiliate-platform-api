@@ -14,7 +14,9 @@ def run_async[T](coro: Coroutine[object, object, T]) -> T:
             return await coro
         finally:
             from app.core.database import dispose_async_engine
+            from app.services.automation_execution_gate import dispose_runtime_redis
 
             await dispose_async_engine()
+            await dispose_runtime_redis()
 
     return asyncio.run(_runner())

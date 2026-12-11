@@ -32,6 +32,16 @@ class AutomationRunOwnershipLost(RuntimeError):
     """Raised when a worker no longer holds the active durable run lease."""
 
 
+async def dispose_runtime_redis() -> None:
+    """Close the latch client before a Celery task's event loop is discarded."""
+    global _runtime_redis
+
+    client = _runtime_redis
+    _runtime_redis = None
+    if client is not None:
+        await client.aclose()
+
+
 def automation_execution_available(settings: Settings | None = None) -> bool:
     current = settings or get_settings()
     return bool(
