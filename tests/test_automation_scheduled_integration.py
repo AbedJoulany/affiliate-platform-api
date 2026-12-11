@@ -230,7 +230,9 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
                 info = sys.exc_info()
                 frames = traceback.extract_tb(info[2]) if info[2] is not None else []
                 locations = ",".join(
-                    f"{frame.filename}:{frame.lineno}:{frame.name}" for frame in frames[-10:]
+                    f"{frame.filename}:{frame.lineno}:{frame.name}"
+                    for frame in frames
+                    if "site-packages" not in frame.filename
                 )
                 record_diagnostic(
                     "pipeline_exception "
