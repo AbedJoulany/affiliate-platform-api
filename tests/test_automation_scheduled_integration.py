@@ -192,6 +192,8 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
     worker_code = textwrap.dedent(
         """
         import os
+        import sys
+        import traceback
         from redis import Redis
 
         import app.services.automation_execution_gate as gate
@@ -217,6 +219,27 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
         automation_content.get_ai_provider = lambda *_args, **_kwargs: (
             SyntheticConfiguredProvider()
         )
+
+        original_execute_pipeline = orchestration.AutomationOrchestrationService._execute_pipeline
+
+        async def traced_execute_pipeline(self, *args, **kwargs):
+            try:
+                return await original_execute_pipeline(self, *args, **kwargs)
+            except BaseException as exc:
+                info = sys.exc_info()
+                frames = traceback.extract_tb(info[2]) if info[2] is not None else []
+                locations = ",".join(
+                    f"{frame.filename}:{frame.lineno}:{frame.name}" for frame in frames[-10:]
+                )
+                print(
+                    "STEP2_PIPELINE_EXCEPTION "
+                    f"type={type(exc).__name__} locations={locations}",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                raise
+
+        orchestration.AutomationOrchestrationService._execute_pipeline = traced_execute_pipeline
 
         redis_client = Redis.from_url(os.environ["CELERY_BROKER_URL"])
 
