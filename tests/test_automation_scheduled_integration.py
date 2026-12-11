@@ -244,7 +244,7 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
         "'integration-publish': {"
         "'task': 'app.worker.tasks.publishing.process_publish_queue', 'schedule': 0.5}};"
         "celery_app.conf.beat_schedule_filename = os.environ['STEP2_BEAT_SCHEDULE_FILE'];"
-        "Beat(app=celery_app, loglevel='WARNING', pidfile=None, "
+        "Beat(app=celery_app, loglevel='INFO', pidfile=None, "
         "schedule=os.environ['STEP2_BEAT_SCHEDULE_FILE'], max_interval=0.2).run()"
     )
     beat_env = os.environ.copy()
