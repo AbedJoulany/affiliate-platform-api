@@ -192,9 +192,7 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
     worker_code = textwrap.dedent(
         """
         import os
-        from datetime import UTC, datetime
         from redis import Redis
-        from sqlalchemy import select
 
         import app.services.automation_execution_gate as gate
         import app.services.automation_content as automation_content
@@ -204,10 +202,6 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
         from app.ai.usage import ProviderUsage
         from app.schemas.ai_content import GenerateContentResponse
         from app.services.ai_content import AIContentService
-        from app.services.automation_content import AutomationContentGenerationService
-        from app.services.automation_orchestration import AutomationOrchestrationService
-        from app.repositories.automation_run import AutomationRunRepository
-        from app.models.automation_run import AutomationRun
         from app.telegram.publisher import TelegramPublisher
         from app.telegram.types import TelegramPublishResult
         from app.worker.celery_app import celery_app
@@ -249,9 +243,6 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
                         complete=True,
                     ),
                 )
-            except Exception as exc:
-                print(f"STEP2 fake AI diagnostic: {type(exc).__name__}: {exc!r}", flush=True)
-                raise
 
         async def fake_publish(
             self, chat_id, text, *, image_url=None, button=None, parse_mode=None
@@ -263,81 +254,6 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
 
         AIContentService.generate_for_product_with_usage = fake_ai
         TelegramPublisher.publish = fake_publish
-        original_preview = AutomationContentGenerationService.preview_for_run
-
-        async def diagnostic_preview(self, *args, **kwargs):
-            result = await original_preview(self, *args, **kwargs)
-            print(
-                "STEP2 preview diagnostic:",
-                [
-                    (item.status, item.error_category, item.product_id)
-                    for item in result.results
-                ],
-                flush=True,
-            )
-            return result
-
-        AutomationContentGenerationService.preview_for_run = diagnostic_preview
-        original_dispatch_due = AutomationOrchestrationService.dispatch_due
-
-        async def diagnostic_dispatch(self, *args, **kwargs):
-            policies = await self.policies.list_enabled(limit=100)
-            print(
-                "STEP2 policy diagnostic:",
-                [
-                    (str(policy.workspace_id), str(policy.id), policy.preferred_time_local)
-                    for policy in policies
-                ],
-                flush=True,
-            )
-            return await original_dispatch_due(self, *args, **kwargs)
-
-        AutomationOrchestrationService.dispatch_due = diagnostic_dispatch
-        original_execute_claimed = AutomationOrchestrationService.execute_claimed_run
-
-        async def diagnostic_execute(self, *args, **kwargs):
-            try:
-                result = await original_execute_claimed(self, *args, **kwargs)
-                print(f"STEP2 execution diagnostic: result={result!r}", flush=True)
-                return result
-            except Exception as exc:
-                print(
-                    "STEP2 execution diagnostic: "
-                    f"error={type(exc).__name__}: {exc!r}",
-                    flush=True,
-                )
-                raise
-
-        AutomationOrchestrationService.execute_claimed_run = diagnostic_execute
-        original_claim_daily_run = AutomationRunRepository.claim_daily_run
-
-        async def diagnostic_claim(self, **kwargs):
-            existing = await self.session.scalar(
-                select(AutomationRun).where(
-                    AutomationRun.workspace_id == kwargs["workspace_id"],
-                    AutomationRun.policy_id == kwargs["policy_id"],
-                    AutomationRun.local_date == kwargs["local_date"],
-                )
-            )
-            result = await original_claim_daily_run(self, **kwargs)
-            print(
-                "STEP2 claim diagnostic: "
-                f"workspace={kwargs['workspace_id']} "
-                f"local_date={kwargs['local_date']} "
-                f"scheduled_for={kwargs['scheduled_for']} "
-                f"now={datetime.now(UTC)} "
-                f"initial_status={kwargs['initial_status']} "
-                f"existing={existing.id if existing else None} "
-                f"existing_created_at={existing.created_at if existing else None} "
-                f"existing_status={existing.status if existing else None} "
-                f"existing_error={existing.error_category if existing else None}:"
-                f"{existing.error_summary if existing else None} "
-                f"claimed={result is not None}",
-                flush=True,
-            )
-            return result
-
-        AutomationRunRepository.claim_daily_run = diagnostic_claim
         celery_app.worker_main([
             "worker",
             "--pool=solo",
@@ -416,10 +332,7 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
                 f"stdout={stdout[-4000:]} stderr={stderr[-4000:]}"
             )
         run, item, queue, reservations = await _query_state(session_factory, workspace_id)
-        if run and (
-            run.status in {"needs_operator_review", "failed"}
-            or (run.status in {"completed", "completed_with_errors"} and queue)
-        ):
+        if run and run.status in {"completed", "completed_with_errors"} and queue:
             break
         await asyncio.sleep(0.25)
     else:

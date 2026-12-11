@@ -1,6 +1,8 @@
 from celery import Celery
+from celery.signals import worker_process_shutdown
 
 from app.core.config import get_settings
+from app.worker.async_utils import close_async_runner
 
 settings = get_settings()
 
@@ -55,3 +57,8 @@ celery_app.conf.update(
         },
     },
 )
+
+
+@worker_process_shutdown.connect
+def _close_worker_async_resources(**_kwargs) -> None:
+    close_async_runner()
