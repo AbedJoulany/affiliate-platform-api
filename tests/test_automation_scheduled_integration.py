@@ -326,8 +326,24 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
                 process.terminate()
         worker_stdout, worker_stderr = worker_process.communicate(timeout=5)
         beat_stdout, beat_stderr = beat_process.communicate(timeout=5)
+        async with session_factory() as session:
+            policy_state = await session.scalar(
+                select(AutomationPolicy).where(
+                    AutomationPolicy.workspace_id == workspace_id
+                )
+            )
+        policy_diagnostic = (
+            "missing"
+            if policy_state is None
+            else (
+                f"enabled={policy_state.enabled} "
+                f"preferred={policy_state.preferred_time_local} "
+                f"revision={policy_state.revision}"
+            )
+        )
         pytest.fail(
             "Beat/worker did not complete a durable automation run. "
+            f"Parent policy: {policy_diagnostic}. "
             f"Worker stdout: {worker_stdout[-4000:]} "
             f"Worker stderr: {worker_stderr[-4000:]} "
             f"Beat stdout: {beat_stdout[-4000:]} "
