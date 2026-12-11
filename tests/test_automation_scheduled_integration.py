@@ -1,0 +1,331 @@
+"""Linux integration coverage for the real Beat -> worker automation path."""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import tempfile
+import threading
+import time
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
+from uuid import uuid4
+
+import pytest
+from alembic.config import Config
+from celery.beat import Service
+from celery.contrib.testing.worker import start_worker
+from redis import Redis
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+from alembic import command
+from app.ai.usage import ProviderUsage
+from app.auth.models import User
+from app.core.enums import BotPermissionStatus, ProductStatus, UserRole, WorkspaceMembershipRole
+from app.models.automation_activation import WorkspaceAutomationActivation
+from app.models.automation_ai_usage import AutomationAIUsageReservation
+from app.models.automation_policy import AutomationPolicy
+from app.models.automation_run import AutomationRun, AutomationRunItem
+from app.models.channel import TelegramChannel
+from app.models.product import Product
+from app.models.queue import QueueItem
+from app.models.workspace import Workspace, WorkspaceMembership
+from app.models.workspace_settings import WorkspaceSettings
+from app.schemas.ai_content import GenerateContentResponse
+from app.services.ai_content import AIContentService
+from app.services.automation_execution_gate import (
+    AUTOMATION_EXECUTION_LATCH_KEY,
+    AUTOMATION_EXECUTION_LATCH_VALUE,
+)
+from app.telegram.publisher import TelegramPublisher
+from app.telegram.types import TelegramPublishResult
+from app.worker.celery_app import celery_app
+
+POSTGRES_URL = os.environ.get("TEST_POSTGRES_URL", "")
+pytestmark = pytest.mark.skipif(
+    not POSTGRES_URL,
+    reason="Requires the disposable PostgreSQL/Redis integration services",
+)
+
+
+def _run(coro):
+    return asyncio.run(coro)
+
+
+async def _query_state(session_factory, workspace_id):
+    async with session_factory() as session:
+        run = await session.scalar(
+            select(AutomationRun)
+            .where(AutomationRun.workspace_id == workspace_id)
+            .order_by(AutomationRun.created_at.desc())
+        )
+        item = await session.scalar(
+            select(AutomationRunItem).where(AutomationRunItem.run_id == run.id)
+        ) if run else None
+        queue = await session.scalar(
+            select(QueueItem).where(QueueItem.id == item.queue_item_id)
+        ) if item and item.queue_item_id else None
+        reservations = list(
+            await session.scalars(
+                select(AutomationAIUsageReservation).where(
+                    AutomationAIUsageReservation.run_id == run.id
+                )
+            )
+        ) if run else []
+        return run, item, queue, reservations
+
+
+def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(monkeypatch):
+    """Exercise scheduling, orchestration, queueing, publishing, and stop checks."""
+
+    command.upgrade(Config("alembic.ini"), "025")
+    engine = create_async_engine(POSTGRES_URL, pool_size=4, max_overflow=4)
+    session_factory = async_sessionmaker(engine, expire_on_commit=False)
+    redis_client = Redis.from_url(
+        os.environ.get("CELERY_BROKER_URL", "redis://127.0.0.1:6379/0"),
+        decode_responses=True,
+    )
+    redis_client.delete(AUTOMATION_EXECUTION_LATCH_KEY)
+
+    import app.services.automation_execution_gate as gate
+    import app.services.automation_orchestration as orchestration
+    import app.worker.tasks.automation as automation_task
+
+    monkeypatch.setattr(gate, "WORKSPACE_ACTIVATION_IMPLEMENTED", True)
+    monkeypatch.setattr(gate, "automation_execution_available", lambda *_: True)
+    monkeypatch.setattr(orchestration, "automation_execution_available", lambda *_: True)
+    monkeypatch.setattr(automation_task, "automation_execution_available", lambda *_: True)
+
+    ai_calls: list[str] = []
+    publish_calls: list[str] = []
+
+    async def fake_ai(self, product, **kwargs):
+        ai_calls.append(str(product.id))
+        return (
+            GenerateContentResponse(
+                product_id=product.id,
+                source_url=None,
+                provider="openai",
+                content="Synthetic scheduled marketing content",
+                content_type="telegram",
+                tone="persuasive",
+                language="en",
+                length="short",
+            ),
+            ProviderUsage(
+                provider="openai",
+                requested_model="gpt-4o-mini-2024-07-18",
+                actual_model="gpt-4o-mini-2024-07-18",
+                input_tokens=20,
+                output_tokens=30,
+                total_tokens=50,
+                complete=True,
+            ),
+        )
+
+    async def fake_publish(self, chat_id, text, *, image_url=None, button=None, parse_mode=None):
+        publish_calls.append(str(chat_id))
+        return TelegramPublishResult(
+            chat_id=str(chat_id), message_id=990001, message_type="text"
+        )
+
+    monkeypatch.setattr(AIContentService, "generate_for_product_with_usage", fake_ai)
+    monkeypatch.setattr(TelegramPublisher, "publish", fake_publish)
+
+    async def seed():
+        async with session_factory() as session:
+            owner = User(
+                email=f"scheduled-{uuid4().hex}@example.com",
+                hashed_password="test-hash",
+                full_name="Scheduled Test Owner",
+                role=UserRole.USER,
+            )
+            workspace = Workspace(name=f"scheduled-{uuid4().hex}", created_by=owner)
+            session.add_all([owner, workspace])
+            await session.flush()
+            session.add(
+                WorkspaceMembership(
+                    workspace_id=workspace.id,
+                    user_id=owner.id,
+                    role=WorkspaceMembershipRole.OWNER,
+                )
+            )
+            channel = TelegramChannel(
+                workspace_id=workspace.id,
+                telegram_channel_id=f"-100{uuid4().int % 10**8}",
+                title="Synthetic scheduled destination",
+                username="scheduled_test",
+                bot_permission_status=BotPermissionStatus.GRANTED,
+                can_post_messages=True,
+                can_edit_messages=True,
+                can_delete_messages=True,
+                is_active=True,
+            )
+            session.add(channel)
+            await session.flush()
+            session.add(
+                WorkspaceSettings(
+                    workspace_id=workspace.id,
+                    timezone="UTC",
+                    default_ai_provider="openai",
+                    default_content_type="telegram",
+                )
+            )
+            now = datetime.now(UTC)
+            policy = AutomationPolicy(
+                workspace_id=workspace.id,
+                enabled=True,
+                provider="telegram",
+                telegram_channel_id=channel.id,
+                products_per_run=1,
+                posts_per_day=1,
+                preferred_time_local=(now - timedelta(minutes=1)).time().replace(
+                    second=0, microsecond=0
+                ),
+            )
+            session.add(policy)
+            session.add(
+                WorkspaceAutomationActivation(
+                    workspace_id=workspace.id,
+                    policy_revision=1,
+                    active=True,
+                    changed_by_id=owner.id,
+                    changed_at=now,
+                    reason="isolated integration activation",
+                )
+            )
+            product = Product(
+                aliexpress_product_id=f"scheduled-{uuid4().hex}",
+                title="Synthetic scheduled product",
+                description="Disposable integration product",
+                price=Decimal("12.00"),
+                discount=Decimal("10.00"),
+                rating=Decimal("4.50"),
+                sales=10,
+                reviews=2,
+                image_url="https://example.test/scheduled.png",
+                product_url="https://example.test/product",
+                affiliate_url="https://affiliate.example/scheduled-canonical",
+                status=ProductStatus.ACTIVE,
+                currency="USD",
+            )
+            session.add(product)
+            await session.commit()
+            return workspace.id
+
+    workspace_id = _run(seed())
+    redis_client.set(AUTOMATION_EXECUTION_LATCH_KEY, AUTOMATION_EXECUTION_LATCH_VALUE)
+    celery_app.conf.beat_schedule = {
+        "integration-dispatch": {
+            "task": "app.worker.tasks.automation.dispatch_due_automations",
+            "schedule": 0.5,
+        },
+        "integration-publish": {
+            "task": "app.worker.tasks.publishing.process_publish_queue",
+            "schedule": 0.5,
+        },
+    }
+    celery_app.conf.beat_schedule_filename = os.path.join(
+        tempfile.gettempdir(), f"step2-celerybeat-{uuid4().hex}"
+    )
+
+    beat = Service(app=celery_app, max_interval=0.2)
+    beat_thread = threading.Thread(target=beat.start, daemon=True)
+    with start_worker(
+        celery_app,
+        pool="solo",
+        loglevel="WARNING",
+        perform_ping_check=False,
+    ):
+        beat_thread.start()
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            run, item, queue, reservations = _run(_query_state(session_factory, workspace_id))
+            if run and run.status in {"completed", "completed_with_errors"} and queue:
+                break
+            time.sleep(0.25)
+        else:
+            pytest.fail("Beat/worker did not complete a durable automation run")
+
+        assert run.status == "completed"
+        assert run.lease_owner is None
+        assert run.lease_expires_at is None
+        assert [run.selected_count, run.generated_count, run.queued_count] == [1, 1, 1]
+        assert item.generation_state == "succeeded"
+        assert queue.automation_owned is True
+        assert queue.button_url == "https://affiliate.example/scheduled-canonical"
+        assert reservations and reservations[0].status == "settled"
+        assert len(ai_calls) == 1
+
+        redis_client.delete(AUTOMATION_EXECUTION_LATCH_KEY)
+        publish_deadline = time.monotonic() + 5
+        while time.monotonic() < publish_deadline:
+            time.sleep(0.25)
+        assert publish_calls == []
+        _, _, stopped_queue, _ = _run(_query_state(session_factory, workspace_id))
+        assert stopped_queue.status == "scheduled"
+
+        redis_client.set(AUTOMATION_EXECUTION_LATCH_KEY, AUTOMATION_EXECUTION_LATCH_VALUE)
+        publish_deadline = time.monotonic() + 15
+        while time.monotonic() < publish_deadline:
+            if publish_calls:
+                break
+            time.sleep(0.25)
+        assert len(publish_calls) == 1
+
+        async def create_expired_run():
+            async with session_factory() as session:
+                policy = await session.scalar(
+                    select(AutomationPolicy).where(
+                        AutomationPolicy.workspace_id == workspace_id
+                    )
+                )
+                product = await session.scalar(
+                    select(Product).where(Product.affiliate_url == "https://affiliate.example/scheduled-canonical")
+                )
+                expired_run = AutomationRun(
+                    workspace_id=workspace_id,
+                    policy_id=policy.id,
+                    policy_revision=policy.revision,
+                    local_date=date.today() - timedelta(days=1),
+                    scheduled_for=datetime.now(UTC) - timedelta(days=1),
+                    status="running",
+                    lease_owner="interrupted-worker",
+                    lease_expires_at=datetime.now(UTC) - timedelta(seconds=1),
+                )
+                session.add(expired_run)
+                await session.flush()
+                session.add(
+                    AutomationRunItem(
+                        run_id=expired_run.id,
+                        product_id=product.id,
+                        selection_rank=1,
+                        status="generating",
+                        generation_state="started",
+                        generation_started_at=datetime.now(UTC) - timedelta(minutes=1),
+                    )
+                )
+                await session.commit()
+                return expired_run.id
+
+        expired_run_id = _run(create_expired_run())
+
+        async def expired_status():
+            async with session_factory() as session:
+                recovered = await session.get(AutomationRun, expired_run_id)
+                return recovered.status if recovered else None
+
+        recovery_deadline = time.monotonic() + 15
+        while time.monotonic() < recovery_deadline:
+            if _run(expired_status()) == "needs_operator_review":
+                break
+            time.sleep(0.25)
+        assert _run(expired_status()) == "needs_operator_review"
+        assert len(ai_calls) == 1
+
+    beat.stop()
+    beat_thread.join(timeout=5)
+    redis_client.delete(AUTOMATION_EXECUTION_LATCH_KEY)
+    redis_client.close()
+    _run(engine.dispose())
