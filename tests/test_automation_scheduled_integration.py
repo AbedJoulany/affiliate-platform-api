@@ -76,7 +76,7 @@ async def _query_state(session_factory, workspace_id):
 async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(monkeypatch):
     """Exercise scheduling, orchestration, queueing, publishing, and stop checks."""
 
-    command.upgrade(Config("alembic.ini"), "025")
+    await asyncio.to_thread(command.upgrade, Config("alembic.ini"), "025")
     engine = create_async_engine(POSTGRES_URL, pool_size=4, max_overflow=4)
     session_factory = async_sessionmaker(engine, expire_on_commit=False)
     redis_client = Redis.from_url(
