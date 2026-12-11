@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import os
+import subprocess
+import sys
 import tempfile
-import threading
 import time
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -13,7 +14,6 @@ from uuid import uuid4
 
 import pytest
 from alembic.config import Config
-from celery.beat import Service
 from celery.contrib.testing.worker import start_worker
 from redis import Redis
 from sqlalchemy import select
@@ -227,27 +227,36 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
         tempfile.gettempdir(), f"step2-celerybeat-{uuid4().hex}"
     )
 
-    beat = Service(app=celery_app, max_interval=0.2)
-    beat_errors: list[BaseException] = []
-
-    def run_beat() -> None:
-        try:
-            beat.start(embedded_process=True)
-        except BaseException as exc:  # pragma: no cover - surfaced below
-            beat_errors.append(exc)
-
-    beat_thread = threading.Thread(target=run_beat, daemon=True)
+    beat_process = subprocess.Popen(
+        [
+            sys.executable,
+            "-m",
+            "celery",
+            "-A",
+            "app.worker.celery_app:celery_app",
+            "beat",
+            "--loglevel=WARNING",
+            "--schedule",
+            celery_app.conf.beat_schedule_filename,
+            "--pidfile=",
+        ],
+        env=os.environ.copy(),
+        cwd=os.getcwd(),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
     with start_worker(
         celery_app,
         pool="solo",
         loglevel="WARNING",
         perform_ping_check=False,
     ):
-        beat_thread.start()
         deadline = time.monotonic() + 30
         while time.monotonic() < deadline:
-            if beat_errors:
-                pytest.fail(f"Beat thread failed: {beat_errors[0]!r}")
+            if beat_process.poll() is not None:
+                stderr = beat_process.stderr.read() if beat_process.stderr else ""
+                pytest.fail(f"Beat process exited with {beat_process.returncode}: {stderr}")
             run, item, queue, reservations = await _query_state(session_factory, workspace_id)
             if run and run.status in {"completed", "completed_with_errors"} and queue:
                 break
@@ -331,8 +340,13 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
         assert await expired_status() == "needs_operator_review"
         assert len(ai_calls) == 1
 
-    beat.stop()
-    beat_thread.join(timeout=5)
+    if beat_process.poll() is None:
+        beat_process.terminate()
+    try:
+        beat_process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        beat_process.kill()
+        beat_process.wait(timeout=5)
     redis_client.delete(AUTOMATION_EXECUTION_LATCH_KEY)
     redis_client.close()
     await engine.dispose()
