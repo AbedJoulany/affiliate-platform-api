@@ -416,7 +416,10 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
                 f"stdout={stdout[-4000:]} stderr={stderr[-4000:]}"
             )
         run, item, queue, reservations = await _query_state(session_factory, workspace_id)
-        if run and run.status in {"completed", "completed_with_errors"} and queue:
+        if run and (
+            run.status in {"needs_operator_review", "failed"}
+            or (run.status in {"completed", "completed_with_errors"} and queue)
+        ):
             break
         await asyncio.sleep(0.25)
     else:
