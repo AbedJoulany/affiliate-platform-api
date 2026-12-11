@@ -129,9 +129,11 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
                 )
             )
             now = datetime.now(UTC)
+            product_marker = f"scheduled-{uuid4().hex}"
             policy = AutomationPolicy(
                 workspace_id=workspace.id,
                 enabled=True,
+                keywords=product_marker,
                 provider="telegram",
                 telegram_channel_id=channel.id,
                 products_per_run=1,
@@ -152,8 +154,8 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
                 )
             )
             product = Product(
-                aliexpress_product_id=f"scheduled-{uuid4().hex}",
-                title="Synthetic scheduled product",
+                aliexpress_product_id=product_marker,
+                title=f"Synthetic scheduled product {product_marker}",
                 description="Disposable integration product",
                 price=Decimal("12.00"),
                 discount=Decimal("10.00"),
