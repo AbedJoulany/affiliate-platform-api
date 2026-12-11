@@ -262,7 +262,7 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
     with start_worker(
         celery_app,
         pool="solo",
-        loglevel="WARNING",
+            loglevel="INFO",
         perform_ping_check=False,
     ):
         deadline = time.monotonic() + 30
