@@ -41,6 +41,7 @@ from app.services.automation_execution_gate import (
 from app.telegram.publisher import TelegramPublisher
 from app.telegram.types import TelegramPublishResult
 from app.worker.celery_app import celery_app
+from app.worker.tasks.publishing import process_publish_queue
 
 POSTGRES_URL = os.environ.get("TEST_POSTGRES_URL", "")
 pytestmark = pytest.mark.skipif(
@@ -129,6 +130,7 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
 
     monkeypatch.setattr(AIContentService, "generate_for_product_with_usage", fake_ai)
     monkeypatch.setattr(TelegramPublisher, "publish", fake_publish)
+    assert process_publish_queue.name == "app.worker.tasks.publishing.process_publish_queue"
 
     async def seed():
         async with session_factory() as session:
