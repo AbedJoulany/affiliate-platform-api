@@ -243,6 +243,33 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
 
         redis_client = Redis.from_url(os.environ["CELERY_BROKER_URL"])
 
+        original_preview_for_run = automation_content.AutomationContentGenerationService.preview_for_run
+
+        async def traced_preview_for_run(self, *args, **kwargs):
+            try:
+                response = await original_preview_for_run(self, *args, **kwargs)
+            except BaseException as exc:
+                print(
+                    "STEP2_PREVIEW_EXCEPTION "
+                    f"type={type(exc).__name__}",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                raise
+            results = ",".join(
+                f"{result.status}:{result.error_category or 'none'}" for result in response.results
+            )
+            print(
+                "STEP2_PREVIEW_RESULT "
+                f"selected={response.selected_count} generated={response.generated_count} results={results} "
+                f"ai_calls={redis_client.get(os.environ['STEP2_AI_CALL_KEY']) or 0}",
+                file=sys.stderr,
+                flush=True,
+            )
+            return response
+
+        automation_content.AutomationContentGenerationService.preview_for_run = traced_preview_for_run
+
         async def fake_ai(self, product, **kwargs):
             redis_client.incr(os.environ["STEP2_AI_CALL_KEY"])
             return (
