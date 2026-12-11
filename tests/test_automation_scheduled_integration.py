@@ -235,6 +235,7 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
             )
 
         automation_content.logger.exception = report_generation_exception
+        orchestration.logger.exception = report_generation_exception
         redis_client = Redis.from_url(os.environ["CELERY_BROKER_URL"])
 
         async def fake_ai(self, product, **kwargs):
