@@ -202,6 +202,7 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
         from app.schemas.ai_content import GenerateContentResponse
         from app.services.ai_content import AIContentService
         from app.services.automation_orchestration import AutomationOrchestrationService
+        from app.repositories.automation_run import AutomationRunRepository
         from app.telegram.publisher import TelegramPublisher
         from app.telegram.types import TelegramPublishResult
         from app.worker.celery_app import celery_app
@@ -261,6 +262,22 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
             return await original_dispatch_due(self, *args, **kwargs)
 
         AutomationOrchestrationService.dispatch_due = diagnostic_dispatch
+        original_claim_daily_run = AutomationRunRepository.claim_daily_run
+
+        async def diagnostic_claim(self, **kwargs):
+            result = await original_claim_daily_run(self, **kwargs)
+            print(
+                "STEP2 claim diagnostic:",
+                kwargs["workspace_id"],
+                kwargs["local_date"],
+                kwargs["scheduled_for"],
+                kwargs["initial_status"],
+                "claimed=" + str(result is not None),
+                flush=True,
+            )
+            return result
+
+        AutomationRunRepository.claim_daily_run = diagnostic_claim
         celery_app.worker_main([
             "worker",
             "--pool=solo",
