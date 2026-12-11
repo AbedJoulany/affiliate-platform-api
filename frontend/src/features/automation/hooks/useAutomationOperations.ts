@@ -10,8 +10,10 @@ import {
   listAutomationAuditEvents,
   listAutomationReservations,
   listAutomationRuns,
+  listUnresolvedTelegramAttempts,
   releaseAutomationReservation,
   reviewAutomationReservation,
+  resolveTelegramAttempt,
 } from "../api/operations.api";
 import type {
   AuditQuery,
@@ -24,6 +26,7 @@ import type {
   ReservationQuery,
   ReviewRequest,
   RunQuery,
+  TelegramAttempt,
 } from "../types/operations";
 
 export const automationOperationsKey = (workspaceId: string, ...parts: unknown[]) =>
@@ -86,6 +89,24 @@ export function useAutomationAuditEvents(query: AuditQuery, enabled = true) {
     queryFn: () => listAutomationAuditEvents(workspaceId as string, query),
     enabled: Boolean(workspaceId) && enabled,
     retry: false,
+  });
+}
+
+export function useUnresolvedTelegramAttempts(enabled = true) {
+  const workspaceId = useActiveWorkspaceId();
+  return useQuery<TelegramAttempt[], ApiError>({
+    queryKey: workspaceId ? automationOperationsKey(workspaceId, "telegram-unresolved") : ["automation", "none", "operations", "telegram-unresolved"],
+    queryFn: () => listUnresolvedTelegramAttempts(workspaceId as string),
+    enabled: Boolean(workspaceId) && enabled,
+    retry: false,
+  });
+}
+
+export function useResolveTelegramAttempt() {
+  const client = useQueryClient();
+  return useMutation<void, ApiError, { workspaceId: string; attemptId: string; payload: { outcome: "confirmed_delivered" | "confirmed_not_delivered"; reason: string; evidence_note?: string } }>({
+    mutationFn: ({ workspaceId, attemptId, payload }) => resolveTelegramAttempt(workspaceId, attemptId, payload),
+    onSuccess: (_data, variables) => client.invalidateQueries({ queryKey: automationOperationsKey(variables.workspaceId, "telegram-unresolved") }),
   });
 }
 

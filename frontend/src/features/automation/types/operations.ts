@@ -116,6 +116,16 @@ export interface AutomationBudgetSummary {
   remaining_global_tokens: number | null;
 }
 
+export interface TelegramAttempt {
+  id: string;
+  workspace_id: string;
+  queue_id: string;
+  attempt_number: number;
+  status: string;
+  occurred_at: string;
+  content_hash: string;
+}
+
 export interface PageQuery {
   page?: number;
   page_size?: number;

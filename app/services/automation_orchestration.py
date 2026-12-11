@@ -6,7 +6,6 @@ from uuid import UUID, uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import Settings, get_settings
 from app.models.automation_policy import AutomationPolicy
 from app.models.automation_run import AutomationRun, AutomationRunItem
 from app.repositories.automation_policy import AutomationPolicyRepository
@@ -19,29 +18,16 @@ from app.services.automation_content import AutomationContentGenerationService
 from app.services.automation_execution_gate import (
     AutomationExecutionStopped,
     AutomationRunOwnershipLost,
+    automation_execution_available,
     automation_execution_permitted,
 )
 from app.services.automation_queue import AutomationQueueService
 from app.services.automation_scheduling import SchedulingError, resolve_local_time, resolve_timezone
 from app.services.exceptions import ServiceError
 
-# Budget admission is implemented, but workspace activation remains closed until
-# a separately approved phase provides its owner/admin activation controls.
-WORKSPACE_ACTIVATION_IMPLEMENTED = False
-AI_BUDGET_ENFORCEMENT_IMPLEMENTED = True
 MAX_PRODUCTS_PER_RUN = 2
 MAX_DISPATCH_LATENESS = timedelta(minutes=5)
 RUN_LEASE = timedelta(minutes=10)
-
-
-def automation_execution_available(settings: Settings | None = None) -> bool:
-    current = settings or get_settings()
-    return bool(
-        current.automation_execution_enabled
-        and not current.automation_emergency_stop
-        and WORKSPACE_ACTIVATION_IMPLEMENTED
-        and AI_BUDGET_ENFORCEMENT_IMPLEMENTED
-    )
 
 
 def daily_slot(

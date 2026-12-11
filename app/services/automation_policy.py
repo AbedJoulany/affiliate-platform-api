@@ -6,6 +6,7 @@ from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,6 +20,7 @@ from app.core.enums import (
     UserRole,
     WorkspaceMembershipRole,
 )
+from app.models.automation_activation import WorkspaceAutomationActivation
 from app.models.automation_policy import AutomationPolicy
 from app.models.workspace_settings import WorkspaceSettings
 from app.repositories.automation_policy import AutomationPolicyRepository
@@ -33,6 +35,10 @@ from app.schemas.automation_policy import (
     AutomationPolicyPatch,
     AutomationPolicyRead,
     AutomationScheduleRead,
+)
+from app.services.automation_execution_gate import (
+    automation_execution_available,
+    automation_execution_permitted,
 )
 from app.services.exceptions import ConflictError, ForbiddenError, NotFoundError, ValidationError
 
@@ -335,6 +341,9 @@ class AutomationPolicyService:
                 configuration_ready=False,
                 execution_available=False,
                 execution_state=AutomationExecutionState.DISABLED,
+                activation_state="not_requested",
+                activation_policy_revision=None,
+                activation_changed_at=None,
                 destination=None,
                 discovery=AutomationDiscoveryRead(
                     keywords=None,
@@ -366,12 +375,29 @@ class AutomationPolicyService:
             )
 
         evaluation = await self._evaluate_destination(policy, workspace_id)
+        activation = await self.session.scalar(
+            select(WorkspaceAutomationActivation).where(
+                WorkspaceAutomationActivation.workspace_id == workspace_id
+            )
+        )
         warnings = [evaluation.warning] if evaluation.warning else []
         configuration_ready = evaluation.ready
+        effective = bool(
+            activation
+            and activation.active
+            and policy.enabled
+            and policy.revision == activation.policy_revision
+            and configuration_ready
+            and await automation_execution_permitted(automation_execution_available())
+        )
         if not policy.enabled:
             state = AutomationExecutionState.DISABLED
         elif not configuration_ready:
             state = AutomationExecutionState.CONFIGURED_NOT_READY
+        elif activation is not None and activation.active and not effective:
+            state = AutomationExecutionState.BLOCKED
+        elif effective:
+            state = AutomationExecutionState.ACTIVE
         else:
             state = AutomationExecutionState.CONFIGURED_READY_NOT_ACTIVE
 
@@ -381,8 +407,14 @@ class AutomationPolicyService:
             revision=policy.revision,
             enabled=policy.enabled,
             configuration_ready=configuration_ready,
-            execution_available=False,
+            execution_available=effective,
             execution_state=state,
+            activation_state=(
+                "active" if activation and activation.active else
+                "inactive" if activation else "not_requested"
+            ),
+            activation_policy_revision=activation.policy_revision if activation else None,
+            activation_changed_at=activation.changed_at if activation else None,
             destination=evaluation.response,
             discovery=AutomationDiscoveryRead(
                 keywords=policy.keywords,

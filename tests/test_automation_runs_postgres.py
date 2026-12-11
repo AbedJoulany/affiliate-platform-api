@@ -32,6 +32,7 @@ def postgres_migrated():
     assert os.environ.get("DATABASE_URL") == POSTGRES_URL
     config = Config("alembic.ini")
     command.upgrade(config, "021")
+    command.upgrade(config, "025")
     yield
 
 

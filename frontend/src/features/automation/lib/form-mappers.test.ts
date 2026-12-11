@@ -9,6 +9,9 @@ const policy: AutomationPolicy = {
   enabled: false,
   configuration_ready: false,
   execution_available: false,
+  activation_state: "not_requested",
+  activation_policy_revision: null,
+  activation_changed_at: null,
   execution_state: "disabled",
   destination: null,
   discovery: {

@@ -10,6 +10,7 @@ import type {
   ReservationQuery,
   ReviewRequest,
   RunQuery,
+  TelegramAttempt,
 } from "../types/operations";
 
 function queryParams<T extends object>(query: T): T {
@@ -107,4 +108,17 @@ export async function listAutomationAuditEvents(
     params: queryParams(query),
   });
   return data;
+}
+
+export async function listUnresolvedTelegramAttempts(workspaceId: string): Promise<TelegramAttempt[]> {
+  const { data } = await apiClient.get<TelegramAttempt[]>("/automation/telegram-attempts/unresolved", { workspaceId });
+  return data;
+}
+
+export async function resolveTelegramAttempt(
+  workspaceId: string,
+  attemptId: string,
+  payload: { outcome: "confirmed_delivered" | "confirmed_not_delivered"; reason: string; evidence_note?: string },
+): Promise<void> {
+  await apiClient.post(`/automation/telegram-attempts/${attemptId}/resolve`, payload, { workspaceId });
 }
