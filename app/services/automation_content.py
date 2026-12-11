@@ -195,6 +195,10 @@ class AutomationContentGenerationService:
             raise NotFoundError(
                 "Automation policy not found; save an automation policy before generating"
             )
+        # Transactional checkpoints below may expire ORM state. Capture this
+        # immutable scalar before provider/accounting commits so response
+        # construction never performs implicit async I/O.
+        policy_id = policy.id
         if policy.revision != payload.expected_policy_revision:
             raise ConflictError("Automation policy changed; reload before generating")
 
@@ -552,7 +556,7 @@ class AutomationContentGenerationService:
             generated_count = sum(item.status == "generated" for item in results)
             response = AutomationContentPreviewResponse(
                 workspace_id=workspace_id,
-                policy_id=policy.id,
+                policy_id=policy_id,
                 policy_revision=payload.expected_policy_revision,
                 generated_at=datetime.now(UTC),
                 requested_max_products=payload.max_products,

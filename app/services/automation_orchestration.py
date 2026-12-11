@@ -257,6 +257,10 @@ class AutomationOrchestrationService:
         lease_owner: str,
     ) -> None:
         run = await self._require_owned_run(run.id, lease_owner)
+        run_id = run.id
+        workspace_id = run.workspace_id
+        policy_revision = run.policy_revision
+        products_per_run = policy.products_per_run
         now = datetime.now(UTC)
         run.status = "running"
         run.started_at = run.started_at or now
@@ -264,12 +268,12 @@ class AutomationOrchestrationService:
         await self.session.commit()
 
         async def record_selection(selections: list) -> None:
-            owned_run = await self._require_owned_run(run.id, lease_owner)
+            owned_run = await self._require_owned_run(run_id, lease_owner)
             for selection in selections:
-                existing = await self.runs.get_item(run.id, selection.product_id)
+                existing = await self.runs.get_item(run_id, selection.product_id)
                 if existing is None:
                     await self.runs.create_item(
-                        run_id=run.id,
+                        run_id=run_id,
                         product_id=selection.product_id,
                         selection_rank=selection.rank,
                     )
@@ -278,10 +282,10 @@ class AutomationOrchestrationService:
             await self.session.commit()
 
         async def record_generation_started(product_id: UUID) -> None:
-            owned_run = await self._require_owned_run(run.id, lease_owner)
+            owned_run = await self._require_owned_run(run_id, lease_owner)
             await self._preflight_for_run(owned_run, for_update=True)
             await self._assert_execution_permitted()
-            item = await self.runs.get_item(run.id, product_id)
+            item = await self.runs.get_item(run_id, product_id)
             if item is None:
                 raise RuntimeError("Selected product checkpoint is missing")
             item.status = "generating"
@@ -291,18 +295,18 @@ class AutomationOrchestrationService:
             await self.session.commit()
 
         async def record_before_provider_submission(product_id: UUID) -> None:
-            owned_run = await self._require_owned_run(run.id, lease_owner)
+            owned_run = await self._require_owned_run(run_id, lease_owner)
             await self._preflight_for_run(owned_run, for_update=True)
             await self._assert_execution_permitted()
-            item = await self.runs.get_item(run.id, product_id)
+            item = await self.runs.get_item(run_id, product_id)
             if item is None or item.generation_state != "started":
                 raise RuntimeError("Generation checkpoint is no longer eligible")
             owned_run.heartbeat_at = datetime.now(UTC)
             await self.session.commit()
 
         async def record_generation_succeeded(generated) -> None:
-            owned_run = await self._require_owned_run(run.id, lease_owner)
-            item = await self.runs.get_item(run.id, generated.product_id)
+            owned_run = await self._require_owned_run(run_id, lease_owner)
+            item = await self.runs.get_item(run_id, generated.product_id)
             if item is None:
                 raise RuntimeError("Selected product checkpoint is missing")
             item.status = "generated"
@@ -313,11 +317,11 @@ class AutomationOrchestrationService:
             owned_run.heartbeat_at = datetime.now(UTC)
             await self.session.commit()
 
-        existing_items = await self.runs.items_for_run(run.id)
+        existing_items = await self.runs.items_for_run(run_id)
         if any(item.generation_state in {"started", "uncertain"} for item in existing_items):
-            run = await self._require_owned_run(run.id, lease_owner)
-            await AutomationAIBudgetService(self.session).recover_interrupted_run(run.id)
-            run = await self._require_owned_run(run.id, lease_owner)
+            run = await self._require_owned_run(run_id, lease_owner)
+            await AutomationAIBudgetService(self.session).recover_interrupted_run(run_id)
+            run = await self._require_owned_run(run_id, lease_owner)
             run.status = "needs_operator_review"
             run.completed_at = datetime.now(UTC)
             run.lease_owner = None
@@ -346,19 +350,19 @@ class AutomationOrchestrationService:
             if "run_lease_owner" in signature(preview).parameters:
                 preview_kwargs["run_lease_owner"] = lease_owner
             content = await preview(
-                run.workspace_id,
+                workspace_id,
                 AutomationContentPreviewRequest(
-                    expected_policy_revision=run.policy_revision,
-                    max_products=min(policy.products_per_run, MAX_PRODUCTS_PER_RUN),
+                    expected_policy_revision=policy_revision,
+                    max_products=min(products_per_run, MAX_PRODUCTS_PER_RUN),
                     acknowledge_ai_cost=True,
-                    idempotency_key=f"run:{run.id}",
+                    idempotency_key=f"run:{run_id}",
                 ),
-                run.id,
+                run_id,
                 **preview_kwargs,
             )
-            run = await self._require_owned_run(run.id, lease_owner)
+            run = await self._require_owned_run(run_id, lease_owner)
             for generated in content.results:
-                item = await self.runs.get_item(run.id, generated.product_id)
+                item = await self.runs.get_item(run_id, generated.product_id)
                 if item is None:
                     continue
                 if generated.status == "generated":
@@ -386,7 +390,7 @@ class AutomationOrchestrationService:
         elif generation_already_attempted:
             # A crash after a completed product must not replay the discovery
             # batch and spend on products whose generation had not started.
-            run = await self._require_owned_run(run.id, lease_owner)
+            run = await self._require_owned_run(run_id, lease_owner)
             for item in existing_items:
                 if item.status == "selected" and item.generation_state == "not_started":
                     item.status = "skipped"
@@ -398,12 +402,12 @@ class AutomationOrchestrationService:
 
         # A persisted generation can resume at Queue creation. A started or
         # uncertain generation is never automatically submitted to AI again.
-        items = await self.runs.items_for_run(run.id)
+        items = await self.runs.items_for_run(run_id)
         for run_item in items:
             if run_item.status != "generated" or not run_item.generated_content:
                 continue
             if run_item.product_id is None:
-                run = await self._require_owned_run(run.id, lease_owner)
+                run = await self._require_owned_run(run_id, lease_owner)
                 run_item.status = "skipped"
                 run_item.failure_category = "product_deleted"
                 run_item.failure_summary = "Product was removed before Queue creation"
@@ -412,7 +416,7 @@ class AutomationOrchestrationService:
             result = self._content_result(run_item)
 
             # Re-read policy/destination immediately before every Queue write.
-            run = await self._require_owned_run(run.id, lease_owner)
+            run = await self._require_owned_run(run_id, lease_owner)
             policy, destination, timezone_name = await self._preflight_for_run(
                 run,
                 for_update=True,
@@ -421,7 +425,7 @@ class AutomationOrchestrationService:
 
             async def persist_queue(queue_item, target=run_item) -> None:
                 await self._assert_execution_permitted()
-                await self._require_owned_run(run.id, lease_owner)
+                await self._require_owned_run(run_id, lease_owner)
                 target.status = "queued"
                 target.queue_item_id = queue_item.id
                 target.queue_created_at = datetime.now(UTC)
@@ -438,8 +442,8 @@ class AutomationOrchestrationService:
                 before_commit=persist_queue,
             )
             if queue_result.status != "scheduled":
-                run = await self._require_owned_run(run.id, lease_owner)
-                run_item = await self.runs.get_item(run.id, run_item.product_id)
+                run = await self._require_owned_run(run_id, lease_owner)
+                run_item = await self.runs.get_item(run_id, run_item.product_id)
                 if run_item is None:
                     continue
                 run_item.status = (
@@ -451,8 +455,8 @@ class AutomationOrchestrationService:
                 run_item.failure_summary = "Queue scheduling did not complete"
                 await self.session.commit()
 
-        run = await self._require_owned_run(run.id, lease_owner)
-        items = await self.runs.items_for_run(run.id)
+        run = await self._require_owned_run(run_id, lease_owner)
+        items = await self.runs.items_for_run(run_id)
         # Stop checks apply before any remaining automation work. If a provider
         # outcome is uncertain, preserve the operator-review state regardless
         # of a later policy/stop change; no further AI or Queue work follows.
