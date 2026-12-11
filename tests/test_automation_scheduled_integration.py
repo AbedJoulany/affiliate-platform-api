@@ -221,28 +221,27 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
 
         async def fake_ai(self, product, **kwargs):
             redis_client.incr(os.environ["STEP2_AI_CALL_KEY"])
-            try:
-                return (
-                    GenerateContentResponse(
-                        product_id=product.id,
-                        source_url=None,
-                        provider="openai",
-                        content="Synthetic scheduled marketing content",
-                        content_type="telegram",
-                        tone="persuasive",
-                        language="en",
-                        length="short",
-                    ),
-                    ProviderUsage(
-                        provider="openai",
-                        requested_model="gpt-4o-mini-2024-07-18",
-                        actual_model="gpt-4o-mini-2024-07-18",
-                        input_tokens=20,
-                        output_tokens=30,
-                        total_tokens=50,
-                        complete=True,
-                    ),
-                )
+            return (
+                GenerateContentResponse(
+                    product_id=product.id,
+                    source_url=None,
+                    provider="openai",
+                    content="Synthetic scheduled marketing content",
+                    content_type="telegram",
+                    tone="persuasive",
+                    language="en",
+                    length="short",
+                ),
+                ProviderUsage(
+                    provider="openai",
+                    requested_model="gpt-4o-mini-2024-07-18",
+                    actual_model="gpt-4o-mini-2024-07-18",
+                    input_tokens=20,
+                    output_tokens=30,
+                    total_tokens=50,
+                    complete=True,
+                ),
+            )
 
         async def fake_publish(
             self, chat_id, text, *, image_url=None, button=None, parse_mode=None
