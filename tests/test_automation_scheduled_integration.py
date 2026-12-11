@@ -265,6 +265,22 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
             return await original_dispatch_due(self, *args, **kwargs)
 
         AutomationOrchestrationService.dispatch_due = diagnostic_dispatch
+        original_execute_claimed = AutomationOrchestrationService.execute_claimed_run
+
+        async def diagnostic_execute(self, *args, **kwargs):
+            try:
+                result = await original_execute_claimed(self, *args, **kwargs)
+                print(f"STEP2 execution diagnostic: result={result!r}", flush=True)
+                return result
+            except Exception as exc:
+                print(
+                    "STEP2 execution diagnostic: "
+                    f"error={type(exc).__name__}: {exc!r}",
+                    flush=True,
+                )
+                raise
+
+        AutomationOrchestrationService.execute_claimed_run = diagnostic_execute
         original_claim_daily_run = AutomationRunRepository.claim_daily_run
 
         async def diagnostic_claim(self, **kwargs):
