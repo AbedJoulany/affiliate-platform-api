@@ -232,7 +232,7 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
 
     def run_beat() -> None:
         try:
-            beat.run()
+            beat.start(embedded_process=True)
         except BaseException as exc:  # pragma: no cover - surfaced below
             beat_errors.append(exc)
 
