@@ -228,7 +228,15 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
     )
 
     beat = Service(app=celery_app, max_interval=0.2)
-    beat_thread = threading.Thread(target=beat.start, daemon=True)
+    beat_errors: list[BaseException] = []
+
+    def run_beat() -> None:
+        try:
+            beat.run()
+        except BaseException as exc:  # pragma: no cover - surfaced below
+            beat_errors.append(exc)
+
+    beat_thread = threading.Thread(target=run_beat, daemon=True)
     with start_worker(
         celery_app,
         pool="solo",
@@ -238,6 +246,8 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
         beat_thread.start()
         deadline = time.monotonic() + 30
         while time.monotonic() < deadline:
+            if beat_errors:
+                pytest.fail(f"Beat thread failed: {beat_errors[0]!r}")
             run, item, queue, reservations = await _query_state(session_factory, workspace_id)
             if run and run.status in {"completed", "completed_with_errors"} and queue:
                 break
