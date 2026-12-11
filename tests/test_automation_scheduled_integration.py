@@ -458,7 +458,18 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
             f"Beat stderr: {beat_stderr[-4000:]}"
         )
 
-    assert run.status == "completed"
+    if run.status != "completed":
+        for process in (worker_process, beat_process):
+            if process.poll() is None:
+                process.terminate()
+        worker_stdout, worker_stderr = worker_process.communicate(timeout=5)
+        beat_stdout, beat_stderr = beat_process.communicate(timeout=5)
+        pytest.fail(
+            f"Scheduled run ended as {run.status}; item={item.status}/"
+            f"{item.generation_state}/{item.failure_category}. "
+            f"Worker stderr: {worker_stderr[-4000:]} "
+            f"Beat stderr: {beat_stderr[-4000:]}"
+        )
     assert run.lease_owner is None
     assert run.lease_expires_at is None
     assert [run.selected_count, run.generated_count, run.queued_count] == [1, 1, 1]
