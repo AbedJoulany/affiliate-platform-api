@@ -49,10 +49,6 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def _run(coro):
-    return asyncio.run(coro)
-
-
 async def _query_state(session_factory, workspace_id):
     async with session_factory() as session:
         run = await session.scalar(
@@ -76,7 +72,8 @@ async def _query_state(session_factory, workspace_id):
         return run, item, queue, reservations
 
 
-def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(monkeypatch):
+@pytest.mark.asyncio
+async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(monkeypatch):
     """Exercise scheduling, orchestration, queueing, publishing, and stop checks."""
 
     command.upgrade(Config("alembic.ini"), "025")
@@ -214,7 +211,7 @@ def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(monkeypa
             await session.commit()
             return workspace.id
 
-    workspace_id = _run(seed())
+    workspace_id = await seed()
     redis_client.set(AUTOMATION_EXECUTION_LATCH_KEY, AUTOMATION_EXECUTION_LATCH_VALUE)
     celery_app.conf.beat_schedule = {
         "integration-dispatch": {
@@ -241,10 +238,10 @@ def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(monkeypa
         beat_thread.start()
         deadline = time.monotonic() + 30
         while time.monotonic() < deadline:
-            run, item, queue, reservations = _run(_query_state(session_factory, workspace_id))
+            run, item, queue, reservations = await _query_state(session_factory, workspace_id)
             if run and run.status in {"completed", "completed_with_errors"} and queue:
                 break
-            time.sleep(0.25)
+            await asyncio.sleep(0.25)
         else:
             pytest.fail("Beat/worker did not complete a durable automation run")
 
@@ -261,9 +258,9 @@ def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(monkeypa
         redis_client.delete(AUTOMATION_EXECUTION_LATCH_KEY)
         publish_deadline = time.monotonic() + 5
         while time.monotonic() < publish_deadline:
-            time.sleep(0.25)
+            await asyncio.sleep(0.25)
         assert publish_calls == []
-        _, _, stopped_queue, _ = _run(_query_state(session_factory, workspace_id))
+        _, _, stopped_queue, _ = await _query_state(session_factory, workspace_id)
         assert stopped_queue.status == "scheduled"
 
         redis_client.set(AUTOMATION_EXECUTION_LATCH_KEY, AUTOMATION_EXECUTION_LATCH_VALUE)
@@ -271,7 +268,7 @@ def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(monkeypa
         while time.monotonic() < publish_deadline:
             if publish_calls:
                 break
-            time.sleep(0.25)
+            await asyncio.sleep(0.25)
         assert len(publish_calls) == 1
 
         async def create_expired_run():
@@ -309,7 +306,7 @@ def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(monkeypa
                 await session.commit()
                 return expired_run.id
 
-        expired_run_id = _run(create_expired_run())
+        expired_run_id = await create_expired_run()
 
         async def expired_status():
             async with session_factory() as session:
@@ -318,14 +315,14 @@ def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(monkeypa
 
         recovery_deadline = time.monotonic() + 15
         while time.monotonic() < recovery_deadline:
-            if _run(expired_status()) == "needs_operator_review":
+            if await expired_status() == "needs_operator_review":
                 break
-            time.sleep(0.25)
-        assert _run(expired_status()) == "needs_operator_review"
+            await asyncio.sleep(0.25)
+        assert await expired_status() == "needs_operator_review"
         assert len(ai_calls) == 1
 
     beat.stop()
     beat_thread.join(timeout=5)
     redis_client.delete(AUTOMATION_EXECUTION_LATCH_KEY)
     redis_client.close()
-    _run(engine.dispose())
+    await engine.dispose()
