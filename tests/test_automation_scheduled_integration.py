@@ -192,7 +192,9 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
     worker_code = textwrap.dedent(
         """
         import os
+        from datetime import UTC, datetime
         from redis import Redis
+        from sqlalchemy import select
 
         import app.services.automation_execution_gate as gate
         import app.services.automation_orchestration as orchestration
@@ -203,6 +205,7 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
         from app.services.ai_content import AIContentService
         from app.services.automation_orchestration import AutomationOrchestrationService
         from app.repositories.automation_run import AutomationRunRepository
+        from app.models.automation_run import AutomationRun
         from app.telegram.publisher import TelegramPublisher
         from app.telegram.types import TelegramPublishResult
         from app.worker.celery_app import celery_app
@@ -265,14 +268,23 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
         original_claim_daily_run = AutomationRunRepository.claim_daily_run
 
         async def diagnostic_claim(self, **kwargs):
+            existing = await self.session.scalar(
+                select(AutomationRun).where(
+                    AutomationRun.workspace_id == kwargs["workspace_id"],
+                    AutomationRun.policy_id == kwargs["policy_id"],
+                    AutomationRun.local_date == kwargs["local_date"],
+                )
+            )
             result = await original_claim_daily_run(self, **kwargs)
             print(
-                "STEP2 claim diagnostic:",
-                kwargs["workspace_id"],
-                kwargs["local_date"],
-                kwargs["scheduled_for"],
-                kwargs["initial_status"],
-                "claimed=" + str(result is not None),
+                "STEP2 claim diagnostic: "
+                f"workspace={kwargs['workspace_id']} "
+                f"local_date={kwargs['local_date']} "
+                f"scheduled_for={kwargs['scheduled_for']} "
+                f"now={datetime.now(UTC)} "
+                f"initial_status={kwargs['initial_status']} "
+                f"existing={existing.id if existing else None} "
+                f"claimed={result is not None}",
                 flush=True,
             )
             return result
