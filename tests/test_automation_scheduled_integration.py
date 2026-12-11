@@ -204,6 +204,7 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
         from app.ai.usage import ProviderUsage
         from app.schemas.ai_content import GenerateContentResponse
         from app.services.ai_content import AIContentService
+        from app.services.automation_content import AutomationContentGenerationService
         from app.services.automation_orchestration import AutomationOrchestrationService
         from app.repositories.automation_run import AutomationRunRepository
         from app.models.automation_run import AutomationRun
@@ -258,6 +259,21 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
 
         AIContentService.generate_for_product_with_usage = fake_ai
         TelegramPublisher.publish = fake_publish
+        original_preview = AutomationContentGenerationService.preview_for_run
+
+        async def diagnostic_preview(self, *args, **kwargs):
+            result = await original_preview(self, *args, **kwargs)
+            print(
+                "STEP2 preview diagnostic:",
+                [
+                    (item.status, item.error_category, item.product_id)
+                    for item in result.results
+                ],
+                flush=True,
+            )
+            return result
+
+        AutomationContentGenerationService.preview_for_run = diagnostic_preview
         original_dispatch_due = AutomationOrchestrationService.dispatch_due
 
         async def diagnostic_dispatch(self, *args, **kwargs):
