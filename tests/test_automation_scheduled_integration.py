@@ -323,10 +323,13 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
     worker_env["STEP2_PUBLISH_CALL_KEY"] = publish_call_key
     worker_env["STEP2_DIAGNOSTIC_KEY"] = diagnostic_key
     worker_env["AUTOMATION_AI_BUDGET_ENABLED"] = "true"
-    worker_env["AUTOMATION_AI_WORKSPACE_DAILY_REQUEST_LIMIT"] = "10"
-    worker_env["AUTOMATION_AI_GLOBAL_DAILY_REQUEST_LIMIT"] = "20"
-    worker_env["AUTOMATION_AI_WORKSPACE_DAILY_TOKEN_LIMIT"] = "2000"
-    worker_env["AUTOMATION_AI_GLOBAL_DAILY_TOKEN_LIMIT"] = "4000"
+    # The PostgreSQL job runs this scenario after other budget tests against
+    # the same disposable database. Keep this workflow isolated from their
+    # daily usage while dedicated budget tests assert the actual ceilings.
+    worker_env["AUTOMATION_AI_WORKSPACE_DAILY_REQUEST_LIMIT"] = "1000"
+    worker_env["AUTOMATION_AI_GLOBAL_DAILY_REQUEST_LIMIT"] = "10000"
+    worker_env["AUTOMATION_AI_WORKSPACE_DAILY_TOKEN_LIMIT"] = "100000"
+    worker_env["AUTOMATION_AI_GLOBAL_DAILY_TOKEN_LIMIT"] = "1000000"
     worker_env["AUTOMATION_AI_MAX_OUTPUT_TOKENS"] = "100"
     worker_process = subprocess.Popen(
         [sys.executable, "-c", worker_code],
