@@ -433,6 +433,12 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
         pytest.fail(
             "Beat/worker did not complete a durable automation run. "
             f"Parent policy: {policy_diagnostic}. "
+            f"Observed state: run={run.status if run else None} "
+            f"run_error={run.error_category if run else None} "
+            f"item={item.status if item else None} "
+            f"generation={item.generation_state if item else None} "
+            f"item_error={item.failure_category if item else None} "
+            f"queue_id={item.queue_item_id if item else None}. "
             f"Worker stdout: {worker_stdout[-4000:]} "
             f"Worker stderr: {worker_stderr[-4000:]} "
             f"Beat stdout: {beat_stdout[-4000:]} "
