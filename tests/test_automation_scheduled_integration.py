@@ -197,6 +197,7 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
         from sqlalchemy import select
 
         import app.services.automation_execution_gate as gate
+        import app.services.automation_content as automation_content
         import app.services.automation_orchestration as orchestration
         import app.worker.tasks.automation as automation_task
         import app.worker.tasks.publishing
@@ -214,6 +215,13 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
         gate.automation_execution_available = lambda *_: True
         orchestration.automation_execution_available = lambda *_: True
         automation_task.automation_execution_available = lambda *_: True
+        class SyntheticConfiguredProvider:
+            model = "gpt-4o-mini-2024-07-18"
+            is_configured = True
+
+        automation_content.get_ai_provider = lambda *_args, **_kwargs: (
+            SyntheticConfiguredProvider()
+        )
         redis_client = Redis.from_url(os.environ["CELERY_BROKER_URL"])
 
         async def fake_ai(self, product, **kwargs):
