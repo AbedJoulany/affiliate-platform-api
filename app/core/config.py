@@ -72,10 +72,14 @@ class Settings(BaseSettings):
     celery_result_backend: str | None = None
     celery_publish_interval_seconds: int = 60
     celery_publish_batch_size: int = 50
-    # Phase 8C foundation only: the workspace activation gate is not implemented,
-    # so these settings cannot enable unattended work in this release.
+    # Repository defaults keep unattended execution disabled. The explicit
+    # capability switch below is still subject to durable workspace activation,
+    # policy, budget, global, and Redis latch checks.
     automation_execution_enabled: bool = False
     automation_emergency_stop: bool = True
+    # Explicit server-side capability switch. Repository defaults stay closed;
+    # activation also requires the durable workspace and runtime gates.
+    automation_workspace_activation_enabled: bool = False
     celery_automation_dispatch_interval_seconds: int = 60
 
     # Internal automation AI admission remains disabled until every explicit
