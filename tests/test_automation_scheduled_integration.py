@@ -201,6 +201,7 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
         from app.ai.usage import ProviderUsage
         from app.schemas.ai_content import GenerateContentResponse
         from app.services.ai_content import AIContentService
+        from app.services.automation_orchestration import AutomationOrchestrationService
         from app.telegram.publisher import TelegramPublisher
         from app.telegram.types import TelegramPublishResult
         from app.worker.celery_app import celery_app
@@ -245,6 +246,21 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
 
         AIContentService.generate_for_product_with_usage = fake_ai
         TelegramPublisher.publish = fake_publish
+        original_dispatch_due = AutomationOrchestrationService.dispatch_due
+
+        async def diagnostic_dispatch(self, *args, **kwargs):
+            policies = await self.policies.list_enabled(limit=100)
+            print(
+                "STEP2 policy diagnostic:",
+                [
+                    (str(policy.workspace_id), str(policy.id), policy.preferred_time_local)
+                    for policy in policies
+                ],
+                flush=True,
+            )
+            return await original_dispatch_due(self, *args, **kwargs)
+
+        AutomationOrchestrationService.dispatch_due = diagnostic_dispatch
         celery_app.worker_main([
             "worker",
             "--pool=solo",
