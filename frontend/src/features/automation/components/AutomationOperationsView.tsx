@@ -26,6 +26,8 @@ import {
   useRefreshAutomationOperations,
   useReleaseAutomationReservation,
   useReviewAutomationReservation,
+  useResolveTelegramAttempt,
+  useUnresolvedTelegramAttempts,
 } from "../hooks/useAutomationOperations";
 import type {
   AutomationAuditEvent,
@@ -108,6 +110,7 @@ function UsageCard({ title, usage }: { title: string; usage: { requests: number;
 function BudgetSummary({ data }: { data: AutomationBudgetSummary }) {
   return (
     <div className="space-y-5">
+      <TelegramAttemptsCard />
       <Card className="border-amber-500/40 bg-amber-500/5" role="status">
         <div className="flex items-start gap-3">
           <LockKeyhole className="mt-0.5 size-5 shrink-0 text-amber-600" aria-hidden />
@@ -138,6 +141,15 @@ function BudgetSummary({ data }: { data: AutomationBudgetSummary }) {
       </Card>
     </div>
   );
+}
+
+function TelegramAttemptsCard() {
+  const workspaceId = useActiveWorkspaceId();
+  const attempts = useUnresolvedTelegramAttempts();
+  const resolve = useResolveTelegramAttempt();
+  if (attempts.isError) return <Card className="border-amber-500/40"><p role="alert" className="text-sm">تعذر تحميل محاولات Telegram غير المؤكدة.</p></Card>;
+  if (!attempts.data?.length) return null;
+  return <Card className="border-amber-500/40 bg-amber-500/5"><SectionTitle icon={<ShieldAlert className="size-5" />} title="محاولات Telegram غير المؤكدة" description="لا تعيد هذه الأداة الإرسال ولا ترفع الحظر؛ تسجل فقط نتيجة تحقق المشغل." /><div className="mt-4 space-y-3">{attempts.data.map((attempt) => <div key={attempt.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border p-3"><div className="text-sm"><p>المحاولة {attempt.attempt_number} · {formatDate(attempt.occurred_at)}</p><p className="mt-1 font-mono text-xs text-muted-foreground">{attempt.id}</p></div><div className="flex flex-wrap gap-2"><Button variant="outline" disabled={resolve.isPending || !workspaceId} onClick={() => { const reason = window.prompt("دليل التسليم المؤكد:", "تم التحقق من وصول الرسالة")?.trim(); if (reason && workspaceId) void resolve.mutateAsync({ workspaceId, attemptId: attempt.id, payload: { outcome: "confirmed_delivered", reason } }); }}>تأكيد التسليم</Button><Button variant="outline" disabled={resolve.isPending || !workspaceId} onClick={() => { const reason = window.prompt("دليل عدم التسليم المؤكد:", "تم التحقق من عدم وصول الرسالة")?.trim(); if (reason && workspaceId) void resolve.mutateAsync({ workspaceId, attemptId: attempt.id, payload: { outcome: "confirmed_not_delivered", reason } }); }}>تأكيد عدم التسليم</Button></div></div>)}</div></Card>;
 }
 
 function Metric({ label, value }: { label: string; value: number | null }) {

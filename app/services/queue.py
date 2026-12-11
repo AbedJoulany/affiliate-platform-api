@@ -51,6 +51,7 @@ from app.schemas.queue import (
     QueueRead,
     QueueUpdate,
 )
+from app.services.automation_execution_gate import automation_side_effect_permitted
 from app.services.automation_scheduling import (
     SchedulingError,
     candidate_schedule_slots,
@@ -397,6 +398,8 @@ class TelegramPublishingService:
         item = await self.queue_repo.get_with_relations_for_update(queue_id)
         if not item:
             raise NotFoundError("Queue item not found")
+        if item.automation_owned and not await automation_side_effect_permitted():
+            raise ConflictError("Automation publishing is stopped")
         if item.status == QueueStatus.PUBLISHED:
             raise ConflictError(
                 "Publish already completed for this queue item; "
@@ -932,13 +935,17 @@ class QueueService:
                 "button_url": product.affiliate_url,
             }
         )
-        return await self._create_with_product(canonical_payload, workspace_id, product)
+        return await self._create_with_product(
+            canonical_payload, workspace_id, product, automation_owned=True
+        )
 
     async def _create_with_product(
         self,
         payload: QueueCreate,
         workspace_id: UUID,
         product: Product | None,
+        *,
+        automation_owned: bool = False,
     ) -> QueueItem:
         channel_id = None
         facebook_page_id = None
@@ -969,6 +976,7 @@ class QueueService:
             image_url=image_url,
             button_text=button_text,
             button_url=button_url,
+            automation_owned=automation_owned,
         )
         if payload.status == QueueStatus.PUBLISHED:
             item.published_at = datetime.now(UTC)

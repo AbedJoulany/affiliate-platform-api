@@ -2,7 +2,9 @@ export type AutomationProvider = "telegram" | "facebook";
 export type AutomationExecutionState =
   | "disabled"
   | "configured_not_ready"
-  | "configured_ready_not_active";
+  | "configured_ready_not_active"
+  | "active"
+  | "blocked";
 export type AutomationFrequency = "daily";
 export type AutomationAiProvider = "openai" | "gemini";
 export type AutomationLanguage = "ar" | "en" | "fr" | "de";
@@ -73,7 +75,10 @@ export interface AutomationPolicy {
   revision: number;
   enabled: boolean;
   configuration_ready: boolean;
-  execution_available: false;
+  execution_available: boolean;
+  activation_state: "not_requested" | "active" | "inactive" | "blocked";
+  activation_policy_revision: number | null;
+  activation_changed_at: string | null;
   execution_state: AutomationExecutionState;
   destination: AutomationDestination | null;
   discovery: AutomationDiscovery;

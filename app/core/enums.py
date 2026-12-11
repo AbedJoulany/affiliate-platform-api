@@ -91,3 +91,5 @@ class AutomationExecutionState(StrEnum):
     DISABLED = "disabled"
     CONFIGURED_NOT_READY = "configured_not_ready"
     CONFIGURED_READY_NOT_ACTIVE = "configured_ready_not_active"
+    ACTIVE = "active"
+    BLOCKED = "blocked"

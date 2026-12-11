@@ -16,6 +16,9 @@ const policy: AutomationPolicy = {
   enabled: false,
   configuration_ready: false,
   execution_available: false,
+  activation_state: "not_requested",
+  activation_policy_revision: null,
+  activation_changed_at: null,
   execution_state: "disabled",
   destination: null,
   discovery: {
@@ -39,6 +42,7 @@ const policy: AutomationPolicy = {
 vi.mock("../hooks/useAutomationPolicy", () => ({
   useAutomationPolicy: () => ({ data: policy, isPending: false, isError: false, refetch: vi.fn() }),
   usePatchAutomationPolicy: () => ({ isPending: false, mutate }),
+  useAutomationActivation: () => ({ isPending: false, mutate: vi.fn() }),
 }));
 vi.mock("@/features/settings/hooks/useWorkspaceSettings", () => ({
   useWorkspaceSettings: () => ({ data: { can_edit: true }, isPending: false }),

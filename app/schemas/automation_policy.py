@@ -168,7 +168,10 @@ class AutomationPolicyRead(BaseModel):
     revision: int
     enabled: bool
     configuration_ready: bool
-    execution_available: Literal[False]
+    execution_available: bool
+    activation_state: Literal["not_requested", "active", "inactive", "blocked"]
+    activation_policy_revision: int | None
+    activation_changed_at: datetime | None
     execution_state: AutomationExecutionState
     destination: AutomationDestinationRead | None
     discovery: AutomationDiscoveryRead
@@ -177,3 +180,47 @@ class AutomationPolicyRead(BaseModel):
     warnings: list[str]
     created_at: datetime | None
     updated_at: datetime | None
+
+
+class AutomationActivationRequest(BaseModel):
+    expected_policy_revision: int = Field(ge=1)
+    reason: str = Field(min_length=1, max_length=1000)
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=128)
+
+
+class TelegramAttemptResolutionRequest(BaseModel):
+    outcome: Literal["confirmed_delivered", "confirmed_not_delivered"]
+    reason: str = Field(min_length=1, max_length=1000)
+    evidence_note: str | None = Field(default=None, max_length=2000)
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=128)
+
+
+class TelegramAttemptResolutionRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    workspace_id: UUID
+    attempt_id: UUID
+    actor_id: UUID
+    outcome: Literal["confirmed_delivered", "confirmed_not_delivered"]
+    reason: str
+    evidence_note: str | None
+    resolved_at: datetime
+
+
+class TelegramAttemptRead(BaseModel):
+    id: UUID
+    workspace_id: UUID
+    queue_id: UUID
+    attempt_number: int
+    status: str
+    occurred_at: datetime
+    content_hash: str
+
+
+class AutomationActivationRead(BaseModel):
+    workspace_id: UUID
+    active: bool
+    effective_execution_available: bool
+    policy_revision: int | None
+    changed_at: datetime | None

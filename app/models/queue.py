@@ -114,6 +114,9 @@ class QueueItem(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         nullable=False,
         index=True,
     )
+    automation_owned: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false"), index=True
+    )
     image_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
     button_text: Mapped[str | None] = mapped_column(String(128), nullable=True)
     button_url: Mapped[str | None] = mapped_column(Text, nullable=True)

@@ -5,6 +5,14 @@
 **Alembic source head:** `024`.
 **Execution gate:** closed; `WORKSPACE_ACTIVATION_IMPLEMENTED = False`.
 
+Step 1 adds durable workspace activation approvals and owner/admin controls in
+migration `025`, but recorded approval remains distinct from effective execution
+availability while the gate constant is false. Automation-owned Queue items are
+checked at the publishing boundary, preserving items and attempt history while
+blocking new provider submissions when automation is stopped. Telegram
+resolution records are operator evidence only; they do not retry, release, or
+unblock an unresolved attempt.
+
 This document is the short current-state reference. Historical phase evidence
 remains in the roadmap, API guide, release runbook, and validation records.
 
@@ -24,8 +32,9 @@ remains in the roadmap, API guide, release runbook, and validation records.
   are not automatically retried or released.
 - Queue publishing uses durable provider attempt history. Unresolved Telegram
   `started` attempts remain blocked after TTL expiry and content changes. There
-  is no operator-resolution workflow yet. Facebook ambiguous outcomes likewise
-  require explicit operator inspection.
+  is an owner/admin evidence-resolution workflow; it records explicit evidence
+  without retrying, releasing, or unblocking the attempt. Facebook ambiguous
+  outcomes likewise require explicit operator inspection.
 - Phase 10 Dashboard and health fields are additive. Scheduler health can be
   unavailable; event counters are process-local and reset on restart; missing
   telemetry is not represented as healthy or zero.
@@ -56,8 +65,8 @@ acceptance scenario before being described as a complete sharing workflow.
 
 | Task | Phase/track | Status and confirmed gap | Priority | Dependencies and scope | Tests and measurable acceptance | Automation / production | Cost, risks, unknowns |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| A1 Activation controls | 12.6 / A | Missing: the constant remains false and no owner/admin activation workflow exists (`app/services/automation_orchestration.py:30-43`) | P0 | Separately approved workspace-scoped activation API/UI with revision and audit rules | Unauthorized users rejected; authorized activation is explicit, reversible, and fail-closed when latch or policy is unavailable | Mandatory / conditional for public production | No paid infrastructure required; risk is accidental unattended execution |
-| A2 Telegram resolution | 9C.2 / A | Missing: unresolved `started` attempts remain blocked and read-only (`app/services/queue.py:393-460`) | P0 | Decide resolution workflow or formally accept indefinite blocking; no automatic retry/release | Ambiguous attempt cannot resubmit; explicit resolution is authorized, idempotent, audited, and workspace-scoped | Mandatory / mandatory for unattended public operation | Provider outcome remains unknown; operational acceptance is not approved |
+| A1 Activation controls | 12.6 / A | Recorded approval is implemented in migration `025`; effective execution remains closed by the gate | P0 | Separately approve effective activation after disposable validation | Unauthorized users rejected; recorded activation is explicit, reversible, audited, and fail-closed when latch or policy is unavailable | Mandatory / conditional for public production | No paid infrastructure required; risk is accidental unattended execution |
+| A2 Telegram resolution | 9C.2 / A | Owner/admin evidence resolution is implemented; unresolved `started` attempts remain blocked for provider submission | P0 | Preserve explicit evidence resolution; no automatic retry/release/unblock | Ambiguous attempt cannot resubmit; resolution is authorized, idempotent, audited, and workspace-scoped | Mandatory / mandatory for unattended public operation | Provider outcome remains unknown; operator evidence does not prove delivery |
 | A3 Activation validation | 12.6 / A | Existing run/lease/budget/Queue protections require end-to-end validation with the gate deliberately opened only in a disposable target | P0 | A1, A2, and deployment/rollback procedure | One bounded run has durable identity, lease fencing, budget admission, Queue reuse, safe stop, and no duplicate provider attempt | Mandatory / mandatory | Live provider cost and quota require separate approval |
 | A4 Operational readiness | 12.6 / A | Existing supervised profile and recovery procedure; no unattended alert delivery or system-wide telemetry | P0 | A1–A3, operator, backup, escalation, and stop procedure | Restore/restart/rollback rehearsed; escalation ownership documented; emergency stop prevents new submissions | Mandatory / mandatory | In-flight calls cannot be cancelled; remote backup/alerting remain unknown |
 | B1 Accessibility and visual closeout | 12.1E / B | Validation missing: mobile connected flow, RTL, keyboard/focus, screenshots, overflow, normal-length URL | P1 | Existing frontend and mocked API harness | Required viewports and interactions pass with screenshots; no duplicate hidden controls; both URL lengths covered | Optional for automation / recommended before public production | No code scope is implied by this documentation task |
@@ -74,8 +83,8 @@ rows are not repeated as new work.
 
 ## Telegram unresolved-attempt decision
 
-**Option A — operator-resolution workflow (preferred):** add a separately
-approved owner/admin-only resolution action with an explicit outcome, reason,
+**Option A — operator-resolution workflow:** the local Step 1 implementation
+  provides a separately approved owner/admin-only resolution action with an explicit outcome, reason,
 workspace and attempt checks, idempotency, audit record, and no provider call
 unless a future action is separately authorized. Acceptance requires that an
 unresolved attempt stays blocked until the action, conflicting actions return a

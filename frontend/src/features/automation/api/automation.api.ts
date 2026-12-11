@@ -10,7 +10,8 @@ function parseAutomationPolicy(data: unknown): AutomationPolicy {
     typeof value.workspace_id !== "string" ||
     typeof value.revision !== "number" ||
     typeof value.enabled !== "boolean" ||
-    value.execution_available !== false ||
+    typeof value.execution_available !== "boolean" ||
+    !["not_requested", "active", "inactive", "blocked"].includes(String(value.activation_state)) ||
     typeof value.execution_state !== "string" ||
     !("destination" in value) ||
     typeof value.discovery !== "object" ||
@@ -30,6 +31,16 @@ export async function getAutomationPolicy(workspaceId: string): Promise<Automati
   const { data } = await apiClient.get<AutomationPolicy>("/automation/config", {
     workspaceId,
   });
+  return parseAutomationPolicy(data);
+}
+
+export async function activateAutomation(workspaceId: string, input: { expected_policy_revision: number; reason: string; idempotency_key?: string }): Promise<AutomationPolicy> {
+  const { data } = await apiClient.post<AutomationPolicy>("/automation/activation/enable", input, { workspaceId });
+  return parseAutomationPolicy(data);
+}
+
+export async function deactivateAutomation(workspaceId: string, input: { expected_policy_revision: number; reason: string; idempotency_key?: string }): Promise<AutomationPolicy> {
+  const { data } = await apiClient.post<AutomationPolicy>("/automation/activation/disable", input, { workspaceId });
   return parseAutomationPolicy(data);
 }
 

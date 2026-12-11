@@ -25,11 +25,19 @@ from app.schemas.automation_operations import (
     AutomationRunListResponse,
     AutomationRunQuery,
 )
-from app.schemas.automation_policy import AutomationPolicyPatch, AutomationPolicyRead
+from app.schemas.automation_policy import (
+    AutomationActivationRequest,
+    AutomationPolicyPatch,
+    AutomationPolicyRead,
+    TelegramAttemptRead,
+    TelegramAttemptResolutionRead,
+    TelegramAttemptResolutionRequest,
+)
 from app.schemas.automation_queue import (
     AutomationQueuePrepareRequest,
     AutomationQueuePrepareResponse,
 )
+from app.services.automation_activation import AutomationActivationService
 from app.services.automation_content import AutomationContentGenerationService
 from app.services.automation_discovery import AutomationDiscoveryService
 from app.services.automation_operations import AutomationOperationsService
@@ -37,6 +45,68 @@ from app.services.automation_policy import AutomationPolicyService
 from app.services.automation_queue import AutomationQueueService
 
 router = APIRouter()
+
+
+@router.post("/activation/enable", response_model=AutomationPolicyRead)
+async def enable_automation(
+    payload: AutomationActivationRequest,
+    current_user: CurrentUser,
+    workspace_id: HttpWorkspaceId,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> AutomationPolicyRead:
+    await AutomationActivationService(db).enable(current_user, workspace_id, payload)
+    return await AutomationPolicyService(db).get(current_user, workspace_id)
+
+
+@router.post("/activation/disable", response_model=AutomationPolicyRead)
+async def disable_automation(
+    payload: AutomationActivationRequest,
+    current_user: CurrentUser,
+    workspace_id: HttpWorkspaceId,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> AutomationPolicyRead:
+    await AutomationActivationService(db).disable(current_user, workspace_id, payload)
+    return await AutomationPolicyService(db).get(current_user, workspace_id)
+
+
+@router.post(
+    "/telegram-attempts/{attempt_id}/resolve",
+    response_model=TelegramAttemptResolutionRead,
+)
+async def resolve_telegram_attempt(
+    attempt_id: UUID,
+    payload: TelegramAttemptResolutionRequest,
+    current_user: CurrentUser,
+    workspace_id: HttpWorkspaceId,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> TelegramAttemptResolutionRead:
+    result = await AutomationActivationService(db).resolve_telegram_attempt(
+        current_user, workspace_id, attempt_id, payload
+    )
+    return TelegramAttemptResolutionRead.model_validate(result)
+
+
+@router.get("/telegram-attempts/unresolved", response_model=list[TelegramAttemptRead])
+async def list_unresolved_telegram_attempts(
+    current_user: CurrentUser,
+    workspace_id: HttpWorkspaceId,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> list[TelegramAttemptRead]:
+    attempts = await AutomationActivationService(db).list_telegram_attempts(
+        current_user, workspace_id
+    )
+    return [
+        TelegramAttemptRead(
+            id=item.id,
+            workspace_id=workspace_id,
+            queue_id=item.queue_id,
+            attempt_number=item.attempt_number,
+            status=item.status,
+            occurred_at=item.occurred_at,
+            content_hash=item.content_hash,
+        )
+        for item in attempts
+    ]
 
 
 @router.get("/runs", response_model=AutomationRunListResponse)

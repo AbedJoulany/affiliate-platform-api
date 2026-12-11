@@ -21,6 +21,7 @@ import {
 } from "@/features/channels/hooks/useChannels";
 import type { Channel, FacebookPage } from "@/features/channels/types/api";
 import {
+  useAutomationActivation,
   useAutomationPolicy,
   usePatchAutomationPolicy,
 } from "../hooks/useAutomationPolicy";
@@ -102,6 +103,7 @@ function AutomationForm({
   onReload: () => Promise<AutomationPolicy | undefined>;
 }) {
   const patch = usePatchAutomationPolicy();
+  const activation = useAutomationActivation();
   const [toast, setToast] = useState<{ message: string; tone: "success" | "error" } | null>(null);
   const [conflict, setConflict] = useState(false);
   const initialValues = useMemo(() => toAutomationFormValues(data), [data]);
@@ -213,6 +215,43 @@ function AutomationForm({
               <span className="mt-1 block text-xs text-muted-foreground">هذا يحفظ تفضيلك فقط ولا يبدأ أي تشغيل أو نشر.</span>
             </span>
           </label>
+          {!canEdit && <ReadOnlyNotice />}
+        </Card>
+
+        <Card className="border-amber-500/40 bg-amber-500/5">
+          <SectionHeading title="حالة التشغيل التلقائي" description="التفعيل موافقة منفصلة عن الإتاحة الفعلية. يبقى التشغيل محجوباً حتى فتح بوابة الخادم بشكل صريح." />
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <Badge tone={data.execution_available ? "success" : "warning"}>
+              {data.execution_available ? "متاح للتنفيذ" : data.activation_state === "active" ? "مفعّل ومسجّل، لكن محجوب" : "غير مفعّل"}
+            </Badge>
+            {canEdit && (
+              <>
+                <Button
+                  type="button"
+                  disabled={activation.isPending || !data.configuration_ready || !data.enabled}
+                  loading={activation.isPending && data.activation_state !== "active"}
+                  onClick={() => {
+                    const reason = window.prompt("سبب طلب التفعيل:", "موافقة المشغل")?.trim();
+                    if (reason) activation.mutate({ workspaceId, active: true, reason });
+                  }}
+                >
+                  تسجيل التفعيل
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={activation.isPending || data.activation_state !== "active"}
+                  onClick={() => {
+                    const reason = window.prompt("سبب إيقاف التفعيل:", "إيقاف المشغل")?.trim();
+                    if (reason) activation.mutate({ workspaceId, active: false, reason });
+                  }}
+                >
+                  تسجيل الإيقاف
+                </Button>
+              </>
+            )}
+          </div>
+          <p className="mt-3 text-sm text-muted-foreground">لا تبدأ هذه الأدوات مزوداً خارجياً، ولا تلغي طلباً جارياً. محاولات Telegram غير المؤكدة تبقى محجوبة حتى مراجعة صريحة.</p>
           {!canEdit && <ReadOnlyNotice />}
         </Card>
 
@@ -388,6 +427,8 @@ function executionStateLabel(state: AutomationPolicy["execution_state"]) {
     disabled: "محفوظة دون تفعيل",
     configured_not_ready: "تحتاج مراجعة",
     configured_ready_not_active: "جاهزة دون تشغيل",
+    active: "مفعّلة",
+    blocked: "مفعّلة لكن محجوبة",
   };
   return labels[state];
 }

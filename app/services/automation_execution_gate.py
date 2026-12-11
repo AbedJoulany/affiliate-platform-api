@@ -6,7 +6,7 @@ from typing import Any
 from redis import asyncio as redis
 from redis.exceptions import RedisError
 
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 
 logger = logging.getLogger(__name__)
 
@@ -14,6 +14,12 @@ logger = logging.getLogger(__name__)
 # it stops work at the next check boundary; in-flight provider calls are not cancelled.
 AUTOMATION_EXECUTION_LATCH_KEY = "product-a:automation:execution-enabled"
 AUTOMATION_EXECUTION_LATCH_VALUE = "enabled"
+
+# These switches remain intentionally closed until the separately approved
+# activation phase.  Keep the shared availability calculation in this module
+# so policy inspection and orchestration do not import each other.
+WORKSPACE_ACTIVATION_IMPLEMENTED = False
+AI_BUDGET_ENFORCEMENT_IMPLEMENTED = True
 
 _runtime_redis: Any | None = None
 
@@ -24,6 +30,20 @@ class AutomationExecutionStopped(RuntimeError):
 
 class AutomationRunOwnershipLost(RuntimeError):
     """Raised when a worker no longer holds the active durable run lease."""
+
+
+def automation_execution_available(settings: Settings | None = None) -> bool:
+    current = settings or get_settings()
+    return bool(
+        current.automation_execution_enabled
+        and not current.automation_emergency_stop
+        and WORKSPACE_ACTIVATION_IMPLEMENTED
+        and AI_BUDGET_ENFORCEMENT_IMPLEMENTED
+    )
+
+
+async def automation_side_effect_permitted() -> bool:
+    return await automation_execution_permitted(automation_execution_available())
 
 
 async def automation_execution_permitted(available: bool) -> bool:
