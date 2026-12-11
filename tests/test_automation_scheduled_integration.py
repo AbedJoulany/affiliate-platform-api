@@ -193,6 +193,7 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
         """
         import os
         from redis import Redis
+        import traceback
 
         import app.services.automation_execution_gate as gate
         import app.services.automation_content as automation_content
@@ -257,7 +258,11 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
         original_preview = AutomationContentGenerationService.preview_for_run
 
         async def diagnostic_preview(self, *args, **kwargs):
-            result = await original_preview(self, *args, **kwargs)
+            try:
+                result = await original_preview(self, *args, **kwargs)
+            except BaseException:
+                traceback.print_exc()
+                raise
             print(
                 "STEP2 generation result:",
                 [
