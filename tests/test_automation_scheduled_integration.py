@@ -190,13 +190,11 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
 
     ai_call_key = f"step2:ai:{uuid4().hex}"
     publish_call_key = f"step2:publish:{uuid4().hex}"
-    diagnostic_key = f"step2:diagnostic:{uuid4().hex}"
-    redis_client.delete(ai_call_key, publish_call_key, diagnostic_key)
+    redis_client.delete(ai_call_key, publish_call_key)
     worker_code = textwrap.dedent(
         """
         import os
         import sys
-        import traceback
         from redis import Redis
 
         import app.services.automation_execution_gate as gate
@@ -223,56 +221,7 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
             SyntheticConfiguredProvider()
         )
 
-        original_execute_pipeline = orchestration.AutomationOrchestrationService._execute_pipeline
-
-        async def traced_execute_pipeline(self, *args, **kwargs):
-            try:
-                return await original_execute_pipeline(self, *args, **kwargs)
-            except BaseException as exc:
-                info = sys.exc_info()
-                frames = traceback.extract_tb(info[2]) if info[2] is not None else []
-                locations = ",".join(
-                    f"{frame.filename}:{frame.lineno}:{frame.name}"
-                    for frame in frames
-                    if "site-packages" not in frame.filename
-                )
-                record_diagnostic(
-                    "pipeline_exception "
-                    f"type={type(exc).__name__} locations={locations}"
-                )
-                raise
-
-        orchestration.AutomationOrchestrationService._execute_pipeline = traced_execute_pipeline
-
         redis_client = Redis.from_url(os.environ["CELERY_BROKER_URL"])
-
-        def record_diagnostic(value):
-            redis_client.set(os.environ["STEP2_DIAGNOSTIC_KEY"], value)
-
-        original_preview_for_run = (
-            automation_content.AutomationContentGenerationService.preview_for_run
-        )
-
-        async def traced_preview_for_run(self, *args, **kwargs):
-            try:
-                response = await original_preview_for_run(self, *args, **kwargs)
-            except BaseException as exc:
-                record_diagnostic(f"preview_exception type={type(exc).__name__}")
-                raise
-            results = ",".join(
-                f"{result.status}:{result.error_category or 'none'}" for result in response.results
-            )
-            record_diagnostic(
-                "preview_result "
-                f"selected={response.selected_count} generated={response.generated_count} "
-                f"results={results} "
-                f"ai_calls={redis_client.get(os.environ['STEP2_AI_CALL_KEY']) or 0}"
-            )
-            return response
-
-        automation_content.AutomationContentGenerationService.preview_for_run = (
-            traced_preview_for_run
-        )
 
         async def fake_ai(self, product, **kwargs):
             redis_client.incr(os.environ["STEP2_AI_CALL_KEY"])
@@ -325,7 +274,6 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
     worker_env["STEP2_AI_CALL_KEY"] = ai_call_key
     worker_env["STEP2_PUBLISH_CALL_KEY"] = publish_call_key
     worker_env["STEP2_TARGET_CHAT_ID"] = target_chat_id
-    worker_env["STEP2_DIAGNOSTIC_KEY"] = diagnostic_key
     worker_env["AUTOMATION_AI_BUDGET_ENABLED"] = "true"
     # The PostgreSQL job runs this scenario after other budget tests against
     # the same disposable database. Keep this workflow isolated from their
@@ -401,31 +349,14 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
                 process.terminate()
         worker_stdout, worker_stderr = worker_process.communicate(timeout=5)
         beat_stdout, beat_stderr = beat_process.communicate(timeout=5)
-        async with session_factory() as session:
-            policy_state = await session.scalar(
-                select(AutomationPolicy).where(
-                    AutomationPolicy.workspace_id == workspace_id
-                )
-            )
-        policy_diagnostic = (
-            "missing"
-            if policy_state is None
-            else (
-                f"enabled={policy_state.enabled} "
-                f"preferred={policy_state.preferred_time_local} "
-                f"revision={policy_state.revision}"
-            )
-        )
         pytest.fail(
             "Beat/worker did not complete a durable automation run. "
-            f"Parent policy: {policy_diagnostic}. "
             f"Observed state: run={run.status if run else None} "
             f"run_error={run.error_category if run else None} "
             f"item={item.status if item else None} "
             f"generation={item.generation_state if item else None} "
             f"item_error={item.failure_category if item else None} "
             f"queue_id={item.queue_item_id if item else None}. "
-            f"diagnostic={redis_client.get(diagnostic_key)}. "
             f"Worker stdout: {worker_stdout[-4000:]} "
             f"Worker stderr: {worker_stderr[-4000:]} "
             f"Beat stdout: {beat_stdout[-4000:]} "
@@ -540,7 +471,6 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
         AUTOMATION_EXECUTION_LATCH_KEY,
         ai_call_key,
         publish_call_key,
-        diagnostic_key,
     )
     redis_client.close()
     await engine.dispose()
