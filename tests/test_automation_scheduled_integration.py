@@ -193,7 +193,6 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
         """
         import os
         from redis import Redis
-        import traceback
 
         import app.services.automation_execution_gate as gate
         import app.services.automation_content as automation_content
@@ -203,8 +202,6 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
         from app.ai.usage import ProviderUsage
         from app.schemas.ai_content import GenerateContentResponse
         from app.services.ai_content import AIContentService
-        from app.services.automation_content import AutomationContentGenerationService
-        from app.services.automation_orchestration import AutomationOrchestrationService
         from app.telegram.publisher import TelegramPublisher
         from app.telegram.types import TelegramPublishResult
         from app.worker.celery_app import celery_app
@@ -256,35 +253,6 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
 
         AIContentService.generate_for_product_with_usage = fake_ai
         TelegramPublisher.publish = fake_publish
-        original_pipeline = AutomationOrchestrationService._execute_pipeline
-
-        async def diagnostic_pipeline(self, *args, **kwargs):
-            try:
-                return await original_pipeline(self, *args, **kwargs)
-            except BaseException:
-                traceback.print_exc()
-                raise
-
-        AutomationOrchestrationService._execute_pipeline = diagnostic_pipeline
-        original_preview = AutomationContentGenerationService.preview_for_run
-
-        async def diagnostic_preview(self, *args, **kwargs):
-            try:
-                result = await original_preview(self, *args, **kwargs)
-            except BaseException:
-                traceback.print_exc()
-                raise
-            print(
-                "STEP2 generation result:",
-                [
-                    (item.status, item.error_category, item.product_id)
-                    for item in result.results
-                ],
-                flush=True,
-            )
-            return result
-
-        AutomationContentGenerationService.preview_for_run = diagnostic_preview
         celery_app.worker_main([
             "worker",
             "--pool=solo",
