@@ -16,6 +16,10 @@ def test_protected_live_workflow_is_manual_and_fail_closed_by_default():
     assert "AUTOMATION_BOUNDED_DISCOVERY_MAX_REQUESTS: \"1\"" in text
     assert "AI_MAX_ATTEMPTS: \"1\"" in text
     assert "ALIEXPRESS_MAX_RETRIES: \"0\"" in text
+    assert "python scripts/protected_live_redis.py set" in text
+    assert "python scripts/protected_live_redis.py delete" in text
+    assert "python scripts/protected_live_redis.py assert-absent" in text
+    assert "redis-cli -h" not in text
     assert "if: always()" in text
     for secret_name in (
         "ALIEXPRESS_APP_KEY",

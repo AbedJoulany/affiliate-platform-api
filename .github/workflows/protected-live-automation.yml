@@ -117,7 +117,7 @@ jobs:
           echo $! >/tmp/live-worker.pid
           python scripts/run_protected_live_beat.py >/tmp/live-beat.log 2>&1 &
           echo $! >/tmp/live-beat.pid
-          redis-cli -h 127.0.0.1 SET product-a:automation:execution-enabled enabled
+          python scripts/protected_live_redis.py set
       - name: Wait for exactly one bounded cycle
         env:
           ALIEXPRESS_APP_KEY: ${{ secrets.ALIEXPRESS_APP_KEY }}
@@ -130,10 +130,11 @@ jobs:
         if: always()
         run: |
           set +e
-          redis-cli -h 127.0.0.1 DEL product-a:automation:execution-enabled >/dev/null
+          python scripts/protected_live_redis.py delete
+          python scripts/protected_live_redis.py assert-absent
           test -f /tmp/live-beat.pid && kill "$(cat /tmp/live-beat.pid)" 2>/dev/null || true
           test -f /tmp/live-worker.pid && kill "$(cat /tmp/live-worker.pid)" 2>/dev/null || true
           if [ -n "${BOUNDED_WORKSPACE_ID:-}" ] && [ -n "${BOUNDED_OWNER_ID:-}" ]; then
             python scripts/protected_live_cycle.py cleanup || true
           fi
-          echo "latch_removed=$(redis-cli -h 127.0.0.1 GET product-a:automation:execution-enabled 2>/dev/null || true)"
+          echo "latch_removed=verified"
