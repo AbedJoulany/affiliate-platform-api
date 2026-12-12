@@ -6,13 +6,19 @@ from uuid import UUID, uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.aliexpress.client import AliExpressAffiliateClient
+from app.aliexpress.types import DiscoveryMode, ProductSortOption
+from app.core.config import get_settings
+from app.core.enums import ProductStatus
 from app.models.automation_policy import AutomationPolicy
 from app.models.automation_run import AutomationRun, AutomationRunItem
 from app.repositories.automation_policy import AutomationPolicyRepository
 from app.repositories.automation_run import AutomationRunRepository
+from app.repositories.product import ProductRepository
 from app.repositories.workspace_settings import WorkspaceSettingsRepository
 from app.schemas.automation_content import AutomationContentPreviewRequest
 from app.schemas.automation_policy import AutomationDestinationRead
+from app.schemas.discovery import ProductDiscoveryQuery
 from app.services.automation_ai_budget import AutomationAIBudgetService
 from app.services.automation_content import AutomationContentGenerationService
 from app.services.automation_execution_gate import (
@@ -24,6 +30,8 @@ from app.services.automation_execution_gate import (
 from app.services.automation_queue import AutomationQueueService
 from app.services.automation_scheduling import SchedulingError, resolve_local_time, resolve_timezone
 from app.services.exceptions import ServiceError
+from app.services.product_discovery import ProductDiscoveryService
+from app.services.product_importer import ProductImporter
 
 MAX_PRODUCTS_PER_RUN = 2
 MAX_DISPATCH_LATENESS = timedelta(minutes=5)
@@ -55,6 +63,13 @@ class AutomationOrchestrationService:
         self.runs = AutomationRunRepository(session)
         self.queue = AutomationQueueService(session)
 
+    @staticmethod
+    def _lease_duration() -> timedelta:
+        settings = get_settings()
+        if settings.automation_bounded_mode_enabled:
+            return timedelta(seconds=settings.automation_bounded_execution_timeout_seconds)
+        return RUN_LEASE
+
     async def dispatch_due(self, *, now_utc: datetime | None = None) -> dict[str, int | str]:
         # This is deliberately before any repository access or transaction.
         if not await automation_execution_permitted(automation_execution_available()):
@@ -63,6 +78,8 @@ class AutomationOrchestrationService:
 
     async def _dispatch_enabled(self, *, now_utc: datetime) -> dict[str, int | str]:
         now_utc = now_utc.astimezone(UTC)
+        settings = get_settings()
+        lease_duration = self._lease_duration()
         resumable = await self._recover_expired(now_utc)
         for run_id in resumable:
             owner = f"recovery:{uuid4()}"
@@ -70,11 +87,22 @@ class AutomationOrchestrationService:
                 run_id,
                 now=now_utc,
                 lease_owner=owner,
-                lease_expires_at=now_utc + RUN_LEASE,
+                lease_expires_at=now_utc + lease_duration,
             ):
                 await self.session.commit()
                 await self.execute_claimed_run(run_id, lease_owner=owner)
         policies = await self.policies.list_enabled(limit=100)
+        if settings.automation_bounded_mode_enabled:
+            if (
+                not settings.automation_bounded_workspace_id
+                or not settings.automation_bounded_cycle_date
+            ):
+                return {"status": "bounded_configuration_invalid", "claimed": 0, "missed": 0}
+            policies = [
+                policy
+                for policy in policies
+                if policy.workspace_id == settings.automation_bounded_workspace_id
+            ]
         claimed = missed = 0
         for policy in policies:
             settings_row = await self.settings.get_by_workspace_id(policy.workspace_id)
@@ -84,6 +112,11 @@ class AutomationOrchestrationService:
                     now_utc, timezone_name, policy.preferred_time_local
                 )
             except SchedulingError:
+                continue
+            if (
+                settings.automation_bounded_mode_enabled
+                and local_date != settings.automation_bounded_cycle_date
+            ):
                 continue
             if now_utc < scheduled_for:
                 continue
@@ -96,8 +129,9 @@ class AutomationOrchestrationService:
                 local_date=local_date,
                 scheduled_for=scheduled_for,
                 lease_owner=None if is_missed else owner,
-                lease_expires_at=now_utc if is_missed else now_utc + RUN_LEASE,
+                lease_expires_at=now_utc if is_missed else now_utc + lease_duration,
                 initial_status="missed" if is_missed else "claimed",
+                bounded_mode=settings.automation_bounded_mode_enabled,
             )
             if run is None:
                 continue
@@ -126,7 +160,7 @@ class AutomationOrchestrationService:
             run_id,
             lease_owner=lease_owner,
             now=datetime.now(UTC),
-            lease_duration=RUN_LEASE,
+            lease_duration=self._lease_duration(),
         )
         if run is None:
             await self.session.rollback()
@@ -145,6 +179,15 @@ class AutomationOrchestrationService:
                 run,
                 for_update=True,
             )
+            settings = get_settings()
+            if settings.automation_bounded_mode_enabled:
+                if (
+                    run.workspace_id != settings.automation_bounded_workspace_id
+                    or settings.automation_bounded_destination_id is None
+                    or destination.provider != "telegram"
+                    or destination.channel_id != settings.automation_bounded_destination_id
+                ):
+                    raise AutomationExecutionStopped("Bounded automation target is not authorized")
             await self.session.commit()
             await self._execute_pipeline(
                 run,
@@ -217,7 +260,7 @@ class AutomationOrchestrationService:
             run_id,
             lease_owner=lease_owner,
             now=datetime.now(UTC),
-            lease_duration=RUN_LEASE,
+            lease_duration=self._lease_duration(),
         )
 
     async def _require_owned_run(self, run_id: UUID, lease_owner: str) -> AutomationRun:
@@ -237,12 +280,24 @@ class AutomationOrchestrationService:
         for_update: bool,
     ):
         try:
-            return await self.queue._preflight(
+            result = await self.queue._preflight(
                 run.workspace_id,
                 run.policy_revision,
                 require_enabled=True,
                 for_update=for_update,
             )
+            settings = get_settings()
+            if settings.automation_bounded_mode_enabled:
+                policy, destination, _ = result
+                if (
+                    run.workspace_id != settings.automation_bounded_workspace_id
+                    or settings.automation_bounded_destination_id is None
+                    or policy.ai_provider != "gemini"
+                    or destination.provider != "telegram"
+                    or destination.channel_id != settings.automation_bounded_destination_id
+                ):
+                    raise AutomationExecutionStopped("Bounded automation target is not authorized")
+            return result
         except (ServiceError, SchedulingError) as exc:
             raise AutomationExecutionStopped(
                 "Saved automation policy or destination is no longer eligible"
@@ -318,6 +373,47 @@ class AutomationOrchestrationService:
             await self.session.commit()
 
         existing_items = await self.runs.items_for_run(run_id)
+        candidate_product_ids: list[UUID] | None = None
+        if run.bounded_mode:
+            candidate_product_ids = [
+                item.product_id for item in existing_items if item.product_id is not None
+            ]
+            if run.discovery_request_count == 0:
+                run.discovery_request_count = 1
+                await self.session.commit()
+                discovery = ProductDiscoveryService(
+                    AliExpressAffiliateClient(), ProductImporter(self.session)
+                )
+                discovery_result = await discovery.discover(
+                    ProductDiscoveryQuery(
+                        mode=DiscoveryMode.HOT,
+                        sort=ProductSortOption.ORDERS_DESC,
+                        page=1,
+                        page_size=1,
+                        persist=True,
+                        keywords=policy.keywords,
+                    )
+                )
+                candidate_product_ids = []
+                products = ProductRepository(self.session)
+                for discovered in discovery_result.products:
+                    product = await products.get_by_aliexpress_product_id(
+                        discovered.aliexpress_product_id
+                    )
+                    if product is not None and product.affiliate_url:
+                        product.status = ProductStatus.ACTIVE
+                        candidate_product_ids.append(product.id)
+                await self.session.commit()
+            elif not candidate_product_ids:
+                run = await self._require_owned_run(run_id, lease_owner)
+                run.status = "needs_operator_review"
+                run.completed_at = datetime.now(UTC)
+                run.lease_owner = None
+                run.lease_expires_at = None
+                run.error_category = "discovery_outcome_uncertain"
+                run.error_summary = "Discovery may have completed; automatic rediscovery is blocked"
+                await self.session.commit()
+                return
         if any(item.generation_state in {"started", "uncertain"} for item in existing_items):
             run = await self._require_owned_run(run_id, lease_owner)
             await AutomationAIBudgetService(self.session).recover_interrupted_run(run_id)
@@ -349,7 +445,7 @@ class AutomationOrchestrationService:
             }
             if "run_lease_owner" in signature(preview).parameters:
                 preview_kwargs["run_lease_owner"] = lease_owner
-            content = await preview(
+            request_args = (
                 workspace_id,
                 AutomationContentPreviewRequest(
                     expected_policy_revision=policy_revision,
@@ -358,8 +454,10 @@ class AutomationOrchestrationService:
                     idempotency_key=f"run:{run_id}",
                 ),
                 run_id,
-                **preview_kwargs,
             )
+            if candidate_product_ids is not None:
+                preview_kwargs["candidate_product_ids"] = candidate_product_ids
+            content = await preview(*request_args, **preview_kwargs)
             run = await self._require_owned_run(run_id, lease_owner)
             for generated in content.results:
                 item = await self.runs.get_item(run_id, generated.product_id)
@@ -454,6 +552,13 @@ class AutomationOrchestrationService:
                 run_item.failure_category = queue_result.error_category
                 run_item.failure_summary = "Queue scheduling did not complete"
                 await self.session.commit()
+            elif run.bounded_mode:
+                await self._assert_execution_permitted()
+                await self._require_owned_run(run_id, lease_owner)
+                await self.queue.queue_service.publishing_service.publish_queue_item(
+                    queue_result.queue_item_id,
+                    mark_transport_failure_terminal=True,
+                )
 
         run = await self._require_owned_run(run_id, lease_owner)
         items = await self.runs.items_for_run(run_id)
@@ -494,6 +599,13 @@ class AutomationOrchestrationService:
 
     async def _recover_expired(self, now_utc: datetime) -> list[UUID]:
         expired = await self.runs.expired_runs(now=now_utc)
+        settings = get_settings()
+        if settings.automation_bounded_mode_enabled:
+            expired = [
+                run
+                for run in expired
+                if run.workspace_id == settings.automation_bounded_workspace_id
+            ]
         resumable: list[UUID] = []
         for run in expired:
             expired_lease_at = run.lease_expires_at

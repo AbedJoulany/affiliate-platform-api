@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+from datetime import date
 from functools import lru_cache
+from uuid import UUID
 
 from pydantic import Field, PostgresDsn, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -81,6 +83,12 @@ class Settings(BaseSettings):
     # activation also requires the durable workspace and runtime gates.
     automation_workspace_activation_enabled: bool = False
     celery_automation_dispatch_interval_seconds: int = 60
+    automation_bounded_mode_enabled: bool = False
+    automation_bounded_workspace_id: UUID | None = None
+    automation_bounded_destination_id: UUID | None = None
+    automation_bounded_cycle_date: date | None = None
+    automation_bounded_execution_timeout_seconds: int = Field(default=900, ge=60, le=3600)
+    automation_bounded_discovery_max_requests: int = Field(default=1, ge=1, le=1)
 
     # Internal automation AI admission remains disabled until every explicit
     # limit is configured. These are limits, not default spending thresholds.

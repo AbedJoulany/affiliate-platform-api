@@ -18,6 +18,47 @@ celery_app = Celery(
     ],
 )
 
+_standard_beat_schedule = {
+    "process-publish-queue": {
+        "task": "app.worker.tasks.publishing.process_publish_queue",
+        "schedule": float(settings.celery_publish_interval_seconds),
+    },
+    "refresh-hot-products": {
+        "task": "app.worker.tasks.discovery.refresh_hot_products",
+        "schedule": float(settings.celery_discovery_hot_interval_seconds),
+    },
+    "refresh-trending-products": {
+        "task": "app.worker.tasks.discovery.refresh_trending_products",
+        "schedule": float(settings.celery_discovery_trending_interval_seconds),
+    },
+    "refresh-aliexpress-categories": {
+        "task": "app.worker.tasks.discovery.refresh_categories",
+        "schedule": float(settings.celery_discovery_categories_interval_seconds),
+    },
+    "worker-heartbeat": {
+        "task": "app.worker.tasks.health.worker_heartbeat",
+        "schedule": float(settings.celery_heartbeat_interval_seconds),
+    },
+    "dispatch-due-automations": {
+        "task": "app.worker.tasks.automation.dispatch_due_automations",
+        "schedule": float(settings.celery_automation_dispatch_interval_seconds),
+    },
+}
+
+_bounded_beat_schedule = {
+    "worker-heartbeat": _standard_beat_schedule["worker-heartbeat"],
+    "dispatch-due-automations": _standard_beat_schedule["dispatch-due-automations"],
+}
+
+
+def build_beat_schedule(settings):
+    """Return the standard schedule or the fail-closed bounded schedule."""
+    return (
+        _bounded_beat_schedule
+        if settings.automation_bounded_mode_enabled
+        else _standard_beat_schedule
+    )
+
 celery_app.conf.update(
     task_serializer="json",
     accept_content=["json"],
@@ -30,32 +71,7 @@ celery_app.conf.update(
     worker_send_task_events=True,
     task_send_sent_event=True,
     worker_prefetch_multiplier=1,
-    beat_schedule={
-        "process-publish-queue": {
-            "task": "app.worker.tasks.publishing.process_publish_queue",
-            "schedule": float(settings.celery_publish_interval_seconds),
-        },
-        "refresh-hot-products": {
-            "task": "app.worker.tasks.discovery.refresh_hot_products",
-            "schedule": float(settings.celery_discovery_hot_interval_seconds),
-        },
-        "refresh-trending-products": {
-            "task": "app.worker.tasks.discovery.refresh_trending_products",
-            "schedule": float(settings.celery_discovery_trending_interval_seconds),
-        },
-        "refresh-aliexpress-categories": {
-            "task": "app.worker.tasks.discovery.refresh_categories",
-            "schedule": float(settings.celery_discovery_categories_interval_seconds),
-        },
-        "worker-heartbeat": {
-            "task": "app.worker.tasks.health.worker_heartbeat",
-            "schedule": float(settings.celery_heartbeat_interval_seconds),
-        },
-        "dispatch-due-automations": {
-            "task": "app.worker.tasks.automation.dispatch_due_automations",
-            "schedule": float(settings.celery_automation_dispatch_interval_seconds),
-        },
-    },
+    beat_schedule=build_beat_schedule(settings),
 )
 
 

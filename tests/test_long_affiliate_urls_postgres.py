@@ -53,7 +53,7 @@ def postgres_at_023():
 
     legacy_product_id = asyncio.run(insert_legacy_product())
     command.upgrade(Config("alembic.ini"), "024")
-    command.upgrade(Config("alembic.ini"), "025")
+    command.upgrade(Config("alembic.ini"), "026")
     yield legacy_product_id
 
 

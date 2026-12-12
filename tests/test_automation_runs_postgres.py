@@ -32,7 +32,7 @@ def postgres_migrated():
     assert os.environ.get("DATABASE_URL") == POSTGRES_URL
     config = Config("alembic.ini")
     command.upgrade(config, "021")
-    command.upgrade(config, "025")
+    command.upgrade(config, "026")
     yield
 
 
@@ -78,7 +78,7 @@ async def test_migration_021_upgrade_downgrade_and_schema_constraints():
     assert "automation_runs" not in run_tables
     assert "automation_run_items" not in run_tables
 
-    await asyncio.to_thread(command.upgrade, config, "021")
+    await asyncio.to_thread(command.upgrade, config, "026")
     columns, unique_names, checks = await _run_schema_details()
     column_names = {column["name"] for column in columns}
     assert {"generated_content", "generation_state", "queue_item_id"} <= column_names

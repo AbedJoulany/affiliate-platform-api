@@ -33,7 +33,7 @@ def postgres_discovery_migrated():
 
     config = Config("alembic.ini")
     command.upgrade(config, "020")
-    command.upgrade(config, "025")
+    command.upgrade(config, "026")
     yield
 
 

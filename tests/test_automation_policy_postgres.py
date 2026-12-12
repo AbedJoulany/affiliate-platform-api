@@ -59,7 +59,7 @@ def postgres_migrated():
     assert not asyncio.run(table_exists())
     command.upgrade(config, "020")
     assert asyncio.run(table_exists())
-    command.upgrade(config, "025")
+    command.upgrade(config, "026")
 
     yield
 

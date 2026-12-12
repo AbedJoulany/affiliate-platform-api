@@ -95,6 +95,8 @@ def _is_final_celery_attempt(task) -> bool:
     retry_jitter=True,
 )
 def process_publish_queue(self, batch_size: int | None = None) -> dict:
+    if get_settings().automation_bounded_mode_enabled:
+        return {"status": "disabled_bounded_mode"}
     return run_async(
         _process_publish_queue(
             batch_size,
@@ -112,6 +114,8 @@ def process_publish_queue(self, batch_size: int | None = None) -> dict:
     retry_jitter=True,
 )
 def publish_queue_item_task(self, queue_id: str) -> dict:
+    if get_settings().automation_bounded_mode_enabled:
+        return {"status": "disabled_bounded_mode"}
     return run_async(
         _publish_single_queue_item(
             UUID(queue_id),
