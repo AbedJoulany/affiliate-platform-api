@@ -5,15 +5,15 @@ from __future__ import annotations
 import argparse
 import os
 
-from redis import Redis
+import redis
 
 
 LATCH_KEY = "product-a:automation:execution-enabled"
 LATCH_VALUE = "enabled"
 
 
-def client() -> Redis:
-    return Redis.from_url(
+def client() -> redis.Redis:
+    return redis.Redis.from_url(
         os.environ["CELERY_BROKER_URL"],
         decode_responses=True,
         socket_connect_timeout=5,
