@@ -24,6 +24,7 @@ class AutomationRunRepository:
         lease_owner: str | None,
         lease_expires_at: datetime,
         initial_status: str = "claimed",
+        bounded_mode: bool = False,
     ) -> AutomationRun | None:
         """Atomically reserve one logical workspace/policy/local-day run."""
         values = {
@@ -37,6 +38,7 @@ class AutomationRunRepository:
             "lease_owner": lease_owner,
             "lease_expires_at": lease_expires_at,
             "heartbeat_at": datetime.now(UTC),
+            "bounded_mode": bounded_mode,
         }
         dialect = self.session.get_bind().dialect.name
         if dialect == "postgresql":

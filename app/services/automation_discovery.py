@@ -58,13 +58,18 @@ class AutomationDiscoveryService:
     async def preview_for_orchestration(
         self,
         workspace_id: UUID,
+        candidate_product_ids: list[UUID] | None = None,
     ) -> AutomationDiscoveryPreviewResponse:
         """Internal read path for a persisted, workspace-scoped automation run."""
-        return await self._preview_workspace(workspace_id)
+        return await self._preview_workspace(
+            workspace_id,
+            candidate_product_ids=candidate_product_ids,
+        )
 
     async def _preview_workspace(
         self,
         workspace_id: UUID,
+        candidate_product_ids: list[UUID] | None = None,
     ) -> AutomationDiscoveryPreviewResponse:
         policy = await self.policies.get_by_workspace_id(workspace_id)
         if policy is None:
@@ -84,17 +89,24 @@ class AutomationDiscoveryService:
             query.keywords
         )
         selection_timestamp = datetime.now(UTC)
-        candidates_with_probe = await self.products.list_active_recommendation_candidates(
-            min_price=query.min_price,
-            max_price=query.max_price,
-            min_rating=query.min_rating,
-            min_orders=query.min_orders,
-            min_discount=query.min_discount,
-            min_commission=query.min_commission,
-            max_commission=query.max_commission,
-            keyword_tokens=keyword_tokens if use_sql_keyword_prefilter else (),
-            limit=self.PROBE_LIMIT,
-        )
+        if candidate_product_ids is None:
+            candidates_with_probe = await self.products.list_active_recommendation_candidates(
+                min_price=query.min_price,
+                max_price=query.max_price,
+                min_rating=query.min_rating,
+                min_orders=query.min_orders,
+                min_discount=query.min_discount,
+                min_commission=query.min_commission,
+                max_commission=query.max_commission,
+                keyword_tokens=keyword_tokens if use_sql_keyword_prefilter else (),
+                limit=self.PROBE_LIMIT,
+            )
+        else:
+            candidates_with_probe = [
+                product
+                for product in await self.products.get_by_ids(candidate_product_ids)
+                if product.status.value in {"active", "draft"}
+            ]
         truncated = len(candidates_with_probe) > self.CANDIDATE_CAP
         candidates = candidates_with_probe[: self.CANDIDATE_CAP]
         keyword_matched = [

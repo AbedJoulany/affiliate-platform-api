@@ -78,6 +78,14 @@ class ProductRepository(BaseRepository[Product]):
         )
         return result.scalar_one_or_none()
 
+    async def get_by_ids(self, product_ids: list[UUID]) -> list[Product]:
+        if not product_ids:
+            return []
+        result = await self.session.execute(
+            select(Product).where(Product.id.in_(product_ids)).order_by(Product.id)
+        )
+        return list(result.scalars().all())
+
     async def list_active_recommendation_candidates(
         self,
         *,

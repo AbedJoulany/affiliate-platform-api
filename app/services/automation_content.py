@@ -152,6 +152,7 @@ class AutomationContentGenerationService:
         on_before_provider_submission: Callable[[UUID], Awaitable[None]],
         on_generation_succeeded: Callable[[AutomationContentProductResult], Awaitable[None]],
         run_lease_owner: str | None = None,
+        candidate_product_ids: list[UUID] | None = None,
     ) -> AutomationContentPreviewResponse:
         """Internal path for a validated durable run; no synthetic user is used."""
         return await self._preview(
@@ -165,6 +166,7 @@ class AutomationContentGenerationService:
             on_before_provider_submission=on_before_provider_submission,
             on_generation_succeeded=on_generation_succeeded,
             run_lease_owner=run_lease_owner,
+            candidate_product_ids=candidate_product_ids,
         )
 
     async def _preview(
@@ -179,6 +181,7 @@ class AutomationContentGenerationService:
         on_generation_started: Callable[[UUID], Awaitable[None]] | None = None,
         on_before_provider_submission: Callable[[UUID], Awaitable[None]] | None = None,
         run_lease_owner: str | None = None,
+        candidate_product_ids: list[UUID] | None = None,
         on_generation_succeeded: (
             Callable[[AutomationContentProductResult], Awaitable[None]] | None
         ) = None,
@@ -221,11 +224,15 @@ class AutomationContentGenerationService:
         provider_call_started = False
         try:
             discovery_service = AutomationDiscoveryService(self.session)
-            discovery_operation = (
-                discovery_service.preview(user, workspace_id)
-                if user is not None
-                else discovery_service.preview_for_orchestration(workspace_id)
-            )
+            if user is not None:
+                discovery_operation = discovery_service.preview(user, workspace_id)
+            elif candidate_product_ids is None:
+                discovery_operation = discovery_service.preview_for_orchestration(workspace_id)
+            else:
+                discovery_operation = discovery_service.preview_for_orchestration(
+                    workspace_id,
+                    candidate_product_ids=candidate_product_ids,
+                )
             discovery = await self._await_with_deadline(discovery_operation, claim)
             current_policy = await self._await_with_deadline(
                 self.policies.get_by_workspace_id(workspace_id),

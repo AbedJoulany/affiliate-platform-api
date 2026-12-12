@@ -46,7 +46,7 @@ def postgres_migrated():
     if not POSTGRES_URL:
         pytest.skip("Requires isolated PostgreSQL")
     assert os.environ.get("DATABASE_URL") == POSTGRES_URL
-    command.upgrade(Config("alembic.ini"), "025")
+    command.upgrade(Config("alembic.ini"), "026")
     yield
 
 
