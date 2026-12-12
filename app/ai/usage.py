@@ -42,6 +42,10 @@ MODEL_TOKEN_BOUNDS: dict[tuple[str, str], ModelTokenBounds] = {
     ("openai", "gpt-4o-mini-2024-07-18"): ModelTokenBounds(128_000, 16_384),
     # https://ai.google.dev/gemini-api/docs/models/gemini-4-hydrogen
     ("gemini", "gemini-4-hydrogen"): ModelTokenBounds(1_048_576, 65_536),
+    # https://ai.google.dev/api/models
+    # Verified from models/gemini-3.5-flash-lite metadata (version
+    # 3.5-flash-lite-07-2026) on 2026-12-12.
+    ("gemini", "gemini-3.5-flash-lite"): ModelTokenBounds(1_048_576, 65_536),
 }
 
 

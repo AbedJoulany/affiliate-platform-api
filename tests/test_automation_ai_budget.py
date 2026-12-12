@@ -241,6 +241,21 @@ def test_budget_configuration_and_model_bounds_fail_closed():
     assert gemini_plan.token_bounds.max_input_tokens == 1_048_576
     assert gemini_plan.reservation_tokens > 1_048_576
 
+    current_gemini_plan = AutomationAIBudgetService(
+        None,
+        _settings(
+            automation_ai_workspace_daily_token_limit=1_049_600,
+            automation_ai_global_daily_token_limit=1_049_600,
+            automation_ai_max_output_tokens=1024,
+        ),
+    ).plan("gemini", "gemini-3.5-flash-lite")
+    assert current_gemini_plan.token_bounds.max_input_tokens == 1_048_576
+    assert current_gemini_plan.token_bounds.max_output_tokens == 65_536
+    assert current_gemini_plan.reservation_tokens == 1_049_600
+
+    insufficient_ceiling = 8192
+    assert insufficient_ceiling < current_gemini_plan.reservation_tokens
+
     for settings, provider, model in (
         (_settings(automation_ai_budget_enabled=False), "openai", "gpt-4o-mini-2024-07-18"),
         (
