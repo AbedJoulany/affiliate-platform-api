@@ -7,7 +7,6 @@ import os
 
 import redis
 
-
 LATCH_KEY = "product-a:automation:execution-enabled"
 LATCH_VALUE = "enabled"
 
