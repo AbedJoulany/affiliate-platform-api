@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Date,
     DateTime,
@@ -76,6 +77,8 @@ class AutomationRun(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     queued_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     skipped_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     failed_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    bounded_mode: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    discovery_request_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     error_category: Mapped[str | None] = mapped_column(String(100), nullable=True)
     error_summary: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
