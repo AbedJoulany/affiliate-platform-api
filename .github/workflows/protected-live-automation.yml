@@ -99,7 +99,7 @@ jobs:
           fi
       - name: Prepare disposable workspace and policy
         env:
-          JWT_SECRET_KEY: ${{ secrets.LIVE_CYCLE_JWT_SECRET }}
+          JWT_SECRET_KEY: ${{ secrets.JWT_SECRET_KEY }}
         run: |
           set -euo pipefail
           python scripts/protected_live_cycle.py prepare | tee /tmp/live-cycle-vars
