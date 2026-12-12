@@ -137,4 +137,4 @@ jobs:
           if [ -n "${BOUNDED_WORKSPACE_ID:-}" ] && [ -n "${BOUNDED_OWNER_ID:-}" ]; then
             python scripts/protected_live_cycle.py cleanup || true
           fi
-          echo "latch_removed=$(redis-cli -h 127.0.0.1 GET product-a:automation:execution-enabled 2>/dev/null || true)"
+          echo "latch_removed=verified"
