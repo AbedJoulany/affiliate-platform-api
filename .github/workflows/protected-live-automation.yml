@@ -1,0 +1,139 @@
+name: Protected bounded live automation
+
+on:
+  workflow_dispatch:
+    inputs:
+      authorization_issue:
+        description: Open issue carrying the one-time live-cycle-authorized label
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: protected-bounded-live-cycle
+  cancel-in-progress: false
+
+jobs:
+  live-cycle:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      github.run_attempt == 1 &&
+      vars.LIVE_CYCLE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: live-automation
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: live_cycle
+          POSTGRES_PASSWORD: isolated_live_cycle_only
+          POSTGRES_DB: live_cycle
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U live_cycle -d live_cycle"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      APP_ENV: development
+      DATABASE_URL: postgresql+asyncpg://live_cycle:isolated_live_cycle_only@127.0.0.1:5432/live_cycle
+      TEST_POSTGRES_URL: postgresql+asyncpg://live_cycle:isolated_live_cycle_only@127.0.0.1:5432/live_cycle
+      CELERY_BROKER_URL: redis://127.0.0.1:6379/0
+      CELERY_RESULT_BACKEND: redis://127.0.0.1:6379/0
+      AUTOMATION_WORKSPACE_ACTIVATION_ENABLED: "true"
+      AUTOMATION_EXECUTION_ENABLED: "true"
+      AUTOMATION_EMERGENCY_STOP: "false"
+      AUTOMATION_BOUNDED_MODE_ENABLED: "true"
+      AUTOMATION_BOUNDED_EXECUTION_TIMEOUT_SECONDS: "900"
+      AUTOMATION_BOUNDED_DISCOVERY_MAX_REQUESTS: "1"
+      AUTOMATION_AI_BUDGET_ENABLED: "true"
+      AUTOMATION_AI_WORKSPACE_DAILY_REQUEST_LIMIT: "1"
+      AUTOMATION_AI_GLOBAL_DAILY_REQUEST_LIMIT: "1"
+      AUTOMATION_AI_WORKSPACE_DAILY_TOKEN_LIMIT: "1049600"
+      AUTOMATION_AI_GLOBAL_DAILY_TOKEN_LIMIT: "1049600"
+      AUTOMATION_AI_MAX_OUTPUT_TOKENS: "1024"
+      AI_MAX_ATTEMPTS: "1"
+      ALIEXPRESS_MAX_RETRIES: "0"
+      GEMINI_MODEL: gemini-3.5-flash-lite
+      TELEGRAM_TEST_CHAT_ID: ${{ vars.TELEGRAM_TEST_CHAT_ID }}
+      TELEGRAM_TEST_USERNAME: ${{ vars.TELEGRAM_TEST_USERNAME }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[dev]"
+      - run: alembic upgrade 026
+      - name: Consume one-time authorization
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTHORIZATION_ISSUE: ${{ inputs.authorization_issue }}
+        run: |
+          set -euo pipefail
+          [[ "$AUTHORIZATION_ISSUE" =~ ^[0-9]+$ ]]
+          state="$(gh api "repos/${GITHUB_REPOSITORY}/issues/${AUTHORIZATION_ISSUE}" --jq '.state')"
+          [[ "$state" == "open" ]]
+          labels="$(gh api "repos/${GITHUB_REPOSITORY}/issues/${AUTHORIZATION_ISSUE}/labels" --jq '.[].name')"
+          grep -Fx 'live-cycle-authorized' <<<"$labels"
+          gh api --method DELETE \
+            "repos/${GITHUB_REPOSITORY}/issues/${AUTHORIZATION_ISSUE}/labels/live-cycle-authorized" >/dev/null
+          if gh api "repos/${GITHUB_REPOSITORY}/issues/${AUTHORIZATION_ISSUE}/labels" --jq '.[].name' | grep -Fxq 'live-cycle-authorized'; then
+            echo 'Authorization label was not consumed' >&2
+            exit 1
+          fi
+      - name: Prepare disposable workspace and policy
+        env:
+          JWT_SECRET_KEY: ${{ secrets.LIVE_CYCLE_JWT_SECRET }}
+        run: |
+          set -euo pipefail
+          python scripts/protected_live_cycle.py prepare | tee /tmp/live-cycle-vars
+          while IFS='=' read -r key value; do printf '%s=%s\n' "$key" "$value" >> "$GITHUB_ENV"; done < /tmp/live-cycle-vars
+      - name: Start actual solo Worker and bounded Beat
+        env:
+          ALIEXPRESS_APP_KEY: ${{ secrets.ALIEXPRESS_APP_KEY }}
+          ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
+          ALIEXPRESS_TRACKING_ID: ${{ secrets.ALIEXPRESS_TRACKING_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          set -euo pipefail
+          celery -A app.worker.celery_app worker --pool=solo --concurrency=1 --loglevel=INFO >/tmp/live-worker.log 2>&1 &
+          echo $! >/tmp/live-worker.pid
+          python scripts/run_protected_live_beat.py >/tmp/live-beat.log 2>&1 &
+          echo $! >/tmp/live-beat.pid
+          redis-cli -h 127.0.0.1 SET product-a:automation:execution-enabled enabled
+      - name: Wait for exactly one bounded cycle
+        env:
+          ALIEXPRESS_APP_KEY: ${{ secrets.ALIEXPRESS_APP_KEY }}
+          ALIEXPRESS_APP_SECRET: ${{ secrets.ALIEXPRESS_APP_SECRET }}
+          ALIEXPRESS_TRACKING_ID: ${{ secrets.ALIEXPRESS_TRACKING_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: python scripts/protected_live_cycle.py collect
+      - name: Mandatory cleanup
+        if: always()
+        run: |
+          set +e
+          redis-cli -h 127.0.0.1 DEL product-a:automation:execution-enabled >/dev/null
+          test -f /tmp/live-beat.pid && kill "$(cat /tmp/live-beat.pid)" 2>/dev/null || true
+          test -f /tmp/live-worker.pid && kill "$(cat /tmp/live-worker.pid)" 2>/dev/null || true
+          if [ -n "${BOUNDED_WORKSPACE_ID:-}" ] && [ -n "${BOUNDED_OWNER_ID:-}" ]; then
+            python scripts/protected_live_cycle.py cleanup || true
+          fi
+          echo "latch_removed=$(redis-cli -h 127.0.0.1 GET product-a:automation:execution-enabled 2>/dev/null || true)"
