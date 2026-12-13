@@ -103,7 +103,7 @@ async def prepare() -> None:
             enabled=True,
             provider=AutomationProvider.TELEGRAM.value,
             telegram_channel_id=channel.id,
-            keywords="bounded-live-cycle",
+            keywords=None,
             products_per_run=1,
             posts_per_day=1,
             frequency=AutomationFrequency.DAILY.value,

@@ -33,6 +33,7 @@ def test_bounded_configuration_is_one_request_and_fail_closed_by_default():
     )
 
     assert settings.automation_bounded_discovery_max_requests == 1
+    assert settings.automation_bounded_discovery_page_size == 20
     assert settings.automation_bounded_execution_timeout_seconds == 900
     assert settings.automation_execution_enabled is False
     assert settings.automation_emergency_stop is True

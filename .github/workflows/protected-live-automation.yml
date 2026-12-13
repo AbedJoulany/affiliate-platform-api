@@ -61,6 +61,7 @@ jobs:
       AUTOMATION_BOUNDED_MODE_ENABLED: "true"
       AUTOMATION_BOUNDED_EXECUTION_TIMEOUT_SECONDS: "900"
       AUTOMATION_BOUNDED_DISCOVERY_MAX_REQUESTS: "1"
+      AUTOMATION_BOUNDED_DISCOVERY_PAGE_SIZE: "20"
       AUTOMATION_AI_BUDGET_ENABLED: "true"
       AUTOMATION_AI_WORKSPACE_DAILY_REQUEST_LIMIT: "1"
       AUTOMATION_AI_GLOBAL_DAILY_REQUEST_LIMIT: "1"
@@ -132,6 +133,11 @@ jobs:
           set +e
           python scripts/protected_live_redis.py delete
           python scripts/protected_live_redis.py assert-absent
+          for log_file in /tmp/live-worker.log /tmp/live-beat.log; do
+            if [ -f "$log_file" ]; then
+              grep 'SANITIZED_DISCOVERY_DIAGNOSTIC' "$log_file" || true
+            fi
+          done
           test -f /tmp/live-beat.pid && kill "$(cat /tmp/live-beat.pid)" 2>/dev/null || true
           test -f /tmp/live-worker.pid && kill "$(cat /tmp/live-worker.pid)" 2>/dev/null || true
           if [ -n "${BOUNDED_WORKSPACE_ID:-}" ] && [ -n "${BOUNDED_OWNER_ID:-}" ]; then
