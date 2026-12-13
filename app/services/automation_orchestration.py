@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import json
+import logging
+from dataclasses import asdict
 from datetime import UTC, date, datetime, time, timedelta
 from inspect import signature
 from uuid import UUID, uuid4
@@ -36,6 +39,7 @@ from app.services.product_importer import ProductImporter
 MAX_PRODUCTS_PER_RUN = 2
 MAX_DISPATCH_LATENESS = timedelta(minutes=5)
 RUN_LEASE = timedelta(minutes=10)
+logger = logging.getLogger(__name__)
 
 
 def daily_slot(
@@ -389,21 +393,41 @@ class AutomationOrchestrationService:
                         mode=DiscoveryMode.HOT,
                         sort=ProductSortOption.ORDERS_DESC,
                         page=1,
-                        page_size=1,
+                        page_size=get_settings().automation_bounded_discovery_page_size,
                         persist=True,
                         keywords=policy.keywords,
                     )
                 )
                 candidate_product_ids = []
+                rejection_counts = {
+                    "missing_affiliate_url": 0,
+                    "not_persisted_or_not_found": 0,
+                }
                 products = ProductRepository(self.session)
                 for discovered in discovery_result.products:
                     product = await products.get_by_aliexpress_product_id(
                         discovered.aliexpress_product_id
                     )
-                    if product is not None and product.affiliate_url:
+                    if product is None:
+                        rejection_counts["not_persisted_or_not_found"] += 1
+                    elif not product.affiliate_url:
+                        rejection_counts["missing_affiliate_url"] += 1
+                    else:
                         product.status = ProductStatus.ACTIVE
                         candidate_product_ids.append(product.id)
                 await self.session.commit()
+                diagnostics = discovery_result.diagnostics
+                diagnostics.policy_eligible_count = len(candidate_product_ids)
+                diagnostics.rejection_counts = rejection_counts
+                diagnostics.terminal_outcome = (
+                    "no_eligible_product"
+                    if not candidate_product_ids
+                    else "eligible_products_available"
+                )
+                logger.info(
+                    "SANITIZED_DISCOVERY_DIAGNOSTIC %s",
+                    json.dumps(asdict(diagnostics), sort_keys=True),
+                )
             elif not candidate_product_ids:
                 run = await self._require_owned_run(run_id, lease_owner)
                 run.status = "needs_operator_review"

@@ -14,11 +14,13 @@ def test_protected_live_workflow_is_manual_and_fail_closed_by_default():
     assert "cancel-in-progress: false" in text
     assert "live-cycle-authorized" in text
     assert "AUTOMATION_BOUNDED_DISCOVERY_MAX_REQUESTS: \"1\"" in text
+    assert "AUTOMATION_BOUNDED_DISCOVERY_PAGE_SIZE: \"20\"" in text
     assert "AI_MAX_ATTEMPTS: \"1\"" in text
     assert "ALIEXPRESS_MAX_RETRIES: \"0\"" in text
     assert "python scripts/protected_live_redis.py set" in text
     assert "python scripts/protected_live_redis.py delete" in text
     assert "python scripts/protected_live_redis.py assert-absent" in text
+    assert "SANITIZED_DISCOVERY_DIAGNOSTIC" in text
     assert "redis-cli -h" not in text
     assert "if: always()" in text
     for secret_name in (
@@ -39,3 +41,11 @@ def test_live_cycle_helper_reports_only_sanitized_fields():
     assert "generated_content" not in text
     assert "TELEGRAM_BOT_TOKEN" not in text
     assert "GEMINI_API_KEY" not in text
+
+
+def test_protected_live_policy_omits_synthetic_search_keyword():
+    text = (Path(__file__).parents[1] / "scripts" / "protected_live_cycle.py").read_text(
+        encoding="utf-8"
+    )
+    assert 'keywords=None' in text
+    assert "bounded-live-cycle" not in text

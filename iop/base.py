@@ -115,6 +115,7 @@ class IopResponse(object):
         self.code = None
         self.message = None
         self.request_id = None
+        self.http_status = None
         self.body = None
     
     def __str__(self, *args, **kwargs):
@@ -175,6 +176,7 @@ class IopClient(object):
             raise err
 
         response = IopResponse()
+        response.http_status = getattr(r, "status_code", None)
 
         jsonobj = r.json()
 

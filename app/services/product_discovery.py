@@ -1,8 +1,18 @@
-from dataclasses import dataclass
+import json
+import logging
+from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from decimal import Decimal
+from urllib.parse import urlparse
 
 from app.aliexpress.client import AliExpressAffiliateClient
+from app.aliexpress.constants import (
+    METHOD_FEATURED_PROMO_PRODUCTS,
+    METHOD_HOT_PRODUCT_QUERY,
+    METHOD_PRODUCT_QUERY,
+    METHOD_SMART_MATCH,
+)
+from app.aliexpress.exceptions import AliExpressAPIError
 from app.aliexpress.response_parser import AliExpressPageMeta
 from app.aliexpress.schemas import AliExpressProductData
 from app.aliexpress.scoring import calculate_initial_product_score
@@ -21,11 +31,35 @@ from app.schemas.discovery import (
 )
 from app.services.product_importer import ProductImporter
 
+logger = logging.getLogger(__name__)
+
+
+@dataclass
+class DiscoveryDiagnostics:
+    api_method: str
+    mode: str
+    page: int
+    page_size: int
+    sort: str
+    country: str | None
+    keywords_present: bool
+    raw_product_count: int | None = None
+    normalized_product_count: int | None = None
+    affiliate_eligible_count: int | None = None
+    policy_eligible_count: int | None = None
+    selected_count: int | None = None
+    rejection_counts: dict[str, int] = field(default_factory=dict)
+    terminal_outcome: str = "unknown"
+    failure_category: str | None = None
+    http_status: int | None = None
+    provider_status: str | int | None = None
+
 
 @dataclass
 class DiscoveryResult:
     response: ProductDiscoveryResponse
     products: list[AliExpressProductData]
+    diagnostics: DiscoveryDiagnostics
 
 
 class ProductDiscoveryService:
@@ -38,7 +72,37 @@ class ProductDiscoveryService:
         self.importer = importer
 
     async def discover(self, query: ProductDiscoveryQuery) -> DiscoveryResult:
-        products, meta = await self._fetch_by_mode(query)
+        client_country = getattr(self.client.settings, "aliexpress_country", None)
+        diagnostics = DiscoveryDiagnostics(
+            api_method=self._api_method(query.mode),
+            mode=query.mode.value,
+            page=query.page,
+            page_size=query.page_size,
+            sort=query.sort.value,
+            country=client_country if isinstance(client_country, str) else None,
+            keywords_present=bool(query.keywords and query.keywords.strip()),
+        )
+        try:
+            products, meta = await self._fetch_by_mode(query)
+        except AliExpressAPIError as exc:
+            diagnostics.failure_category = "provider_or_transport_error"
+            diagnostics.http_status = exc.http_status
+            diagnostics.provider_status = exc.code
+            diagnostics.terminal_outcome = "provider_error"
+            self._log_diagnostics(diagnostics)
+            raise
+        except (TypeError, ValueError):
+            diagnostics.failure_category = "parsing_or_normalization_error"
+            diagnostics.terminal_outcome = "parsing_or_normalization_error"
+            self._log_diagnostics(diagnostics)
+            raise
+
+        diagnostics.raw_product_count = meta.current_count
+        diagnostics.http_status = meta.http_status
+        diagnostics.normalized_product_count = len(products)
+        diagnostics.affiliate_eligible_count = sum(
+            1 for product in products if self._has_valid_affiliate_url(product.promotion_url)
+        )
         products = self._dedupe_products(products)
         products = self._apply_filters(products, query)
         products = self._apply_sort(products, query.sort)
@@ -60,7 +124,37 @@ class ProductDiscoveryService:
             sort=query.sort,
             persisted_count=persisted_count,
         )
-        return DiscoveryResult(response=response, products=products)
+        diagnostics.terminal_outcome = (
+            "empty_provider_result"
+            if diagnostics.raw_product_count == 0
+            else "products_available"
+        )
+        self._log_diagnostics(diagnostics)
+        return DiscoveryResult(response=response, products=products, diagnostics=diagnostics)
+
+    @staticmethod
+    def _api_method(mode: DiscoveryMode) -> str:
+        return {
+            DiscoveryMode.HOT: METHOD_HOT_PRODUCT_QUERY,
+            DiscoveryMode.TRENDING: METHOD_SMART_MATCH,
+            DiscoveryMode.DEALS: METHOD_FEATURED_PROMO_PRODUCTS,
+            DiscoveryMode.BIG_DISCOUNT: METHOD_FEATURED_PROMO_PRODUCTS,
+            DiscoveryMode.COMMISSION: METHOD_FEATURED_PROMO_PRODUCTS,
+        }.get(mode, METHOD_PRODUCT_QUERY)
+
+    @staticmethod
+    def _has_valid_affiliate_url(value: str | None) -> bool:
+        if not value or not value.strip():
+            return False
+        parsed = urlparse(value.strip())
+        return parsed.scheme in {"http", "https"} and bool(parsed.netloc)
+
+    @staticmethod
+    def _log_diagnostics(diagnostics: DiscoveryDiagnostics) -> None:
+        logger.info(
+            "SANITIZED_DISCOVERY_DIAGNOSTIC %s",
+            json.dumps(asdict(diagnostics), sort_keys=True),
+        )
 
     async def search(self, query: ProductSearchQuery) -> DiscoveryResult:
         discovery_query = ProductDiscoveryQuery(

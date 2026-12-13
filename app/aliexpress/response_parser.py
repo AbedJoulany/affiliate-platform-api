@@ -10,6 +10,7 @@ class AliExpressPageMeta:
     current_count: int
     total_count: int
     is_finished: bool
+    http_status: int | None = None
 
 def extract_response_root(payload: dict, method: str | None = None) -> dict:
     """Dynamically extracts the core data block by stripping any endpoint-specific outer keys."""
@@ -73,6 +74,8 @@ def normalize_product_list(raw_products: object) -> list[dict]:
 def extract_products_and_meta(
     payload: dict,
     method: str | None = None,
+    *,
+    http_status: int | None = None,
 ) -> tuple[list[dict], AliExpressPageMeta]:
     root = extract_response_root(payload, method)
     result = extract_result_payload(root)
@@ -91,6 +94,7 @@ def extract_products_and_meta(
         current_count=current_count,
         total_count=total_count,
         is_finished=is_finished,
+        http_status=http_status,
     )
 
 def extract_categories(payload: dict, method: str | None = None) -> list[dict]:
