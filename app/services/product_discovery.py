@@ -51,6 +51,7 @@ class DiscoveryDiagnostics:
     rejection_counts: dict[str, int] = field(default_factory=dict)
     terminal_outcome: str = "unknown"
     failure_category: str | None = None
+    http_status: int | None = None
     provider_status: str | int | None = None
 
 
@@ -85,6 +86,7 @@ class ProductDiscoveryService:
             products, meta = await self._fetch_by_mode(query)
         except AliExpressAPIError as exc:
             diagnostics.failure_category = "provider_or_transport_error"
+            diagnostics.http_status = exc.http_status
             diagnostics.provider_status = exc.code
             diagnostics.terminal_outcome = "provider_error"
             self._log_diagnostics(diagnostics)
@@ -96,6 +98,7 @@ class ProductDiscoveryService:
             raise
 
         diagnostics.raw_product_count = meta.current_count
+        diagnostics.http_status = meta.http_status
         diagnostics.normalized_product_count = len(products)
         diagnostics.affiliate_eligible_count = sum(
             1 for product in products if self._has_valid_affiliate_url(product.promotion_url)

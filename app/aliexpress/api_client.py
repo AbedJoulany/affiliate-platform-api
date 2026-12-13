@@ -42,6 +42,7 @@ class AliExpressAPIClient:
         self._rate_limit_lock = asyncio.Lock()
         self._last_request_at: float | None = None
         self._iop_client: iop.IopClient | None = None
+        self._last_http_status: int | None = None
 
     @property
     def is_configured(self) -> bool:
@@ -92,7 +93,16 @@ class AliExpressAPIClient:
             page_size=str(min(max(page_size, 1), 50)),
             **business_params,
         )
-        return extract_products_and_meta(payload, method)
+        try:
+            return extract_products_and_meta(
+                payload,
+                method,
+                http_status=self._last_http_status,
+            )
+        except AliExpressAPIError as exc:
+            if exc.http_status is None:
+                exc.http_status = self._last_http_status
+            raise
 
     async def fetch_all_products(
         self,
@@ -188,6 +198,7 @@ class AliExpressAPIClient:
 
     async def _execute_once(self, request: iop.IopRequest) -> dict:
         client = self._get_iop_client()
+        self._last_http_status = None
         try:
             response = await asyncio.to_thread(client.execute, request)
         except Exception as exc:
@@ -198,7 +209,15 @@ class AliExpressAPIClient:
                 raise AliExpressAPIError(message) from exc
             raise AliExpressAPIError(f"AliExpress IOP SDK request failed: {message}") from exc
 
+        self._last_http_status = self._coerce_http_status(response)
         return self._parse_iop_response(response)
+
+    @staticmethod
+    def _coerce_http_status(response: iop.IopResponse) -> int | None:
+        value = getattr(response, "http_status", None)
+        if value is None:
+            value = getattr(response, "status_code", None)
+        return value if isinstance(value, int) and not isinstance(value, bool) else None
 
     def _parse_iop_response(self, response: iop.IopResponse) -> dict:
         if response.code and response.code not in ("", "0"):
@@ -207,23 +226,38 @@ class AliExpressAPIClient:
                 response.code in {str(code) for code in CREDENTIAL_ERROR_CODES}
                 or "invalid app" in message.lower()
             ):
-                raise AliExpressCredentialsError(message, code=response.code)
+                raise AliExpressCredentialsError(
+                    message, code=response.code, http_status=self._last_http_status
+                )
             if response.code in {"429", "503"} or "rate limit" in message.lower():
-                raise AliExpressRateLimitError(message, code=response.code)
-            raise AliExpressAPIError(message, code=response.code)
+                raise AliExpressRateLimitError(
+                    message, code=response.code, http_status=self._last_http_status
+                )
+            raise AliExpressAPIError(
+                message, code=response.code, http_status=self._last_http_status
+            )
 
         body = response.body
         if body is None:
-            raise AliExpressAPIError("AliExpress API returned an empty response")
+            raise AliExpressAPIError(
+                "AliExpress API returned an empty response",
+                http_status=self._last_http_status,
+            )
         if isinstance(body, str):
             try:
                 parsed = json.loads(body)
             except ValueError as exc:
-                raise AliExpressAPIError("AliExpress API returned invalid JSON") from exc
+                raise AliExpressAPIError(
+                    "AliExpress API returned invalid JSON",
+                    http_status=self._last_http_status,
+                ) from exc
             return parsed
         if isinstance(body, dict):
             return body
-        raise AliExpressAPIError("AliExpress API returned an unexpected response type")
+        raise AliExpressAPIError(
+            "AliExpress API returned an unexpected response type",
+            http_status=self._last_http_status,
+        )
 
     async def _apply_rate_limit(self) -> None:
         min_interval = self.settings.aliexpress_rate_limit_interval_seconds
@@ -262,7 +296,11 @@ class AliExpressAPIClient:
         message = str(error.get("msg") or error.get("sub_msg") or "AliExpress API error")
 
         if code in CREDENTIAL_ERROR_CODES or "invalid app" in message.lower():
-            raise AliExpressCredentialsError(message, code=code)
+            raise AliExpressCredentialsError(
+                message, code=code, http_status=self._last_http_status
+            )
         if code in (429, "429") or "rate limit" in message.lower():
-            raise AliExpressRateLimitError(message, code=code)
-        raise AliExpressAPIError(message, code=code)
+            raise AliExpressRateLimitError(
+                message, code=code, http_status=self._last_http_status
+            )
+        raise AliExpressAPIError(message, code=code, http_status=self._last_http_status)

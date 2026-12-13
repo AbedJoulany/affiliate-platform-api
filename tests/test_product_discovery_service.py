@@ -152,3 +152,21 @@ async def test_discovery_logs_provider_error_without_payload(caplog):
     assert "provider_error" in caplog.text
     assert '"provider_status": 429' in caplog.text
     assert "secret payload" not in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_discovery_diagnostic_keeps_http_and_provider_status_separate(caplog):
+    client = SimpleNamespace(
+        settings=SimpleNamespace(aliexpress_country="IL"),
+        get_hot_products=AsyncMock(
+            side_effect=AliExpressAPIError(
+                "sanitized failure", code="provider-429", http_status=503
+            )
+        ),
+    )
+
+    with caplog.at_level(logging.INFO), pytest.raises(AliExpressAPIError):
+        await ProductDiscoveryService(client).discover_hot(ProductDiscoveryQuery())
+
+    assert '"http_status": 503' in caplog.text
+    assert '"provider_status": "provider-429"' in caplog.text
