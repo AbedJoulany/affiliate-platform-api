@@ -396,6 +396,7 @@ async def test_bounded_orchestration_persists_sanitized_discovery_evidence(
             select(AutomationRun).where(AutomationRun.workspace_id == bounded_workspace_id)
         )
         assert run is not None
+        await session.refresh(run)
         evidence = await session.scalar(
             select(AutomationDiscoveryEvidence).where(
                 AutomationDiscoveryEvidence.run_id == run.id
