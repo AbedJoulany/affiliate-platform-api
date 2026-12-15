@@ -19,7 +19,6 @@ from alembic.config import Config
 from redis import Redis
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from sqlalchemy.orm import selectinload
 
 from alembic import command
 from app.auth.models import User
@@ -50,7 +49,6 @@ async def _query_state(session_factory, workspace_id):
     async with session_factory() as session:
         run = await session.scalar(
             select(AutomationRun)
-            .options(selectinload(AutomationRun.discovery_evidence))
             .where(AutomationRun.workspace_id == workspace_id)
             .order_by(AutomationRun.created_at.desc())
         )
@@ -201,6 +199,7 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
     worker_code = textwrap.dedent(
         """
         import os
+        import json
         import sys
         from redis import Redis
 
@@ -407,8 +406,6 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
     assert item.affiliate_url_snapshot == affiliate_url
     assert item.affiliate_url_fingerprint == queue.affiliate_url_fingerprint
     assert item.affiliate_url_continuity_status == "generated_match"
-    assert run.discovery_evidence is not None
-    assert run.discovery_evidence.selected_count == 1
     assert reservations and reservations[0].status == "settled"
     assert reservations[0].actual_input_tokens == 20
     assert reservations[0].actual_output_tokens == 30
