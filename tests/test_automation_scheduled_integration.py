@@ -462,7 +462,11 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
             )
             product = await session.scalar(
                 select(Product).where(
-                    Product.affiliate_url == "https://affiliate.example/scheduled-canonical"
+                    Product.affiliate_url
+                    == (
+                        "https://affiliate.example/scheduled-canonical?tag=phase%204b"
+                        "&ref=a%2Bb&order=two%26one"
+                    )
                 )
             )
             expired_run = AutomationRun(
