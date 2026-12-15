@@ -30,6 +30,7 @@ class AutomationOperationsRepository:
         )
         result = await self.session.execute(
             select(AutomationRun)
+            .options(selectinload(AutomationRun.discovery_evidence))
             .where(*filters)
             .order_by(AutomationRun.created_at.desc(), AutomationRun.id.desc())
             .offset((query.page - 1) * query.page_size)
@@ -39,7 +40,7 @@ class AutomationOperationsRepository:
 
     async def get_run(self, workspace_id: UUID, run_id: UUID) -> AutomationRun | None:
         return await self.session.scalar(
-            select(AutomationRun).where(
+            select(AutomationRun).options(selectinload(AutomationRun.discovery_evidence)).where(
                 AutomationRun.id == run_id,
                 AutomationRun.workspace_id == workspace_id,
             )

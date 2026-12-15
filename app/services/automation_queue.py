@@ -26,6 +26,7 @@ from app.schemas.automation_queue import (
 )
 from app.schemas.queue import QueueCreate
 from app.services.automation_content import AutomationContentGenerationService
+from app.services.automation_evidence import affiliate_url_fingerprint
 from app.services.automation_execution_gate import (
     AutomationExecutionStopped,
     AutomationRunOwnershipLost,
@@ -195,6 +196,7 @@ class AutomationQueueService:
         item: AutomationContentProductResult,
         timezone_name: str,
         before_commit: Callable[[QueueItem], Awaitable[None]] | None = None,
+        automation_run_item_id: UUID | None = None,
     ) -> AutomationQueueProductResult:
         if not item.content or not item.affiliate_url:
             return self._queue_result(
@@ -225,6 +227,8 @@ class AutomationQueueService:
                 timezone_name=timezone_name,
                 preferred_time_local=policy.preferred_time_local,
                 daily_limit=policy.posts_per_day,
+                expected_affiliate_url_fingerprint=affiliate_url_fingerprint(item.affiliate_url),
+                automation_run_item_id=automation_run_item_id,
             )
             if before_commit is not None:
                 await before_commit(queue_item)

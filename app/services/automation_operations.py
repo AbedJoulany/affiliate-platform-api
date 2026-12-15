@@ -310,7 +310,10 @@ class AutomationOperationsService:
 
     @staticmethod
     def _run_read(run, *, items=None) -> AutomationRunRead:
-        from app.schemas.automation_operations import AutomationRunItemRead
+        from app.schemas.automation_operations import (
+            AutomationDiscoveryEvidenceRead,
+            AutomationRunItemRead,
+        )
         return AutomationRunRead(
             id=run.id,
             workspace_id=run.workspace_id,
@@ -339,9 +342,20 @@ class AutomationOperationsService:
                     queue_item_id=item.queue_item_id,
                     queue_created_at=item.queue_created_at,
                     failure_category=item.failure_category,
+                    external_product_id=item.external_product_id,
+                    selection_policy=item.selection_policy,
+                    selection_metrics=item.selection_metrics,
+                    selected_at=item.selected_at,
+                    affiliate_url_fingerprint=item.affiliate_url_fingerprint,
+                    affiliate_url_continuity_status=item.affiliate_url_continuity_status,
                 )
                 for item in (items or [])
             ],
+            discovery_evidence=(
+                AutomationDiscoveryEvidenceRead.model_validate(run.discovery_evidence)
+                if run.discovery_evidence is not None
+                else None
+            ),
         )
 
     @staticmethod

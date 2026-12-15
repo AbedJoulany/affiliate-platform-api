@@ -120,6 +120,13 @@ class QueueItem(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     image_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
     button_text: Mapped[str | None] = mapped_column(String(128), nullable=True)
     button_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    automation_run_item_id: Mapped[UUID | None] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("automation_run_items.id", ondelete="SET NULL"),
+        nullable=True,
+        unique=True,
+    )
+    affiliate_url_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)
     telegram_message_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
     channel: Mapped["TelegramChannel | None"] = relationship("TelegramChannel")

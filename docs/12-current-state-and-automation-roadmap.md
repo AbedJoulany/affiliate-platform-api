@@ -2,7 +2,7 @@
 
 **Status:** Canonical operational summary for documentation reconciliation.
 **Baseline:** `7687e2836031b3405e99b57da7408af8851d3a71` (PR #48 merged).
-**Alembic source head:** `024`.
+**Alembic source head:** `024` on main; this Step 4B branch adds pending migration `027`.
 **Execution gate:** closed; `WORKSPACE_ACTIVATION_IMPLEMENTED = False`.
 
 Step 1 adds durable workspace activation approvals and owner/admin controls in
@@ -40,6 +40,12 @@ remains in the roadmap, API guide, release runbook, and validation records.
   telemetry is not represented as healthy or zero.
 - Phase 11 provider validation, backup/recovery rehearsal, and supervised-local
   deployment evidence are accepted. This is not public production deployment.
+- Step 4B adds pending durable, sanitized discovery evidence; selection identity
+  and policy metrics; affiliate-URL continuity fingerprints; and an explicit
+  automation-run-item link on Queue items. It does not expose URLs or provider
+  payloads in diagnostics, and it does not change the default-closed execution
+  gate. AI reservations and publishing attempts remain the authoritative
+  durable settlement and outcome records.
 - Phase 12.1B and 12.1C.2 are merged. Connected Import First validation passed
   with mocked APIs; mobile, accessibility, visual screenshots, normal-length
   URL coverage, and commission attribution remain deferred.
@@ -67,7 +73,7 @@ acceptance scenario before being described as a complete sharing workflow.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | A1 Activation controls | 12.6 / A | Recorded approval is implemented in migration `025`; effective execution remains closed by the gate | P0 | Separately approve effective activation after disposable validation | Unauthorized users rejected; recorded activation is explicit, reversible, audited, and fail-closed when latch or policy is unavailable | Mandatory / conditional for public production | No paid infrastructure required; risk is accidental unattended execution |
 | A2 Telegram resolution | 9C.2 / A | Owner/admin evidence resolution is implemented; unresolved `started` attempts remain blocked for provider submission | P0 | Preserve explicit evidence resolution; no automatic retry/release/unblock | Ambiguous attempt cannot resubmit; resolution is authorized, idempotent, audited, and workspace-scoped | Mandatory / mandatory for unattended public operation | Provider outcome remains unknown; operator evidence does not prove delivery |
-| A3 Activation validation | 12.6 / A | Existing run/lease/budget/Queue protections require end-to-end validation with the gate deliberately opened only in a disposable target | P0 | A1, A2, and deployment/rollback procedure | One bounded run has durable identity, lease fencing, budget admission, Queue reuse, safe stop, and no duplicate provider attempt | Mandatory / mandatory | Live provider cost and quota require separate approval |
+| A3 Activation validation | 12.6 / A | Existing run/lease/budget/Queue protections plus pending Step 4B durable evidence require end-to-end validation with the gate deliberately opened only in a disposable target | P0 | A1, A2, Step 4B, and deployment/rollback procedure | One bounded run reconstructs discovery, selection, URL fingerprints, AI settlement, Queue provenance, publishing outcome, and safe stop without duplicate provider attempt | Mandatory / mandatory | Live provider cost and quota require separate approval |
 | A4 Operational readiness | 12.6 / A | Existing supervised profile and recovery procedure; no unattended alert delivery or system-wide telemetry | P0 | A1–A3, operator, backup, escalation, and stop procedure | Restore/restart/rollback rehearsed; escalation ownership documented; emergency stop prevents new submissions | Mandatory / mandatory | In-flight calls cannot be cancelled; remote backup/alerting remain unknown |
 | B1 Accessibility and visual closeout | 12.1E / B | Validation missing: mobile connected flow, RTL, keyboard/focus, screenshots, overflow, normal-length URL | P1 | Existing frontend and mocked API harness | Required viewports and interactions pass with screenshots; no duplicate hidden controls; both URL lengths covered | Optional for automation / recommended before public production | No code scope is implied by this documentation task |
 | B2 Dashboard hierarchy | 12.1D / B | Proposed UX improvement; existing Dashboard and Operations contracts are available | P2 | No activation dependency | Values retain unavailable/zero distinction; workspace switching has no leakage | Optional / optional | Avoid duplicating Operations UI |
