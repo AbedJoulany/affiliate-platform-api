@@ -263,13 +263,18 @@ async def test_bounded_orchestration_persists_sanitized_discovery_evidence(
             keywords="bounded-fixture",
             preferred_time_local=(now - timedelta(minutes=1)).time(),
         )
-        session.add_all([policy, WorkspaceSettings(workspace_id=workspace.id, timezone="UTC")])
+        bounded_workspace_id = workspace.id
+        bounded_channel_id = channel.id
+        bounded_policy_id = policy.id
+        session.add_all(
+            [policy, WorkspaceSettings(workspace_id=bounded_workspace_id, timezone="UTC")]
+        )
         await session.commit()
 
         class BoundedSettings:
             automation_bounded_mode_enabled = True
-            automation_bounded_workspace_id = workspace.id
-            automation_bounded_destination_id = channel.id
+            automation_bounded_workspace_id = bounded_workspace_id
+            automation_bounded_destination_id = bounded_channel_id
             automation_bounded_cycle_date = now.date()
             automation_bounded_execution_timeout_seconds = 900
             automation_bounded_discovery_page_size = 20
@@ -347,14 +352,14 @@ async def test_bounded_orchestration_persists_sanitized_discovery_evidence(
 
         async def fake_preview(
             _service,
-            workspace_id,
+            run_workspace_id,
             payload,
             _run_id,
             *,
             on_selected,
             **_kwargs,
         ):
-            assert workspace_id == workspace.id
+            assert run_workspace_id == bounded_workspace_id
             assert payload.max_products == 1
             product = await session.scalar(
                 select(Product).where(
@@ -366,8 +371,8 @@ async def test_bounded_orchestration_persists_sanitized_discovery_evidence(
                 [SimpleNamespace(product_id=product.id, rank=1, recommendation_score=91.0)]
             )
             return AutomationContentPreviewResponse(
-                workspace_id=workspace.id,
-                policy_id=policy.id,
+                workspace_id=bounded_workspace_id,
+                policy_id=bounded_policy_id,
                 policy_revision=policy.revision,
                 generated_at=datetime.now(UTC),
                 requested_max_products=1,
@@ -388,7 +393,7 @@ async def test_bounded_orchestration_persists_sanitized_discovery_evidence(
         assert result["claimed"] == 1
 
         run = await session.scalar(
-            select(AutomationRun).where(AutomationRun.workspace_id == workspace.id)
+            select(AutomationRun).where(AutomationRun.workspace_id == bounded_workspace_id)
         )
         assert run is not None
         evidence = await session.scalar(
@@ -401,7 +406,7 @@ async def test_bounded_orchestration_persists_sanitized_discovery_evidence(
                 Product.aliexpress_product_id == product_data.aliexpress_product_id
             )
         )
-        assert run.workspace_id == workspace.id
+        assert run.workspace_id == bounded_workspace_id
         assert run.bounded_mode is True
         assert run.discovery_request_count == 1
         assert evidence is not None
