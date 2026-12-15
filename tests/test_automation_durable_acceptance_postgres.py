@@ -265,10 +265,12 @@ async def test_bounded_orchestration_persists_sanitized_discovery_evidence(
         )
         bounded_workspace_id = workspace.id
         bounded_channel_id = channel.id
-        bounded_policy_id = policy.id
         session.add_all(
             [policy, WorkspaceSettings(workspace_id=bounded_workspace_id, timezone="UTC")]
         )
+        await session.flush()
+        bounded_policy_id = policy.id
+        bounded_policy_revision = policy.revision
         await session.commit()
 
         class BoundedSettings:
@@ -373,7 +375,7 @@ async def test_bounded_orchestration_persists_sanitized_discovery_evidence(
             return AutomationContentPreviewResponse(
                 workspace_id=bounded_workspace_id,
                 policy_id=bounded_policy_id,
-                policy_revision=policy.revision,
+                policy_revision=bounded_policy_revision,
                 generated_at=datetime.now(UTC),
                 requested_max_products=1,
                 selected_count=1,
