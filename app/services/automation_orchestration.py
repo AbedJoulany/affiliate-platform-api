@@ -433,6 +433,7 @@ class AutomationOrchestrationService:
                     raise AutomationRunOwnershipLost(
                         "Bounded discovery request could not be claimed"
                     )
+                await self.session.refresh(run, attribute_names=["discovery_request_count"])
                 await self.session.commit()
                 discovery_started_at = datetime.now(UTC)
                 discovery = ProductDiscoveryService(
