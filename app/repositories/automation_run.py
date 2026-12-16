@@ -197,6 +197,32 @@ class AutomationRunRepository:
             await self.session.flush()
         return run
 
+    async def claim_bounded_discovery_request(
+        self,
+        run_id: UUID,
+        *,
+        lease_owner: str,
+        now: datetime,
+    ) -> bool:
+        """Atomically reserve the single bounded discovery request."""
+        is_postgres = self.session.get_bind().dialect.name == "postgresql"
+        database_now = func.clock_timestamp() if is_postgres else now
+        result = await self.session.execute(
+            update(AutomationRun)
+            .where(
+                AutomationRun.id == run_id,
+                AutomationRun.bounded_mode.is_(True),
+                AutomationRun.discovery_request_count == 0,
+                AutomationRun.lease_owner == lease_owner,
+                AutomationRun.status.in_(("claimed", "running")),
+                AutomationRun.lease_expires_at > database_now,
+            )
+            .values(
+                discovery_request_count=AutomationRun.discovery_request_count + 1,
+            )
+        )
+        return result.rowcount == 1
+
     async def get_item(self, run_id: UUID, product_id: UUID) -> AutomationRunItem | None:
         result = await self.session.execute(
             select(AutomationRunItem).where(

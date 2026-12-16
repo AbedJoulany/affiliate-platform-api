@@ -313,7 +313,11 @@ async def test_bounded_orchestration_persists_sanitized_discovery_evidence(
             currency="USD",
         )
 
+        provider_calls = 0
+
         async def fake_discover(service, query):
+            nonlocal provider_calls
+            provider_calls += 1
             assert query.mode is DiscoveryMode.HOT
             assert query.sort is ProductSortOption.ORDERS_DESC
             assert query.page == 1
@@ -434,3 +438,14 @@ async def test_bounded_orchestration_persists_sanitized_discovery_evidence(
         assert product.affiliate_url == product_data.promotion_url
         evidence_text = repr(evidence)
         assert product_data.promotion_url not in evidence_text
+
+        async with pg_session_factory() as independent_session:
+            independently_loaded_run = await independent_session.scalar(
+                select(AutomationRun).where(AutomationRun.id == run.id)
+            )
+            assert independently_loaded_run is not None
+            assert independently_loaded_run.discovery_request_count == 1
+
+        second_result = await service.dispatch_due(now_utc=now + timedelta(seconds=1))
+        assert second_result["claimed"] == 0
+        assert provider_calls == 1

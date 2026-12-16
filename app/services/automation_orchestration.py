@@ -425,7 +425,14 @@ class AutomationOrchestrationService:
                 item.product_id for item in existing_items if item.product_id is not None
             ]
             if run.discovery_request_count == 0:
-                run.discovery_request_count = 1
+                if not await self.runs.claim_bounded_discovery_request(
+                    run.id,
+                    lease_owner=lease_owner,
+                    now=datetime.now(UTC),
+                ):
+                    raise AutomationRunOwnershipLost(
+                        "Bounded discovery request could not be claimed"
+                    )
                 await self.session.commit()
                 discovery_started_at = datetime.now(UTC)
                 discovery = ProductDiscoveryService(
