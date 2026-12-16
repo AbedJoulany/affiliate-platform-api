@@ -257,6 +257,7 @@ async def test_bounded_orchestration_persists_sanitized_discovery_evidence(
             workspace_id=workspace.id,
             enabled=True,
             provider="telegram",
+            ai_provider="gemini",
             telegram_channel_id=channel.id,
             products_per_run=1,
             posts_per_day=1,
@@ -415,12 +416,7 @@ async def test_bounded_orchestration_persists_sanitized_discovery_evidence(
         )
         assert run.workspace_id == bounded_workspace_id
         assert run.bounded_mode is True
-        assert provider_calls == 1, (
-            "bounded discovery claim rejected: "
-            f"status={run.status}, lease_present={run.lease_owner is not None}, "
-            f"bounded={run.bounded_mode}, count={run.discovery_request_count}, "
-            f"lease_present_after={run.lease_expires_at is not None}"
-        )
+        assert provider_calls == 1
         assert run.discovery_request_count == 1
         assert evidence is not None
         assert evidence.provider == "aliexpress"
