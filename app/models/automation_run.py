@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     CheckConstraint,
     Date,
@@ -21,6 +22,7 @@ from app.core.database import Base
 from app.core.model_mixins import TimestampMixin, UUIDPrimaryKeyMixin
 
 if TYPE_CHECKING:
+    from app.models.automation_evidence import AutomationDiscoveryEvidence
     from app.models.automation_policy import AutomationPolicy
     from app.models.queue import QueueItem
     from app.models.workspace import Workspace
@@ -87,6 +89,10 @@ class AutomationRun(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     items: Mapped[list["AutomationRunItem"]] = relationship(
         back_populates="run", cascade="all, delete-orphan"
     )
+    discovery_evidence: Mapped["AutomationDiscoveryEvidence | None"] = relationship(
+        "AutomationDiscoveryEvidence", back_populates="run", uselist=False,
+        cascade="all, delete-orphan"
+    )
 
 
 class AutomationRunItem(Base, UUIDPrimaryKeyMixin, TimestampMixin):
@@ -119,6 +125,10 @@ class AutomationRunItem(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         PGUUID(as_uuid=True), ForeignKey("products.id", ondelete="SET NULL"), nullable=True
     )
     selection_rank: Mapped[int] = mapped_column(Integer, nullable=False)
+    external_product_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    selection_policy: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    selection_metrics: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    selected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     status: Mapped[str] = mapped_column(String(24), default="selected", nullable=False)
     generation_state: Mapped[str] = mapped_column(
         String(16), default="not_started", nullable=False
@@ -127,6 +137,8 @@ class AutomationRunItem(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     generation_completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     generated_content: Mapped[str | None] = mapped_column(Text, nullable=True)
     affiliate_url_snapshot: Mapped[str | None] = mapped_column(Text, nullable=True)
+    affiliate_url_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    affiliate_url_continuity_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
     queue_item_id: Mapped[UUID | None] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("queue_items.id", ondelete="SET NULL"), nullable=True
     )
@@ -135,4 +147,6 @@ class AutomationRunItem(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     failure_summary: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
     run: Mapped["AutomationRun"] = relationship(back_populates="items")
-    queue_item: Mapped["QueueItem | None"] = relationship("QueueItem")
+    queue_item: Mapped["QueueItem | None"] = relationship(
+        "QueueItem", foreign_keys=[queue_item_id]
+    )

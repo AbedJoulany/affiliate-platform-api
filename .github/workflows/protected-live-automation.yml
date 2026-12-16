@@ -80,7 +80,7 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -e ".[dev]"
-      - run: alembic upgrade 026
+      - run: alembic upgrade head
       - name: Consume one-time authorization
         env:
           GH_TOKEN: ${{ github.token }}

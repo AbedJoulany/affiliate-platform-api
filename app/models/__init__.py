@@ -4,6 +4,7 @@ from app.models.automation_activation import (
     WorkspaceAutomationActivation,
 )
 from app.models.automation_ai_usage import AutomationAIUsageReservation
+from app.models.automation_evidence import AutomationDiscoveryEvidence
 from app.models.automation_operations import (
     AutomationAIReservationReview,
     AutomationOperatorAuditEvent,
@@ -26,6 +27,7 @@ __all__ = [
     "AutomationAIUsageReservation",
     "WorkspaceAutomationActivation",
     "AutomationControlAudit",
+    "AutomationDiscoveryEvidence",
     "AutomationAIReservationReview",
     "AutomationOperatorAuditEvent",
     "AutomationRun",

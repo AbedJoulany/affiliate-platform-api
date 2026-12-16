@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import subprocess
 import sys
@@ -71,7 +72,7 @@ async def _query_state(session_factory, workspace_id):
 async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(monkeypatch):
     """Exercise scheduling, orchestration, queueing, publishing, and stop checks."""
 
-    await asyncio.to_thread(command.upgrade, Config("alembic.ini"), "026")
+    await asyncio.to_thread(command.upgrade, Config("alembic.ini"), "head")
     engine = create_async_engine(POSTGRES_URL, pool_size=4, max_overflow=4)
     session_factory = async_sessionmaker(engine, expire_on_commit=False)
     redis_client = Redis.from_url(
@@ -164,7 +165,10 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
                 reviews=2,
                 image_url="https://example.test/scheduled.png",
                 product_url="https://example.test/product",
-                affiliate_url="https://affiliate.example/scheduled-canonical",
+                affiliate_url=(
+                    "https://affiliate.example/scheduled-canonical?tag=phase%204b"
+                    "&ref=a%2Bb&order=two%26one"
+                ),
                 status=ProductStatus.ACTIVE,
                 currency="USD",
             )
@@ -190,10 +194,12 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
 
     ai_call_key = f"step2:ai:{uuid4().hex}"
     publish_call_key = f"step2:publish:{uuid4().hex}"
-    redis_client.delete(ai_call_key, publish_call_key)
+    publish_payload_key = f"step2:publish-payload:{uuid4().hex}"
+    redis_client.delete(ai_call_key, publish_call_key, publish_payload_key)
     worker_code = textwrap.dedent(
         """
         import os
+        import json
         import sys
         from redis import Redis
 
@@ -252,6 +258,17 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
         ):
             if str(chat_id) == os.environ["STEP2_TARGET_CHAT_ID"]:
                 redis_client.incr(os.environ["STEP2_PUBLISH_CALL_KEY"])
+                redis_client.set(
+                    os.environ["STEP2_PUBLISH_PAYLOAD_KEY"],
+                    json.dumps(
+                        {
+                            "chat_id": str(chat_id),
+                            "button_url": getattr(button, "url", None),
+                            "text": text,
+                        },
+                        sort_keys=True,
+                    ),
+                )
             return TelegramPublishResult(
                 chat_id=str(chat_id), message_id=990001, message_type="text"
             )
@@ -273,6 +290,7 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
     worker_env["TEST_POSTGRES_URL"] = POSTGRES_URL
     worker_env["STEP2_AI_CALL_KEY"] = ai_call_key
     worker_env["STEP2_PUBLISH_CALL_KEY"] = publish_call_key
+    worker_env["STEP2_PUBLISH_PAYLOAD_KEY"] = publish_payload_key
     worker_env["STEP2_TARGET_CHAT_ID"] = target_chat_id
     worker_env["AUTOMATION_AI_BUDGET_ENABLED"] = "true"
     # The PostgreSQL job runs this scenario after other budget tests against
@@ -380,8 +398,18 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
     assert [run.selected_count, run.generated_count, run.queued_count] == [1, 1, 1]
     assert item.generation_state == "succeeded"
     assert queue.automation_owned is True
-    assert queue.button_url == "https://affiliate.example/scheduled-canonical"
+    affiliate_url = (
+        "https://affiliate.example/scheduled-canonical?tag=phase%204b"
+        "&ref=a%2Bb&order=two%26one"
+    )
+    assert queue.button_url == affiliate_url
+    assert item.affiliate_url_snapshot == affiliate_url
+    assert item.affiliate_url_fingerprint == queue.affiliate_url_fingerprint
+    assert item.affiliate_url_continuity_status == "generated_match"
     assert reservations and reservations[0].status == "settled"
+    assert reservations[0].actual_input_tokens == 20
+    assert reservations[0].actual_output_tokens == 30
+    assert reservations[0].actual_total_tokens == 50
     assert int(redis_client.get(ai_call_key) or 0) == 1
 
     async with session_factory() as session:
@@ -405,6 +433,25 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
             break
         await asyncio.sleep(0.25)
     assert int(redis_client.get(publish_call_key) or 0) == 1
+    published_payload = json.loads(redis_client.get(publish_payload_key))
+    assert published_payload["chat_id"] == target_chat_id
+    assert published_payload["button_url"] == affiliate_url
+
+    async with session_factory() as session:
+        published_queue = await session.get(QueueItem, queue.id)
+        attempt = await session.scalar(
+            select(QueuePublishAttempt).where(QueuePublishAttempt.queue_id == queue.id)
+        )
+        assert published_queue is not None
+        assert published_queue.workspace_id == workspace_id
+        assert published_queue.channel_id is not None
+        assert published_queue.status.value == "published"
+        assert published_queue.telegram_message_id == 990001
+        assert attempt is not None
+        assert attempt.status == "succeeded"
+        assert attempt.provider_chat_id == target_chat_id
+        assert attempt.provider_message_id == 990001
+        assert attempt.error_code is None
 
     async def create_expired_run():
         async with session_factory() as session:
@@ -415,7 +462,11 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
             )
             product = await session.scalar(
                 select(Product).where(
-                    Product.affiliate_url == "https://affiliate.example/scheduled-canonical"
+                    Product.affiliate_url
+                    == (
+                        "https://affiliate.example/scheduled-canonical?tag=phase%204b"
+                        "&ref=a%2Bb&order=two%26one"
+                    )
                 )
             )
             expired_run = AutomationRun(
@@ -471,6 +522,7 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
         AUTOMATION_EXECUTION_LATCH_KEY,
         ai_call_key,
         publish_call_key,
+        publish_payload_key,
     )
     redis_client.close()
     await engine.dispose()
@@ -480,7 +532,7 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
 async def test_worker_crash_after_ai_submission_recovers_without_resubmission():
     """A killed worker leaves the AI outcome protected for operator review."""
 
-    await asyncio.to_thread(command.upgrade, Config("alembic.ini"), "026")
+    await asyncio.to_thread(command.upgrade, Config("alembic.ini"), "head")
     engine = create_async_engine(POSTGRES_URL, pool_size=4, max_overflow=4)
     session_factory = async_sessionmaker(engine, expire_on_commit=False)
     redis_client = Redis.from_url(

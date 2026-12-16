@@ -7,12 +7,15 @@ from datetime import UTC, date, datetime, time, timedelta
 from inspect import signature
 from uuid import UUID, uuid4
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.aliexpress.client import AliExpressAffiliateClient
-from app.aliexpress.types import DiscoveryMode, ProductSortOption
+from app.aliexpress.exceptions import AliExpressAPIError
+from app.aliexpress.types import AliExpressAPISort, DiscoveryMode, ProductSortOption
 from app.core.config import get_settings
 from app.core.enums import ProductStatus
+from app.models.automation_evidence import AutomationDiscoveryEvidence
 from app.models.automation_policy import AutomationPolicy
 from app.models.automation_run import AutomationRun, AutomationRunItem
 from app.repositories.automation_policy import AutomationPolicyRepository
@@ -24,6 +27,7 @@ from app.schemas.automation_policy import AutomationDestinationRead
 from app.schemas.discovery import ProductDiscoveryQuery
 from app.services.automation_ai_budget import AutomationAIBudgetService
 from app.services.automation_content import AutomationContentGenerationService
+from app.services.automation_evidence import affiliate_url_fingerprint
 from app.services.automation_execution_gate import (
     AutomationExecutionStopped,
     AutomationRunOwnershipLost,
@@ -331,12 +335,34 @@ class AutomationOrchestrationService:
             for selection in selections:
                 existing = await self.runs.get_item(run_id, selection.product_id)
                 if existing is None:
-                    await self.runs.create_item(
+                    existing = await self.runs.create_item(
                         run_id=run_id,
                         product_id=selection.product_id,
                         selection_rank=selection.rank,
                     )
+                product = await ProductRepository(self.session).get_by_id(selection.product_id)
+                if product is not None:
+                    existing.external_product_id = product.aliexpress_product_id
+                    existing.selection_policy = "deterministic_recommendation_rank"
+                    existing.selection_metrics = {
+                        "recommendation_score": str(
+                            getattr(selection, "recommendation_score", "unknown")
+                        ),
+                    }
+                    existing.selected_at = datetime.now(UTC)
+                    if product.affiliate_url:
+                        existing.affiliate_url_fingerprint = affiliate_url_fingerprint(
+                            product.affiliate_url
+                        )
+                        existing.affiliate_url_continuity_status = "selected"
             owned_run.selected_count = len(selections)
+            evidence = await self.session.scalar(
+                select(AutomationDiscoveryEvidence).where(
+                    AutomationDiscoveryEvidence.run_id == run_id
+                )
+            )
+            if evidence is not None:
+                evidence.selected_count = len(selections)
             owned_run.heartbeat_at = datetime.now(UTC)
             await self.session.commit()
 
@@ -373,6 +399,22 @@ class AutomationOrchestrationService:
             item.generation_completed_at = datetime.now(UTC)
             item.generated_content = generated.content
             item.affiliate_url_snapshot = generated.affiliate_url
+            if item.product_id is not None:
+                product = await ProductRepository(self.session).get_by_id(item.product_id)
+                if (
+                    product is None
+                    or not generated.affiliate_url
+                    or product.affiliate_url != generated.affiliate_url
+                ):
+                    item.status = "failed"
+                    item.generation_state = "failed"
+                    item.affiliate_url_continuity_status = "mismatch"
+                    item.failure_category = "affiliate_url_continuity_mismatch"
+                    item.failure_summary = "Generated affiliate URL did not match the product URL"
+                    await self.session.commit()
+                    raise RuntimeError("Affiliate URL continuity check failed")
+                item.affiliate_url_fingerprint = affiliate_url_fingerprint(generated.affiliate_url)
+                item.affiliate_url_continuity_status = "generated_match"
             owned_run.heartbeat_at = datetime.now(UTC)
             await self.session.commit()
 
@@ -385,19 +427,63 @@ class AutomationOrchestrationService:
             if run.discovery_request_count == 0:
                 run.discovery_request_count = 1
                 await self.session.commit()
+                discovery_started_at = datetime.now(UTC)
                 discovery = ProductDiscoveryService(
                     AliExpressAffiliateClient(), ProductImporter(self.session)
                 )
-                discovery_result = await discovery.discover(
-                    ProductDiscoveryQuery(
-                        mode=DiscoveryMode.HOT,
-                        sort=ProductSortOption.ORDERS_DESC,
-                        page=1,
-                        page_size=get_settings().automation_bounded_discovery_page_size,
-                        persist=True,
-                        keywords=policy.keywords,
+                try:
+                    discovery_result = await discovery.discover(
+                        ProductDiscoveryQuery(
+                            mode=DiscoveryMode.HOT,
+                            sort=ProductSortOption.ORDERS_DESC,
+                            page=1,
+                            page_size=get_settings().automation_bounded_discovery_page_size,
+                            persist=True,
+                            keywords=policy.keywords,
+                        )
                     )
-                )
+                except AliExpressAPIError as exc:
+                    self.session.add(
+                        AutomationDiscoveryEvidence(
+                            run_id=run_id,
+                            provider="aliexpress",
+                            api_method="unknown",
+                            policy_sort=ProductSortOption.ORDERS_DESC.value,
+                            provider_sort=AliExpressAPISort.LAST_VOLUME_DESC.value,
+                            mode=DiscoveryMode.HOT.value,
+                            page=1,
+                            page_size=get_settings().automation_bounded_discovery_page_size,
+                            http_status=exc.http_status,
+                            provider_status=str(exc.code) if exc.code is not None else None,
+                            rejection_counts={},
+                            terminal_outcome="provider_error",
+                            failure_category="provider_or_transport_error",
+                            started_at=discovery_started_at,
+                            completed_at=datetime.now(UTC),
+                        )
+                    )
+                    await self.session.commit()
+                    raise
+                except (TypeError, ValueError):
+                    self.session.add(
+                        AutomationDiscoveryEvidence(
+                            run_id=run_id,
+                            provider="aliexpress",
+                            api_method="unknown",
+                            policy_sort=ProductSortOption.ORDERS_DESC.value,
+                            provider_sort=AliExpressAPISort.LAST_VOLUME_DESC.value,
+                            mode=DiscoveryMode.HOT.value,
+                            page=1,
+                            page_size=get_settings().automation_bounded_discovery_page_size,
+                            rejection_counts={},
+                            terminal_outcome="parsing_or_normalization_error",
+                            failure_category="parsing_or_normalization_error",
+                            started_at=discovery_started_at,
+                            completed_at=datetime.now(UTC),
+                        )
+                    )
+                    await self.session.commit()
+                    raise
                 candidate_product_ids = []
                 rejection_counts = {
                     "missing_affiliate_url": 0,
@@ -423,6 +509,34 @@ class AutomationOrchestrationService:
                     "no_eligible_product"
                     if not candidate_product_ids
                     else "eligible_products_available"
+                )
+                self.session.add(
+                    AutomationDiscoveryEvidence(
+                        run_id=run_id,
+                        provider="aliexpress",
+                        api_method=diagnostics.api_method,
+                        policy_sort=diagnostics.sort,
+                        provider_sort=AliExpressAPISort.LAST_VOLUME_DESC.value,
+                        mode=diagnostics.mode,
+                        page=diagnostics.page,
+                        page_size=diagnostics.page_size,
+                        http_status=diagnostics.http_status,
+                        provider_status=(
+                            str(diagnostics.provider_status)
+                            if diagnostics.provider_status is not None
+                            else None
+                        ),
+                        raw_product_count=diagnostics.raw_product_count,
+                        normalized_product_count=diagnostics.normalized_product_count,
+                        affiliate_eligible_count=diagnostics.affiliate_eligible_count,
+                        policy_eligible_count=diagnostics.policy_eligible_count,
+                        selected_count=0,
+                        rejection_counts=rejection_counts,
+                        terminal_outcome=diagnostics.terminal_outcome,
+                        failure_category=diagnostics.failure_category,
+                        started_at=run.started_at or datetime.now(UTC),
+                        completed_at=datetime.now(UTC),
+                    )
                 )
                 logger.info(
                     "SANITIZED_DISCOVERY_DIAGNOSTIC %s",
@@ -562,6 +676,7 @@ class AutomationOrchestrationService:
                 item=result,
                 timezone_name=timezone_name,
                 before_commit=persist_queue,
+                automation_run_item_id=run_item.id,
             )
             if queue_result.status != "scheduled":
                 run = await self._require_owned_run(run_id, lease_owner)

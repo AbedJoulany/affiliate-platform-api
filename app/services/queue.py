@@ -51,6 +51,7 @@ from app.schemas.queue import (
     QueueRead,
     QueueUpdate,
 )
+from app.services.automation_evidence import affiliate_url_fingerprint
 from app.services.automation_execution_gate import automation_side_effect_permitted
 from app.services.automation_scheduling import (
     SchedulingError,
@@ -400,6 +401,14 @@ class TelegramPublishingService:
             raise NotFoundError("Queue item not found")
         if item.automation_owned and not await automation_side_effect_permitted():
             raise ConflictError("Automation publishing is stopped")
+        if item.automation_owned:
+            if not item.automation_run_item_id or not item.affiliate_url_fingerprint:
+                raise ConflictError("Automation publishing evidence is incomplete")
+            if (
+                not item.button_url
+                or affiliate_url_fingerprint(item.button_url) != item.affiliate_url_fingerprint
+            ):
+                raise ConflictError("Automation affiliate URL continuity check failed")
         if item.status == QueueStatus.PUBLISHED:
             raise ConflictError(
                 "Publish already completed for this queue item; "
@@ -838,6 +847,8 @@ class QueueService:
         timezone_name: str,
         preferred_time_local: time,
         daily_limit: int,
+        expected_affiliate_url_fingerprint: str | None = None,
+        automation_run_item_id: UUID | None = None,
     ) -> QueueItem:
         """Create one automation-owned scheduled item after final revalidation.
 
@@ -878,6 +889,12 @@ class QueueService:
             raise ValidationError("Product no longer has a valid affiliate URL")
         if product.affiliate_url != expected_affiliate_url:
             raise ConflictError("Product affiliate URL changed; regenerate before scheduling")
+        actual_fingerprint = affiliate_url_fingerprint(product.affiliate_url)
+        if (
+            expected_affiliate_url_fingerprint is not None
+            and actual_fingerprint != expected_affiliate_url_fingerprint
+        ):
+            raise ConflictError("Product affiliate URL fingerprint changed")
 
         now = datetime.now(UTC)
         history = await self.queue_repo.product_publishing_history(
@@ -936,7 +953,12 @@ class QueueService:
             }
         )
         return await self._create_with_product(
-            canonical_payload, workspace_id, product, automation_owned=True
+            canonical_payload,
+            workspace_id,
+            product,
+            automation_owned=True,
+            automation_run_item_id=automation_run_item_id,
+            affiliate_url_fingerprint=actual_fingerprint,
         )
 
     async def _create_with_product(
@@ -946,6 +968,8 @@ class QueueService:
         product: Product | None,
         *,
         automation_owned: bool = False,
+        automation_run_item_id: UUID | None = None,
+        affiliate_url_fingerprint: str | None = None,
     ) -> QueueItem:
         channel_id = None
         facebook_page_id = None
@@ -977,6 +1001,8 @@ class QueueService:
             button_text=button_text,
             button_url=button_url,
             automation_owned=automation_owned,
+            automation_run_item_id=automation_run_item_id,
+            affiliate_url_fingerprint=affiliate_url_fingerprint,
         )
         if payload.status == QueueStatus.PUBLISHED:
             item.published_at = datetime.now(UTC)

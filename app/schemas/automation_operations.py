@@ -2,7 +2,7 @@ from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 PageSize = Field(default=25, ge=1, le=100)
 AutomationRunStatus = Literal[
@@ -28,6 +28,37 @@ class AutomationRunItemRead(BaseModel):
     queue_item_id: UUID | None
     queue_created_at: datetime | None
     failure_category: str | None
+    external_product_id: str | None = None
+    selection_policy: str | None = None
+    selection_metrics: dict | None = None
+    selected_at: datetime | None = None
+    affiliate_url_fingerprint: str | None = None
+    affiliate_url_continuity_status: str | None = None
+
+
+class AutomationDiscoveryEvidenceRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    run_id: UUID
+    provider: str
+    api_method: str
+    policy_sort: str
+    provider_sort: str | None
+    mode: str
+    page: int
+    page_size: int
+    http_status: int | None
+    provider_status: str | None
+    raw_product_count: int | None
+    normalized_product_count: int | None
+    affiliate_eligible_count: int | None
+    policy_eligible_count: int | None
+    selected_count: int | None
+    rejection_counts: dict
+    terminal_outcome: str
+    failure_category: str | None
+    started_at: datetime
+    completed_at: datetime | None
 
 
 class AutomationRunRead(BaseModel):
@@ -50,6 +81,7 @@ class AutomationRunRead(BaseModel):
     item_page_size: int | None = None
     item_total: int | None = None
     items: list[AutomationRunItemRead] = Field(default_factory=list)
+    discovery_evidence: AutomationDiscoveryEvidenceRead | None = None
 
 
 class AutomationRunListResponse(BaseModel):
