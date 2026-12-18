@@ -280,7 +280,7 @@ async def test_bounded_orchestration_persists_sanitized_discovery_evidence(
                 WorkspaceSettings(workspace_id=bounded_workspace_id, timezone="UTC"),
                 WorkspaceAutomationActivation(
                     workspace_id=bounded_workspace_id,
-                    policy_revision=policy.revision,
+                    policy_revision=1,
                     active=True,
                     changed_by_id=owner.id,
                     changed_at=now,
