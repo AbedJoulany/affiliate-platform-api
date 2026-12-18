@@ -214,6 +214,12 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
         from app.telegram.publisher import TelegramPublisher
         from app.telegram.types import TelegramPublishResult
         from app.worker.celery_app import celery_app
+        from app.core.config import get_settings
+
+        print(
+            f"worker-db-config=null_pool={get_settings().database_use_null_pool}",
+            flush=True,
+        )
 
         gate.WORKSPACE_ACTIVATION_IMPLEMENTED = True
         gate.automation_execution_available = lambda *_: True

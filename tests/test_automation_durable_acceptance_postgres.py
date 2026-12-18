@@ -263,6 +263,7 @@ async def test_bounded_orchestration_persists_sanitized_discovery_evidence(
         await session.flush()
         policy = AutomationPolicy(
             workspace_id=workspace.id,
+            revision=1,
             enabled=True,
             provider="telegram",
             ai_provider="gemini",
@@ -290,7 +291,7 @@ async def test_bounded_orchestration_persists_sanitized_discovery_evidence(
         )
         await session.flush()
         bounded_policy_id = policy.id
-        bounded_policy_revision = policy.revision
+        bounded_policy_revision = 1
         await session.commit()
 
         class BoundedSettings:
