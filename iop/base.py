@@ -14,24 +14,8 @@ import mimetypes
 import itertools
 import random
 import logging
-import os
-from os.path import expanduser
-import socket
-import platform
 
-# dir = os.getenv('HOME')
-dir = expanduser("~")
-isExists = os.path.exists(dir + "/logs")
-if not isExists:
-    os.makedirs(dir + "/logs") 
 logger = logging.getLogger(__name__)
-logger.setLevel(level = logging.ERROR)
-handler = logging.FileHandler(dir + "/logs/iopsdk.log." + time.strftime("%Y-%m-%d", time.localtime()))
-handler.setLevel(logging.ERROR)
-# formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s')
-formatter = logging.Formatter('%(message)s')
-handler.setFormatter(formatter)
-logger.addHandler(handler)
 
 P_SDK_VERSION = "iop-sdk-python-20220609"
 
@@ -82,14 +66,6 @@ def mixStr(pstr):
         return pstr.encode('utf-8')
     else:
         return str(pstr)
-
-def logApiError(appkey, sdkVersion, requestUrl, code, message):
-    localIp = socket.gethostbyname(socket.gethostname())
-    platformType = platform.platform()
-    logger.error("%s^_^%s^_^%s^_^%s^_^%s^_^%s^_^%s^_^%s" % (
-        appkey, sdkVersion,
-        time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()),
-        localIp, platformType, requestUrl, code, message))
 
 class IopRequest(object):
     def __init__(self,api_pame,http_method = 'POST'):
@@ -161,19 +137,18 @@ class IopClient(object):
 
         api_url = self._server_url
 
-        full_url = api_url + "?";
-        for key in sign_parameter:
-            full_url += key + "=" + str(sign_parameter[key]) + "&";
-        full_url = full_url[0:-1]
-
         try:
             if(request._http_method == 'POST' or len(request._file_params) != 0) :
-                r = requests.post(api_url,sign_parameter,files=request._file_params, timeout=self._timeout)
+                r = requests.post(api_url, sign_parameter, files=request._file_params,
+                                  timeout=self._timeout, allow_redirects=False)
             else:
-                r = requests.get(api_url,sign_parameter, timeout=self._timeout)
-        except Exception as err:
-            logApiError(self._app_key, P_SDK_VERSION, full_url, "HTTP_ERROR", str(err))
-            raise err
+                r = requests.get(api_url, sign_parameter, timeout=self._timeout,
+                                 allow_redirects=False)
+            if 300 <= r.status_code < 400:
+                raise ValueError("Unexpected AliExpress redirect")
+        except Exception:
+            logger.error("AliExpress transport failure")
+            raise
 
         response = IopResponse()
         response.http_status = getattr(r, "status_code", None)
@@ -190,10 +165,7 @@ class IopClient(object):
             response.request_id = jsonobj[P_REQUEST_ID]
 
         if response.code is not None and response.code != "0":
-            logApiError(self._app_key, P_SDK_VERSION, full_url, response.code, response.message)
-        else:
-            if(self.log_level == P_LOG_LEVEL_DEBUG or self.log_level == P_LOG_LEVEL_INFO):
-                logApiError(self._app_key, P_SDK_VERSION, full_url, "", "")
+            logger.error("AliExpress provider error")
 
         response.body = jsonobj
 

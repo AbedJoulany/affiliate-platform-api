@@ -67,9 +67,12 @@ class ProductDiscoveryService:
         self,
         client: AliExpressAffiliateClient,
         importer: ProductImporter | None = None,
+        *,
+        bounded: bool = False,
     ) -> None:
         self.client = client
         self.importer = importer
+        self.bounded = bounded
 
     async def discover(self, query: ProductDiscoveryQuery) -> DiscoveryResult:
         client_country = getattr(self.client.settings, "aliexpress_country", None)
@@ -99,6 +102,10 @@ class ProductDiscoveryService:
 
         diagnostics.raw_product_count = meta.current_count
         diagnostics.http_status = meta.http_status
+        # A provider can return more than it was asked for. Limit the input
+        # before eligibility checks, sorting, persistence or recommendation.
+        if self.bounded:
+            products = products[: min(query.page_size, 20)]
         diagnostics.normalized_product_count = len(products)
         diagnostics.affiliate_eligible_count = sum(
             1 for product in products if self._has_valid_affiliate_url(product.promotion_url)

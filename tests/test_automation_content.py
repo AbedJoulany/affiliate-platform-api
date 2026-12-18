@@ -38,17 +38,14 @@ PREVIEW = f"{API_PREFIX}/automation/content/preview"
 
 
 @pytest.fixture(autouse=True)
-async def cleanup_phase7b_products():
+async def cleanup_content_products():
+    """Keep content preview products isolated across test ordering."""
     async with SessionLocal() as session:
-        await session.execute(
-            delete(Product).where(Product.aliexpress_product_id.like("%phase7b-%"))
-        )
+        await session.execute(delete(Product))
         await session.commit()
     yield
     async with SessionLocal() as session:
-        await session.execute(
-            delete(Product).where(Product.aliexpress_product_id.like("%phase7b-%"))
-        )
+        await session.execute(delete(Product))
         await session.commit()
 
 

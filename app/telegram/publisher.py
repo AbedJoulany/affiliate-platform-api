@@ -240,14 +240,15 @@ class TelegramPublisher:
         url = f"{self.base_url}/bot{self.bot_token}/{method}"
         last_error: TelegramPublishError | None = None
 
-        max_retries = get_settings().telegram_max_retries
+        config = get_settings()
+        max_retries = 0 if config.automation_bounded_mode_enabled else config.telegram_max_retries
         async with httpx.AsyncClient(timeout=30.0) as client:
             for attempt_index in range(max_retries + 1):
                 try:
                     response = await client.post(url, json=payload)
                 except httpx.HTTPError as exc:
                     last_error = TelegramPublishError(
-                        f"Telegram API request failed: {exc}",
+                        "Telegram API request failed",
                     )
                     if attempt_index < max_retries:
                         await asyncio.sleep(self._backoff_delay(attempt_index))

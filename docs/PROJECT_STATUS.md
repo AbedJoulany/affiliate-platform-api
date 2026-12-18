@@ -6,6 +6,20 @@
 **Merged milestone:** PR #61 — durable automation evidence and recovery  
 **Alembic source head:** `027`
 
+## Final-closure release candidate (2026-12-18)
+
+Branch `safety/final-closure` contains a narrowly scoped automation-safety
+correction for bounded execution: a hard 20-product discovery cap, one bounded
+Telegram publication with affiliate-URL continuity, no automatic external
+retries or uncertain-outcome replay, local-date/deduplication checks, and
+fail-closed policy validation. Focused mocked regression evidence is 123 passed
+and 61 skipped; the ordered discovery/content/bounded subset is 48 passed.
+
+PostgreSQL durable acceptance and independent-session contention remain pending
+because no disposable PostgreSQL URL or infrastructure is available in this
+environment. No production checkout, credentials, services, provider, Redis
+latch, or automation gate was changed. The branch is not deployed or merged.
+
 ## Current verdict
 
 **DEVELOPMENT REQUIRED** for unattended daily automation.
