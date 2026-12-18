@@ -7,6 +7,7 @@ import pytest
 
 from app.core.config import Settings
 from app.core.enums import ProductStatus
+from app.models.automation_activation import WorkspaceAutomationActivation
 from app.models.automation_policy import AutomationPolicy
 from app.models.automation_run import AutomationRun, AutomationRunItem
 from app.models.product import Product
@@ -35,6 +36,32 @@ async def _workspace_policy(session) -> tuple[Workspace, AutomationPolicy]:
     session.add(policy)
     await session.flush()
     return workspace, policy
+
+
+async def test_scheduled_claim_requires_active_matching_activation(session):
+    workspace, policy = await _workspace_policy(session)
+    policy.enabled = True
+    repo = AutomationOrchestrationService(session).policies
+
+    assert await repo.get_active_for_claim(workspace.id, policy.id) is None
+
+    activation = WorkspaceAutomationActivation(
+            workspace_id=workspace.id,
+            policy_revision=policy.revision,
+            active=True,
+            changed_by_id=uuid4(),
+            changed_at=datetime.now(UTC),
+            reason="test activation",
+        )
+    session.add(activation)
+    # The SQLite fixture does not enforce the user FK; the query still proves
+    # the policy/activation join and revision predicate used by PostgreSQL.
+    await session.flush()
+    assert await repo.get_active_for_claim(workspace.id, policy.id) is policy
+
+    activation.policy_revision += 1
+    await session.flush()
+    assert await repo.get_active_for_claim(workspace.id, policy.id) is None
 
 
 async def _allow_runtime_execution(*_args, **_kwargs) -> bool:

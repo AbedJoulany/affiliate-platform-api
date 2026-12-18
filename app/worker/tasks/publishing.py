@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from uuid import UUID
 
 from redis import asyncio as redis
@@ -5,6 +6,7 @@ from redis import asyncio as redis
 from app.core.config import get_settings
 from app.core.database import get_async_session_maker
 from app.events.deps import create_event_publisher
+from app.repositories.queue import QueueRepository
 from app.services.exceptions import TelegramPublishError
 from app.services.queue import TelegramPublishingService
 from app.worker.async_utils import run_async
@@ -67,6 +69,40 @@ async def _publish_single_queue_item(
         await redis_client.aclose()
 
 
+async def _process_bounded_publish_queue(
+    *, workspace_id: UUID, destination_id: UUID, batch_size: int | None = None
+) -> dict:
+    limit = batch_size or settings.celery_publish_batch_size
+    session_maker = get_async_session_maker()
+    redis_client = redis.from_url(settings.broker_url)
+    try:
+        events = create_event_publisher(redis_client)
+        async with session_maker() as session:
+            repo = QueueRepository(session)
+            items = await repo.list_bounded_automation_items(
+                workspace_id=workspace_id,
+                destination_id=destination_id,
+                due_before=datetime.now(UTC),
+                limit=limit,
+            )
+            service = TelegramPublishingService(session, events=events)
+            published = 0
+            stopped = 0
+            for item in items:
+                try:
+                    await service.publish_queue_item(
+                        item.id,
+                        mark_transport_failure_terminal=True,
+                    )
+                    published += 1
+                except Exception:
+                    await session.rollback()
+                    stopped += 1
+            return {"status": "bounded", "published": published, "stopped": stopped}
+    finally:
+        await redis_client.aclose()
+
+
 def _is_final_celery_attempt(task) -> bool:
     """True when Celery will not schedule another autoretry after this failure."""
     max_retries = task.max_retries
@@ -75,8 +111,10 @@ def _is_final_celery_attempt(task) -> bool:
     return int(task.request.retries) >= int(max_retries)
 
 
-# Retry semantics: max_retries=3 means 1 initial attempt + up to 3 retries
-# (at most 4 task executions), matching TELEGRAM_MAX_RETRIES in the publisher.
+# Standard Queue publishing retains its historical Celery retry semantics:
+# max_retries=3 means one initial task execution plus up to three retries.
+# Bounded automation uses the scoped path below and catches each item outcome,
+# so a provider failure cannot create an additional Celery submission.
 #
 # Duplicate-send protection: Celery autoretry re-enters
 # TelegramPublishingService.publish_queue_item, which applies the shared
@@ -96,7 +134,19 @@ def _is_final_celery_attempt(task) -> bool:
 )
 def process_publish_queue(self, batch_size: int | None = None) -> dict:
     if get_settings().automation_bounded_mode_enabled:
-        return {"status": "disabled_bounded_mode"}
+        bounded = get_settings()
+        if (
+            not bounded.automation_bounded_workspace_id
+            or not bounded.automation_bounded_destination_id
+        ):
+            return {"status": "bounded_configuration_invalid"}
+        return run_async(
+            _process_bounded_publish_queue(
+                workspace_id=bounded.automation_bounded_workspace_id,
+                destination_id=bounded.automation_bounded_destination_id,
+                batch_size=batch_size,
+            )
+        )
     return run_async(
         _process_publish_queue(
             batch_size,

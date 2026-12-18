@@ -14,13 +14,15 @@ The manual Product A workflow, durable automation evidence, workspace activation
 APIs, budgets, execution gates, recovery records, and publishing safety controls
 exist. The final automation audit identified two confirmed software blockers:
 
-1. The scheduled claim path does not require an active durable workspace
-   activation matching the current policy revision.
-2. Bounded mode suppresses publishing task entry points and therefore does not
-   currently complete the requested discovery → AI → Queue → Telegram flow.
+The final-development branch now contains the first implementation slice for
+these blockers: scheduled candidates are revalidated against locked durable
+activation state, automation publishing is rechecked at the shared provider
+boundary, and bounded publishing is scoped to automation-owned Telegram items.
+These changes remain unmerged and require PostgreSQL/integration validation.
 
-Recurring bounded execution also requires a safe daily-mode design because the
-current bounded configuration requires one fixed `AUTOMATION_BOUNDED_CYCLE_DATE`.
+Recurring bounded execution is implemented behind the disabled
+`AUTOMATION_BOUNDED_RECURRING_MODE_ENABLED` setting and still requires
+multi-day integration validation.
 
 The current Ubuntu runtime is **UNVERIFIED**. Read-only SSH inspection was
 blocked by host-key verification, and GitHub deployment metadata alone does not
@@ -56,10 +58,10 @@ prove the current server revision or health.
 
 ### P0 — Final automation readiness
 
-- Enforce durable activation and matching policy revision atomically in the
-  scheduled claim path.
-- Complete one narrowly scoped automation-owned publishing path while retaining
-  existing Publisher, Queue, latch, destination, attempt, and ambiguity checks.
+- Validate durable activation and matching policy revision enforcement on the
+  final-development branch under PostgreSQL concurrency.
+- Validate the scoped automation-owned publishing path while retaining existing
+  Publisher, Queue, latch, destination, attempt, and ambiguity checks.
 - Add PostgreSQL concurrency and external-boundary regression coverage.
 
 ### P0 for unattended daily operation

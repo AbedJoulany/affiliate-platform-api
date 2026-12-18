@@ -50,7 +50,7 @@ validation or operating window.
 
 ## Confirmed software blockers
 
-### A. Durable activation is missing from scheduled claiming — P0
+### A. Durable activation enforcement — P0, implementation in validation
 
 `AutomationPolicyRepository.list_enabled()` filters only `policy.enabled`, and
 `AutomationOrchestrationService.dispatch_due()` claims those policies. The
@@ -59,7 +59,11 @@ scheduled claim path does not require an active
 The activation API and policy response calculate activation state, but those
 checks do not replace an atomic claim-path check.
 
-Required correction:
+The final-development branch adds a locked policy/activation join before the
+daily claim and repeats the activation revision check before automation work
+and at the shared publishing boundary. This is not yet merged or accepted.
+
+Required validation:
 
 - Validate active activation and matching policy revision in the claim
   transaction.
@@ -69,14 +73,19 @@ Required correction:
 
 No migration is currently indicated; the activation schema already exists.
 
-### B. Bounded mode suppresses publishing — P0
+### B. Bounded publishing — P0, implementation in validation
 
 Bounded Beat schedules heartbeat and automation dispatch only. The protected
 bounded workflow starts that Beat and a Worker, while both publishing task entry
 points return `disabled_bounded_mode`. The collector observes publishing
 attempts but does not dispatch a publisher.
 
-Required correction:
+The final-development branch adds a bounded publisher task that selects only
+automation-owned Telegram items for the configured workspace and destination;
+the existing orchestration path continues to use the shared publisher. This is
+not yet merged or accepted.
+
+Required validation:
 
 - Reconcile the historical supervised publication evidence with the current
   source.
@@ -85,11 +94,11 @@ Required correction:
 - Preserve latch checks, destination restrictions, affiliate URL continuity,
   attempt history, ambiguity protection, and manual publishing compatibility.
 
-### C. Recurring bounded mode is missing — P0 for unattended daily operation
+### C. Recurring bounded mode — P0 for unattended daily operation, implementation in validation
 
-Bounded mode requires `AUTOMATION_BOUNDED_CYCLE_DATE` and filters dispatches to
-that one workspace-local date. This is safe for a one-cycle validation but does
-not represent recurring daily automation.
+The branch adds a disabled recurring bounded-mode setting that derives the
+workspace-local date and applies the configured recovery window. Fixed-date
+bounded mode remains unchanged. This is not yet merged or accepted.
 
 Required correction:
 

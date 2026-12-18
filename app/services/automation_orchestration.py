@@ -15,6 +15,7 @@ from app.aliexpress.exceptions import AliExpressAPIError
 from app.aliexpress.types import AliExpressAPISort, DiscoveryMode, ProductSortOption
 from app.core.config import get_settings
 from app.core.enums import ProductStatus
+from app.models.automation_activation import WorkspaceAutomationActivation
 from app.models.automation_evidence import AutomationDiscoveryEvidence
 from app.models.automation_policy import AutomationPolicy
 from app.models.automation_run import AutomationRun, AutomationRunItem
@@ -103,7 +104,10 @@ class AutomationOrchestrationService:
         if settings.automation_bounded_mode_enabled:
             if (
                 not settings.automation_bounded_workspace_id
-                or not settings.automation_bounded_cycle_date
+                or (
+                    not settings.automation_bounded_recurring_mode_enabled
+                    and not settings.automation_bounded_cycle_date
+                )
             ):
                 return {"status": "bounded_configuration_invalid", "claimed": 0, "missed": 0}
             policies = [
@@ -112,7 +116,17 @@ class AutomationOrchestrationService:
                 if policy.workspace_id == settings.automation_bounded_workspace_id
             ]
         claimed = missed = 0
-        for policy in policies:
+        for listed_policy in policies:
+            # Re-read and lock activation together with the policy immediately
+            # before computing and claiming the daily slot.  The initial list
+            # is only a bounded candidate scan and is never authorization.
+            policy = await self.policies.get_active_for_claim(
+                listed_policy.workspace_id,
+                listed_policy.id,
+            )
+            if policy is None:
+                await self.session.rollback()
+                continue
             settings_row = await self.settings.get_by_workspace_id(policy.workspace_id)
             timezone_name = settings_row.timezone if settings_row else "UTC"
             try:
@@ -123,12 +137,18 @@ class AutomationOrchestrationService:
                 continue
             if (
                 settings.automation_bounded_mode_enabled
+                and not settings.automation_bounded_recurring_mode_enabled
                 and local_date != settings.automation_bounded_cycle_date
             ):
                 continue
             if now_utc < scheduled_for:
                 continue
-            is_missed = now_utc - scheduled_for > MAX_DISPATCH_LATENESS
+            lateness = (
+                timedelta(minutes=settings.automation_bounded_recovery_window_minutes)
+                if settings.automation_bounded_mode_enabled
+                else MAX_DISPATCH_LATENESS
+            )
+            is_missed = now_utc - scheduled_for > lateness
             owner = f"dispatcher:{uuid4()}"
             run = await self.runs.claim_daily_run(
                 workspace_id=policy.workspace_id,
@@ -305,6 +325,20 @@ class AutomationOrchestrationService:
                     or destination.channel_id != settings.automation_bounded_destination_id
                 ):
                     raise AutomationExecutionStopped("Bounded automation target is not authorized")
+            if settings.automation_workspace_activation_enabled:
+                activation = await self.session.scalar(
+                    select(WorkspaceAutomationActivation)
+                    .where(
+                        WorkspaceAutomationActivation.workspace_id == run.workspace_id,
+                        WorkspaceAutomationActivation.active.is_(True),
+                        WorkspaceAutomationActivation.policy_revision == run.policy_revision,
+                    )
+                    .with_for_update()
+                )
+                if activation is None:
+                    raise AutomationExecutionStopped(
+                        "Workspace activation is inactive or policy revision is stale"
+                    )
             return result
         except (ServiceError, SchedulingError) as exc:
             raise AutomationExecutionStopped(

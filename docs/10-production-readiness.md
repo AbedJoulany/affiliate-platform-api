@@ -5,6 +5,8 @@
 
 > **Current baseline:** PR #61 is merged at `2827cadd556356872e91ccc4c8f5d6ad07b4a099`; source migration head is `027`. Phase 4C deployment evidence is PREVIOUSLY ACCEPTED, but the current Ubuntu host is UNVERIFIED because SSH host-key verification failed during the Step 4D audit. Unattended execution and public production remain unavailable. The confirmed P0 blockers are durable activation enforcement in scheduled claiming and bounded publishing. See [PROJECT_STATUS.md](./PROJECT_STATUS.md) and [12-current-state-and-automation-roadmap.md](./12-current-state-and-automation-roadmap.md).
 
+> **Final-development status:** The feature branch adds locked activation checks at scheduled-claim and shared automation-publishing boundaries, a scoped bounded Telegram publisher task, recurring bounded-date configuration, and configurable Telegram transport retries. These changes are not merged or deployment evidence; PostgreSQL concurrency, Beat/Worker, and multi-day recurring validation remain required.
+
 ## Current release boundary
 
 The repository defaults remain fail-closed:

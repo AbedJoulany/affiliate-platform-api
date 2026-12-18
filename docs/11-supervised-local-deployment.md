@@ -34,6 +34,22 @@ docker compose -f docker-compose.supervised.yml up -d api frontend
 The migration command is an explicit operator step and must be run only after a
 backup has completed. Verify `/health` and `/ready` before supervised use.
 
+## Persistent automation layer (not enabled by this profile)
+
+`docker-compose.automation.yml` is an optional repository-side layer for one
+Worker and one Beat. It exposes no host ports, uses concurrency 1, depends on
+healthy API/PostgreSQL/Redis services, and keeps the repository execution
+defaults fail-closed. It does not run migrations. Start it only after a
+separate owner-approved activation boundary, and never run more than one Beat:
+
+```bash
+docker compose -f docker-compose.supervised.yml -f docker-compose.automation.yml \
+  --profile automation up -d celery-worker celery-beat
+```
+
+This layer is preparation only in the final-development phase; it has not been
+deployed to Ubuntu. Stopping services does not cancel an in-flight provider call.
+
 Do not start workers or Beat in this profile. A missing or unreadable execution
 latch is fail-closed. Stopping the latch prevents new work at execution
 boundaries but does not cancel an already-running provider request.
