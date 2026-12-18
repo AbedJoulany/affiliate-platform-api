@@ -366,7 +366,6 @@ async def test_postgres_bounded_telegram_concurrency_allows_one_publication(
             selection_rank=1,
             status="queued",
             generation_state="succeeded",
-            queue_item_id=queue_id,
             affiliate_url_snapshot=affiliate_url,
             affiliate_url_fingerprint=affiliate_url_fingerprint(affiliate_url),
         )
