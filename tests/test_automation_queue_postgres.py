@@ -6,6 +6,7 @@ import asyncio
 import os
 from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal
+from unittest.mock import AsyncMock
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -15,13 +16,19 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from alembic import command
-from app.core.enums import BotPermissionStatus, ProductStatus, QueueStatus
+from app.auth.models import User
+from app.core.config import Settings
+from app.core.enums import BotPermissionStatus, ProductStatus, QueueStatus, UserRole
+from app.models.automation_activation import WorkspaceAutomationActivation
+from app.models.automation_policy import AutomationPolicy
+from app.models.automation_run import AutomationRun, AutomationRunItem
 from app.models.channel import TelegramChannel
 from app.models.product import Product
 from app.models.queue import QueueItem
 from app.models.workspace import Workspace
 from app.repositories.queue import QueueRepository
 from app.schemas.queue import QueueCreate, QueueUpdate
+from app.services.automation_evidence import affiliate_url_fingerprint
 from app.services.exceptions import ConflictError
 from app.services.queue import QueueService, TelegramPublishingService
 from app.telegram.types import TelegramPublishResult
@@ -302,6 +309,137 @@ async def test_postgres_concurrent_telegram_claims_preserve_started_guard(
     second = asyncio.create_task(publish_once())
 
     with pytest.raises(ConflictError, match="(in progress|unresolved)"):
+        await asyncio.wait_for(second, timeout=5)
+
+    allow_provider_return.set()
+    await asyncio.wait_for(first, timeout=5)
+    assert provider_calls == 1
+
+
+async def test_postgres_bounded_telegram_concurrency_allows_one_publication(
+    pg_session_factory,
+    monkeypatch,
+):
+    """The bounded run lock prevents a second independent session from sending."""
+    workspace = await _workspace(pg_session_factory, f"Phase 12 bounded {uuid4().hex}")
+    channel_id = uuid4()
+    queue_id = uuid4()
+    affiliate_url = f"https://affiliate.example/bounded/{uuid4().hex}"
+    now = datetime.now(UTC)
+    local_date = now.astimezone(ZoneInfo("Asia/Jerusalem")).date()
+
+    async with pg_session_factory() as session:
+        owner = User(
+            email=f"bounded-concurrency-{uuid4().hex}@example.com",
+            hashed_password="test-hash",
+            full_name="Bounded concurrency owner",
+            role=UserRole.USER,
+        )
+        policy = AutomationPolicy(workspace_id=workspace.id, revision=1)
+        channel = TelegramChannel(
+            id=channel_id,
+            workspace_id=workspace.id,
+            telegram_channel_id=f"pg-bounded-{uuid4().hex}",
+            title="Bounded concurrency",
+            bot_permission_status=BotPermissionStatus.GRANTED,
+            can_post_messages=True,
+            can_edit_messages=True,
+            can_delete_messages=True,
+            is_active=True,
+        )
+        session.add_all([owner, policy, channel])
+        await session.flush()
+        run = AutomationRun(
+            workspace_id=workspace.id,
+            policy_id=policy.id,
+            policy_revision=policy.revision,
+            local_date=local_date,
+            scheduled_for=now,
+            status="running",
+            bounded_mode=True,
+            selected_count=1,
+        )
+        session.add(run)
+        await session.flush()
+        checkpoint = AutomationRunItem(
+            run_id=run.id,
+            selection_rank=1,
+            status="queued",
+            generation_state="succeeded",
+            queue_item_id=queue_id,
+            affiliate_url_snapshot=affiliate_url,
+            affiliate_url_fingerprint=affiliate_url_fingerprint(affiliate_url),
+        )
+        session.add(checkpoint)
+        await session.flush()
+        session.add(
+            QueueItem(
+                id=queue_id,
+                workspace_id=workspace.id,
+                provider="telegram",
+                channel_id=channel_id,
+                content="Bounded concurrent Telegram publication",
+                status=QueueStatus.QUEUED,
+                automation_owned=True,
+                automation_run_item_id=checkpoint.id,
+                button_text="Buy",
+                button_url=affiliate_url,
+                affiliate_url_fingerprint=affiliate_url_fingerprint(affiliate_url),
+            )
+        )
+        await session.flush()
+        checkpoint.queue_item_id = queue_id
+        session.add(
+            WorkspaceAutomationActivation(
+                workspace_id=workspace.id,
+                policy_revision=policy.revision,
+                active=True,
+                changed_by_id=owner.id,
+                changed_at=now,
+                reason="bounded concurrency test",
+            )
+        )
+        await session.commit()
+
+    settings = Settings(
+        automation_bounded_mode_enabled=True,
+        automation_workspace_activation_enabled=True,
+        automation_bounded_workspace_id=workspace.id,
+        automation_bounded_destination_id=channel_id,
+        telegram_max_retries=3,
+    )
+    monkeypatch.setattr("app.services.queue.get_settings", lambda: settings)
+    monkeypatch.setattr("app.telegram.publisher.get_settings", lambda: settings)
+    monkeypatch.setattr(
+        "app.services.queue.automation_side_effect_permitted", AsyncMock(return_value=True)
+    )
+
+    provider_started = asyncio.Event()
+    allow_provider_return = asyncio.Event()
+    provider_calls = 0
+
+    async def fake_publish(self, chat_id, text, *, image_url=None, button=None, parse_mode=None):
+        nonlocal provider_calls
+        provider_calls += 1
+        provider_started.set()
+        await allow_provider_return.wait()
+        return TelegramPublishResult(
+            chat_id=str(chat_id), message_id=123456789, message_type="text"
+        )
+
+    monkeypatch.setattr("app.telegram.publisher.TelegramPublisher.publish", fake_publish)
+
+    async def publish_once():
+        async with pg_session_factory() as session:
+            return await TelegramPublishingService(session).publish_queue_item(
+                queue_id,
+                mark_transport_failure_terminal=True,
+            )
+
+    first = asyncio.create_task(publish_once())
+    await asyncio.wait_for(provider_started.wait(), timeout=5)
+    second = asyncio.create_task(publish_once())
+    with pytest.raises(ConflictError, match="Bounded run already has a publication attempt"):
         await asyncio.wait_for(second, timeout=5)
 
     allow_provider_return.set()
