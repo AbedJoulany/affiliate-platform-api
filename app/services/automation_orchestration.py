@@ -114,9 +114,9 @@ class AutomationOrchestrationService:
             ):
                 return {"status": "bounded_configuration_invalid", "claimed": 0, "missed": 0}
             policies = [
-                policy
-                for policy in policies
-                if policy.workspace_id == settings.automation_bounded_workspace_id
+                candidate
+                for candidate in policies
+                if candidate[1] == settings.automation_bounded_workspace_id
             ]
         claimed = missed = 0
         for policy_id, workspace_id in policies:
