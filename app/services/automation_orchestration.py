@@ -102,11 +102,14 @@ class AutomationOrchestrationService:
                 await self.execute_claimed_run(run_id, lease_owner=owner)
         policies = await self.policies.list_enabled(limit=100)
         if settings.automation_bounded_mode_enabled:
+            recurring_mode = getattr(
+                settings, "automation_bounded_recurring_mode_enabled", False
+            )
             if (
-                not settings.automation_bounded_workspace_id
+                not getattr(settings, "automation_bounded_workspace_id", None)
                 or (
-                    not settings.automation_bounded_recurring_mode_enabled
-                    and not settings.automation_bounded_cycle_date
+                    not recurring_mode
+                    and not getattr(settings, "automation_bounded_cycle_date", None)
                 )
             ):
                 return {"status": "bounded_configuration_invalid", "claimed": 0, "missed": 0}
@@ -137,7 +140,9 @@ class AutomationOrchestrationService:
                 continue
             if (
                 settings.automation_bounded_mode_enabled
-                and not settings.automation_bounded_recurring_mode_enabled
+                and not getattr(
+                    settings, "automation_bounded_recurring_mode_enabled", False
+                )
                 and local_date != settings.automation_bounded_cycle_date
             ):
                 continue

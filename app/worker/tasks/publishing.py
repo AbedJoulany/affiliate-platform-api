@@ -136,10 +136,10 @@ def process_publish_queue(self, batch_size: int | None = None) -> dict:
     if get_settings().automation_bounded_mode_enabled:
         bounded = get_settings()
         if (
-            not bounded.automation_bounded_workspace_id
-            or not bounded.automation_bounded_destination_id
+            not getattr(bounded, "automation_bounded_workspace_id", None)
+            or not getattr(bounded, "automation_bounded_destination_id", None)
         ):
-            return {"status": "bounded_configuration_invalid"}
+            return {"status": "disabled_bounded_mode"}
         return run_async(
             _process_bounded_publish_queue(
                 workspace_id=bounded.automation_bounded_workspace_id,
