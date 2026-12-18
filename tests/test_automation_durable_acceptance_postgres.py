@@ -298,6 +298,7 @@ async def test_bounded_orchestration_persists_sanitized_discovery_evidence(
             automation_bounded_workspace_id = bounded_workspace_id
             automation_bounded_destination_id = bounded_channel_id
             automation_bounded_cycle_date = now.date()
+            automation_bounded_recovery_window_minutes = 120
             automation_bounded_execution_timeout_seconds = 900
             automation_bounded_discovery_page_size = 20
 
