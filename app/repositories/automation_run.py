@@ -39,6 +39,7 @@ class AutomationRunRepository:
             "lease_expires_at": lease_expires_at,
             "heartbeat_at": datetime.now(UTC),
             "bounded_mode": bounded_mode,
+            "discovery_request_count": 0,
         }
         dialect = self.session.get_bind().dialect.name
         if dialect == "postgresql":

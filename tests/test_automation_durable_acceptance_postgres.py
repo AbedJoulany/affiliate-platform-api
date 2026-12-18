@@ -437,7 +437,10 @@ async def test_bounded_orchestration_persists_sanitized_discovery_evidence(
         )
         assert run.workspace_id == bounded_workspace_id
         assert run.bounded_mode is True
-        assert provider_calls == 1
+        assert provider_calls == 1, (
+            f"run_discovery_request_count={run.discovery_request_count} "
+            f"run_status={run.status} run_error={run.error_category}"
+        )
         assert run.discovery_request_count == 1
         assert evidence is not None
         assert evidence.provider == "aliexpress"

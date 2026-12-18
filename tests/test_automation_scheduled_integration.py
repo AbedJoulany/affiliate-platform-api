@@ -453,7 +453,11 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
         assert published_queue is not None
         assert published_queue.workspace_id == workspace_id
         assert published_queue.channel_id is not None
-        assert published_queue.status.value == "published"
+        assert published_queue.status.value == "published", (
+            f"queue_status={published_queue.status.value} "
+            f"attempt_status={attempt.status if attempt else None} "
+            f"attempt_error={attempt.error_code if attempt else None}"
+        )
         assert published_queue.telegram_message_id == 990001
         assert attempt is not None
         assert attempt.status == "succeeded"
