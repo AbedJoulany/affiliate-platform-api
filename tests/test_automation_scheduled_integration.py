@@ -357,13 +357,13 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
             stdout, stderr = worker_process.communicate(timeout=5)
             pytest.fail(
                 f"Worker process exited with {worker_process.returncode}: "
-                f"stdout={stdout[-4000:]} stderr={stderr[-4000:]}"
+                f"stdout={stdout[-12000:]} stderr={stderr[-12000:]}"
             )
         if beat_process.poll() is not None:
             stdout, stderr = beat_process.communicate(timeout=5)
             pytest.fail(
                 f"Beat process exited with {beat_process.returncode}: "
-                f"stdout={stdout[-4000:]} stderr={stderr[-4000:]}"
+                f"stdout={stdout[-12000:]} stderr={stderr[-12000:]}"
             )
         run, item, queue, reservations = await _query_state(session_factory, workspace_id)
         if run and run.status in {"completed", "completed_with_errors"} and queue:
@@ -383,10 +383,10 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
             f"generation={item.generation_state if item else None} "
             f"item_error={item.failure_category if item else None} "
             f"queue_id={item.queue_item_id if item else None}. "
-            f"Worker stdout: {worker_stdout[-4000:]} "
-            f"Worker stderr: {worker_stderr[-4000:]} "
-            f"Beat stdout: {beat_stdout[-4000:]} "
-            f"Beat stderr: {beat_stderr[-4000:]}"
+            f"Worker stdout: {worker_stdout[-12000:]} "
+            f"Worker stderr: {worker_stderr[-12000:]} "
+            f"Beat stdout: {beat_stdout[-12000:]} "
+            f"Beat stderr: {beat_stderr[-12000:]}"
         )
 
     if run.status != "completed":
@@ -398,8 +398,8 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
         pytest.fail(
             f"Scheduled run ended as {run.status}; item={item.status}/"
             f"{item.generation_state}/{item.failure_category}. "
-            f"Worker stderr: {worker_stderr[-4000:]} "
-            f"Beat stderr: {beat_stderr[-4000:]}"
+            f"Worker stderr: {worker_stderr[-12000:]} "
+            f"Beat stderr: {beat_stderr[-12000:]}"
         )
     assert run.lease_owner is None
     assert run.lease_expires_at is None
