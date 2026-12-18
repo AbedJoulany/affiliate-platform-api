@@ -2,7 +2,7 @@
 
 **Status date:** 2026-12-17  
 **Repository:** `AbedJoulany/affiliate-platform-api`  
-**Verified source baseline:** `2827cadd556356872e91ccc4c8f5d6ad07b4a099`  
+**Verified source baseline:** `6fd1bb9248214ec98066ffebf397683264132abf`
 **Merged milestone:** PR #61 — durable automation evidence and recovery  
 **Alembic source head:** `027`
 
@@ -14,15 +14,22 @@ The manual Product A workflow, durable automation evidence, workspace activation
 APIs, budgets, execution gates, recovery records, and publishing safety controls
 exist. The final automation audit identified two confirmed software blockers:
 
-The final-development branch now contains the first implementation slice for
-these blockers: scheduled candidates are revalidated against locked durable
+The final-development branch contains the implementation slice for these
+blockers: scheduled candidates are revalidated against locked durable
 activation state, automation publishing is rechecked at the shared provider
-boundary, and bounded publishing is scoped to automation-owned Telegram items.
-These changes remain unmerged and require PostgreSQL/integration validation.
+boundary, bounded publishing is scoped to automation-owned Telegram items, and
+recurring bounded execution derives cycle dates in the workspace timezone.
+The latest CI run passed backend, PostgreSQL scheduled integration, frontend,
+E2E, and operations-integrated checks. The branch remains unmerged and this is
+not deployment or live-provider evidence.
 
-Recurring bounded execution is implemented behind the disabled
-`AUTOMATION_BOUNDED_RECURRING_MODE_ENABLED` setting and still requires
-multi-day integration validation.
+The scheduled integration test exercised Beat-to-Worker dispatch, durable run
+and queue evidence, mocked AI/publishing, stop checks, and worker restart. A
+worker `MissingGreenlet` failure was traced to implicit refresh of ORM policy
+attributes during the candidate scan; the scan now uses scalar identifiers and
+the claim transaction performs the locked policy/activation load explicitly.
+Workers also use process-local async resources with `NullPool` when configured,
+while retaining `pool_pre_ping` for normal pooled operation.
 
 The current Ubuntu runtime is **UNVERIFIED**. Read-only SSH inspection was
 blocked by host-key verification, and GitHub deployment metadata alone does not
@@ -58,16 +65,15 @@ prove the current server revision or health.
 
 ### P0 — Final automation readiness
 
-- Validate durable activation and matching policy revision enforcement on the
-  final-development branch under PostgreSQL concurrency.
-- Validate the scoped automation-owned publishing path while retaining existing
-  Publisher, Queue, latch, destination, attempt, and ambiguity checks.
-- Add PostgreSQL concurrency and external-boundary regression coverage.
+- Review and merge the final-development branch after owner approval.
+- Retain PostgreSQL concurrency and external-boundary evidence in the release
+  record.
 
 ### P0 for unattended daily operation
 
-- Add recurring bounded execution while preserving fixed-date bounded mode,
-  daily uniqueness, workspace-local time, DST handling, and fail-closed defaults.
+- Carry the verified recurring-mode evidence into deployment preparation while
+  preserving fixed-date bounded mode, daily uniqueness, workspace-local time,
+  DST handling, and fail-closed defaults.
 
 ### P1 — Operational readiness
 
@@ -117,8 +123,9 @@ No roadmap item authorizes live execution by itself.
 
 ## Next authorized task
 
-Implement the two P0 software corrections in one focused development scope,
-starting with durable activation enforcement in the scheduled claim transaction.
+Owner review of Draft PR #63, followed by the separate Final Deployment
+procedures. No live execution or Ubuntu change is authorized by this status
+document.
 
 ## References
 

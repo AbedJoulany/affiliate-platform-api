@@ -2,7 +2,7 @@
 
 **Status:** authoritative current-state and automation handoff document
 **Status date:** 2026-12-17
-**Source baseline:** `2827cadd556356872e91ccc4c8f5d6ad07b4a099` (PR #61)
+**Source baseline:** `6fd1bb9248214ec98066ffebf397683264132abf` (PR #62; PR #63 remains Draft)
 **Alembic source head:** `027`
 
 Use [PROJECT_STATUS.md](./PROJECT_STATUS.md) for the concise session handoff.
@@ -50,18 +50,14 @@ validation or operating window.
 
 ## Confirmed software blockers
 
-### A. Durable activation enforcement — P0, implementation in validation
+### A. Durable activation enforcement — P0, implemented on Draft PR #63
 
-`AutomationPolicyRepository.list_enabled()` filters only `policy.enabled`, and
-`AutomationOrchestrationService.dispatch_due()` claims those policies. The
-scheduled claim path does not require an active
-`WorkspaceAutomationActivation` whose `policy_revision` matches the policy.
-The activation API and policy response calculate activation state, but those
-checks do not replace an atomic claim-path check.
-
-The final-development branch adds a locked policy/activation join before the
+The final-development branch adds a locked policy/activation load before the
 daily claim and repeats the activation revision check before automation work
-and at the shared publishing boundary. This is not yet merged or accepted.
+and at the shared publishing boundary. Missing, inactive, stale, and
+cross-workspace activation are rejected fail-closed. PostgreSQL scheduled
+integration and related safety checks passed in the accepted CI run; the
+branch remains Draft and unmerged.
 
 Required validation:
 
@@ -71,9 +67,9 @@ Required validation:
 - Add PostgreSQL tests for missing, inactive, stale, cross-workspace, and
   concurrent activation state.
 
-No migration is currently indicated; the activation schema already exists.
+No migration was required; the activation schema already exists.
 
-### B. Bounded publishing — P0, implementation in validation
+### B. Bounded publishing — P0, implemented on Draft PR #63
 
 Bounded Beat schedules heartbeat and automation dispatch only. The protected
 bounded workflow starts that Beat and a Worker, while both publishing task entry
@@ -82,8 +78,9 @@ attempts but does not dispatch a publisher.
 
 The final-development branch adds a bounded publisher task that selects only
 automation-owned Telegram items for the configured workspace and destination;
-the existing orchestration path continues to use the shared publisher. This is
-not yet merged or accepted.
+the existing orchestration path continues to use the shared publisher. The
+scheduled PostgreSQL integration path reached the mocked publishing boundary
+and retained attempt/provenance evidence in CI.
 
 Required validation:
 
@@ -94,11 +91,12 @@ Required validation:
 - Preserve latch checks, destination restrictions, affiliate URL continuity,
   attempt history, ambiguity protection, and manual publishing compatibility.
 
-### C. Recurring bounded mode — P0 for unattended daily operation, implementation in validation
+### C. Recurring bounded mode — P0 for unattended daily operation, implemented on Draft PR #63
 
 The branch adds a disabled recurring bounded-mode setting that derives the
 workspace-local date and applies the configured recovery window. Fixed-date
-bounded mode remains unchanged. This is not yet merged or accepted.
+bounded mode remains unchanged. CI covers the scheduled path; deployment and
+live recurring operation remain unverified.
 
 Required correction:
 
@@ -135,15 +133,15 @@ therefore UNVERIFIED.
 
 | Area | Current status | Required before unattended operation |
 | --- | --- | --- |
-| Workspace activation API | VERIFIED | Claim-path enforcement |
+| Workspace activation API | VERIFIED | Owner review and deployment configuration |
 | Global execution gate/latch | VERIFIED, default closed | Owner-controlled activation procedure |
 | Daily run uniqueness | VERIFIED in source/tests | Recurring-mode integration evidence |
 | Local timezone/DST | VERIFIED in scheduling helpers | Multi-day recurring test |
 | AI budget/reservations | VERIFIED | Provider billing confirmation |
 | Affiliate URL continuity | VERIFIED | Live operational confirmation |
-| Publishing attempts | VERIFIED | Bounded automation publishing path |
+| Publishing attempts | VERIFIED | Bounded path covered with mocked provider |
 | Telegram ambiguity | Safety protection exists | Final retry/operation policy |
-| Worker/Beat | Test infrastructure exists | Persistent single-scheduler deployment |
+| Worker/Beat | Scheduled integration verified; deployment unverified | Persistent single-scheduler deployment |
 | Ubuntu deployment | PREVIOUSLY ACCEPTED, current state UNVERIFIED | SSH and host verification |
 | Backups | PREVIOUSLY ACCEPTED | Current off-disk copy and restore evidence |
 | Monitoring/alerts | Partial | Host/service alerting and escalation |
@@ -216,6 +214,6 @@ require owner approval.
 
 ## Next task
 
-Implement the P0 activation claim-path and bounded publishing corrections in one
-focused development scope, with recurring bounded execution included if the
-approved operating objective remains unattended daily automation.
+Review and, if approved, merge Draft PR #63. Then perform Final Deployment:
+verify the Ubuntu host, configure one Worker and one Beat, and retain the
+fail-closed defaults until a separate live-activation approval.

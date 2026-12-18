@@ -39,7 +39,9 @@ backup has completed. Verify `/health` and `/ready` before supervised use.
 `docker-compose.automation.yml` is an optional repository-side layer for one
 Worker and one Beat. It exposes no host ports, uses concurrency 1, depends on
 healthy API/PostgreSQL/Redis services, and keeps the repository execution
-defaults fail-closed. It does not run migrations. Start it only after a
+defaults fail-closed. The Draft PR #63 scheduled integration evidence verifies
+the Beat-to-Worker path with mocked providers; this is not Ubuntu deployment
+evidence. It does not run migrations. Start it only after a
 separate owner-approved activation boundary, and never run more than one Beat:
 
 ```bash
