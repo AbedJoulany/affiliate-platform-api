@@ -2,6 +2,7 @@ from collections.abc import AsyncGenerator
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.pool import NullPool
 
 # 1. Leave these empty on file initialization
 _engine = None
@@ -21,13 +22,15 @@ def get_async_session_maker() -> async_sessionmaker[AsyncSession]:
         from app.core.config import get_settings
         settings = get_settings()
         
-        _engine = create_async_engine(
-            str(settings.database_url),
-            echo=settings.debug,
-            pool_pre_ping=True,
-            pool_size=10,
-            max_overflow=20,
-        )
+        engine_kwargs = {"echo": settings.debug, "pool_pre_ping": True}
+        if settings.database_use_null_pool:
+            # Long-lived Celery workers must not reuse asyncpg connections
+            # across task/event-loop boundaries. Connection validation remains
+            # enabled; each checkout is process-local and bounded.
+            engine_kwargs["poolclass"] = NullPool
+        else:
+            engine_kwargs.update(pool_size=10, max_overflow=20)
+        _engine = create_async_engine(str(settings.database_url), **engine_kwargs)
         
         _AsyncSessionLocal = async_sessionmaker(
             bind=_engine,
@@ -41,13 +44,7 @@ def get_async_session_maker() -> async_sessionmaker[AsyncSession]:
 
 
 async def dispose_async_engine() -> None:
-    """Dispose the process-wide async engine so the next task can bind a new loop.
-
-    Celery tasks use ``asyncio.run()``, which creates and closes a fresh event
-    loop per invocation. Reusing an engine/pool created on a prior loop raises
-    ``RuntimeError: ... attached to a different loop`` and stops scheduled
-    publishing.
-    """
+    """Dispose the process-local engine during worker shutdown or test cleanup."""
     global _engine, _AsyncSessionLocal
 
     if _engine is not None:

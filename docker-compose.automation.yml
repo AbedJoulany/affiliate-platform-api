@@ -11,6 +11,7 @@ services:
       - .env
     environment:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-affiliate}:${POSTGRES_PASSWORD:-affiliate_secret}@db:5432/${POSTGRES_DB:-affiliate_db}
+      DATABASE_USE_NULL_POOL: "true"
       POSTGRES_HOST: db
       REDIS_HOST: redis
       CELERY_BROKER_URL: redis://redis:6379/0
@@ -41,6 +42,7 @@ services:
       - .env
     environment:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-affiliate}:${POSTGRES_PASSWORD:-affiliate_secret}@db:5432/${POSTGRES_DB:-affiliate_db}
+      DATABASE_USE_NULL_POOL: "true"
       POSTGRES_HOST: db
       REDIS_HOST: redis
       CELERY_BROKER_URL: redis://redis:6379/0

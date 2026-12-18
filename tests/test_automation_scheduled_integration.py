@@ -288,6 +288,7 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
     worker_env = os.environ.copy()
     worker_env["DATABASE_URL"] = POSTGRES_URL
     worker_env["TEST_POSTGRES_URL"] = POSTGRES_URL
+    worker_env["DATABASE_USE_NULL_POOL"] = "true"
     worker_env["STEP2_AI_CALL_KEY"] = ai_call_key
     worker_env["STEP2_PUBLISH_CALL_KEY"] = publish_call_key
     worker_env["STEP2_PUBLISH_PAYLOAD_KEY"] = publish_payload_key
@@ -332,6 +333,7 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
     beat_env = os.environ.copy()
     beat_env["DATABASE_URL"] = POSTGRES_URL
     beat_env["TEST_POSTGRES_URL"] = POSTGRES_URL
+    beat_env["DATABASE_USE_NULL_POOL"] = "true"
     beat_env["STEP2_BEAT_SCHEDULE_FILE"] = celery_app.conf.beat_schedule_filename
     beat_env["STEP2_AI_CALL_KEY"] = ai_call_key
     beat_env["STEP2_PUBLISH_CALL_KEY"] = publish_call_key
@@ -657,6 +659,7 @@ async def test_worker_crash_after_ai_submission_recovers_without_resubmission():
     env.update({
         "DATABASE_URL": POSTGRES_URL,
         "TEST_POSTGRES_URL": POSTGRES_URL,
+        "DATABASE_USE_NULL_POOL": "true",
         "STEP3_AI_CALL_KEY": ai_call_key,
         "STEP3_CHECKPOINT_KEY": checkpoint_key,
         "AUTOMATION_EXECUTION_ENABLED": "true",

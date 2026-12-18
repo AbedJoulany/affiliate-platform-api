@@ -40,6 +40,7 @@ class Settings(BaseSettings):
     database_url: PostgresDsn | str = Field(
         default="postgresql+asyncpg://affiliate:affiliate_secret@localhost:5432/affiliate_db"
     )
+    database_use_null_pool: bool = False
 
     jwt_secret_key: str = DEFAULT_JWT_SECRET_KEY
     jwt_algorithm: str = "HS256"
