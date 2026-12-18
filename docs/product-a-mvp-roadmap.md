@@ -1,10 +1,19 @@
 # Product A MVP — Implementation Roadmap
 
-> **Document status:** Canonical active roadmap, reconciled through merged Phase 12.1C.2; Phase 12.1E accessibility/visual closeout and Phase 12.4 revenue attribution remain deferred.
+> **Current status handoff:** Read [PROJECT_STATUS.md](./PROJECT_STATUS.md) and
+> [12-current-state-and-automation-roadmap.md](./12-current-state-and-automation-roadmap.md)
+> first. The verified source baseline is PR #61 at
+> `2827cadd556356872e91ccc4c8f5d6ad07b4a099`, with Alembic source head `027`.
+> Final unattended automation is **DEVELOPMENT REQUIRED**: scheduled claiming
+> does not yet enforce durable workspace activation, bounded mode suppresses
+> publishing tasks, and recurring bounded execution requires a separate daily
+> mode. Historical milestones below remain historical evidence.
+
+> **Historical roadmap context:** The detailed phase history below is retained for traceability. The authoritative current status and remaining work are [PROJECT_STATUS.md](./PROJECT_STATUS.md) and [12-current-state-and-automation-roadmap.md](./12-current-state-and-automation-roadmap.md). The current source baseline is PR #61 at `2827cadd556356872e91ccc4c8f5d6ad07b4a099`, with Alembic source head `027`; unattended automation remains **DEVELOPMENT REQUIRED**.
 > **Repository:** `AbedJoulany/affiliate-platform-api`
-> **Development baseline:** approved `main` at `7687e2836031b3405e99b57da7408af8851d3a71` (PR #48; migration `024`, long affiliate URL preservation).
+> **Historical development baseline:** `7687e2836031b3405e99b57da7408af8851d3a71` (PR #48; migration `024`, long affiliate URL preservation). It is retained as historical context, not the current baseline.
 > **Verification source:** merged PRs and CI are implementation evidence; Phase 4.5 adds a traceable validation record. Controlled live provider checks remain separate from mocked tests and CI.
-> **Current development phase:** Post-Phase-12.1C.2 documentation reconciliation; the next separately approved validation scope is Phase 12.1E. Unattended execution remains disabled.
+> **Current development phase:** Final Development — Complete Automation Readiness. Unattended execution remains disabled pending the confirmed P0 blockers in the current-state roadmap.
 
 ### Naming convention
 

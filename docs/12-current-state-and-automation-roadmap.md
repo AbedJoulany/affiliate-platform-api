@@ -1,188 +1,212 @@
-# Current State and Controlled Automation Roadmap
+# Current State and Final Automation Roadmap
 
-**Status:** Canonical operational summary for documentation reconciliation.
-**Baseline:** `7687e2836031b3405e99b57da7408af8851d3a71` (PR #48 merged).
-**Alembic source head:** `024` on main; this Step 4B branch adds pending migration `027`.
-**Execution gate:** closed; `WORKSPACE_ACTIVATION_IMPLEMENTED = False`.
+**Status:** authoritative current-state and automation handoff document
+**Status date:** 2026-12-17
+**Source baseline:** `2827cadd556356872e91ccc4c8f5d6ad07b4a099` (PR #61)
+**Alembic source head:** `027`
 
-Step 1 adds durable workspace activation approvals and owner/admin controls in
-migration `025`, but recorded approval remains distinct from effective execution
-availability while the gate constant is false. Automation-owned Queue items are
-checked at the publishing boundary, preserving items and attempt history while
-blocking new provider submissions when automation is stopped. Telegram
-resolution records are operator evidence only; they do not retry, release, or
-unblock an unresolved attempt.
+Use [PROJECT_STATUS.md](./PROJECT_STATUS.md) for the concise session handoff.
+This document records the evidence and dependency detail behind that status.
+Historical phase reports remain historical records and are not rewritten as
+current verification.
 
-This document is the short current-state reference. Historical phase evidence
-remains in the roadmap, API guide, release runbook, and validation records.
+## Evidence vocabulary
 
-## Confirmed current state
+**VERIFIED** means confirmed by the source baseline or repository tests.
+**PREVIOUSLY ACCEPTED** means accepted in an earlier phase but not freshly
+verified on the current Ubuntu host. **CONFIGURATION REQUIRED** means the code
+exists but is not configured here. **DEVELOPMENT REQUIRED** means a confirmed
+source-level gap. **UNVERIFIED** means current evidence is unavailable.
+**PROPOSED** means owner approval is pending. **DEFERRED** is outside the
+initial automation scope.
 
-- The Product A manual workflow is implemented around Discovery, Products, AI
-  Content, Queue, scheduling, Telegram, and Facebook.
-- Discovery results with a stored product navigate to `/ai?product=<id>`.
-  Unimported results require an explicit import; the returned product ID is the
-  only ID used for the handoff. Navigation does not generate AI, create Queue
-  items, or publish.
-- `Product.affiliate_url`, Queue `button_url`, and automation-run affiliate
-  snapshots are `TEXT` after migration `024`; URLs are not truncated and
-  `product_url` is never a silent CTA fallback.
-- AI request/token budgets and uncertain reservations are durable accounting
-  controls, not monetary spending caps. Uncertain reservations are retained and
-  are not automatically retried or released.
-- Queue publishing uses durable provider attempt history. Unresolved Telegram
-  `started` attempts remain blocked after TTL expiry and content changes. There
-  is an owner/admin evidence-resolution workflow; it records explicit evidence
-  without retrying, releasing, or unblocking the attempt. Facebook ambiguous
-  outcomes likewise require explicit operator inspection.
-- Phase 10 Dashboard and health fields are additive. Scheduler health can be
-  unavailable; event counters are process-local and reset on restart; missing
-  telemetry is not represented as healthy or zero.
-- Phase 11 provider validation, backup/recovery rehearsal, and supervised-local
-  deployment evidence are accepted. This is not public production deployment.
-- Step 4B adds pending durable, sanitized discovery evidence; selection identity
-  and policy metrics; affiliate-URL continuity fingerprints; and an explicit
-  automation-run-item link on Queue items. It does not expose URLs or provider
-  payloads in diagnostics, and it does not change the default-closed execution
-  gate. AI reservations and publishing attempts remain the authoritative
-  durable settlement and outcome records.
-- Phase 12.1B and 12.1C.2 are merged. Connected Import First validation passed
-  with mocked APIs; mobile, accessibility, visual screenshots, normal-length
-  URL coverage, and commission attribution remain deferred.
+## Current implementation
 
-## Short and long affiliate URLs
+VERIFIED or PREVIOUSLY ACCEPTED:
 
-Provider-generated affiliate URLs are stored and reused through:
+- Product A discovery/import, recommendations, AI content, Queue, Telegram,
+  Facebook, authentication, workspace authorization, and frontend operations.
+- AI request/token reservations, settlement, uncertain reservation retention,
+  and fail-closed budget admission. These are not USD spending limits.
+- Workspace activation/deactivation API with owner/admin authorization, policy
+  revision validation, idempotency, row locks, and append-only control audits.
+- Global execution gate, emergency stop, positive Redis execution latch, durable
+  runs, leases, fencing, recovery state, publishing attempts, affiliate URL
+  continuity, and sanitized discovery evidence.
+- PostgreSQL and Beat/Worker integration coverage, controlled provider evidence,
+  backup/recovery rehearsal, and supervised-local deployment evidence.
 
-`Discovery → Product → AI product context → Queue button_url → Publisher`.
+The repository defaults remain closed:
 
-Long URL persistence is implemented by migration `024` and was validated with a
-612-character URL in the connected mocked Queue scenario. Short provider URLs
-are not separately generated by this application; if a provider supplies one,
-the existing URL fields can preserve and publish it, but separate short-link
-generation and commission attribution are unverified. No URL-shortening service
-is part of the MVP. Product browsing views currently use `affiliate_url` when
-present and otherwise link to `product_url` (`ProductDetailView.tsx` and
-`ProductActionsMenu.tsx`); this is an original-product navigation fallback, not
-the Queue/publishing CTA contract, but it needs an explicit short/missing-URL
-acceptance scenario before being described as a complete sharing workflow.
+```env
+AUTOMATION_EXECUTION_ENABLED=false
+AUTOMATION_EMERGENCY_STOP=true
+AUTOMATION_WORKSPACE_ACTIVATION_ENABLED=false
+```
 
-## Remaining task matrix
+The Redis latch must remain absent until an explicitly approved execution
+boundary. Worker, Beat, and Flower must remain inactive outside an approved
+validation or operating window.
 
-| Task | Phase/track | Status and confirmed gap | Priority | Dependencies and scope | Tests and measurable acceptance | Automation / production | Cost, risks, unknowns |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| A1 Activation controls | 12.6 / A | Recorded approval is implemented in migration `025`; effective execution remains closed by the gate | P0 | Separately approve effective activation after disposable validation | Unauthorized users rejected; recorded activation is explicit, reversible, audited, and fail-closed when latch or policy is unavailable | Mandatory / conditional for public production | No paid infrastructure required; risk is accidental unattended execution |
-| A2 Telegram resolution | 9C.2 / A | Owner/admin evidence resolution is implemented; unresolved `started` attempts remain blocked for provider submission | P0 | Preserve explicit evidence resolution; no automatic retry/release/unblock | Ambiguous attempt cannot resubmit; resolution is authorized, idempotent, audited, and workspace-scoped | Mandatory / mandatory for unattended public operation | Provider outcome remains unknown; operator evidence does not prove delivery |
-| A3 Activation validation | 12.6 / A | Existing run/lease/budget/Queue protections plus pending Step 4B durable evidence require end-to-end validation with the gate deliberately opened only in a disposable target | P0 | A1, A2, Step 4B, and deployment/rollback procedure | One bounded run reconstructs discovery, selection, URL fingerprints, AI settlement, Queue provenance, publishing outcome, and safe stop without duplicate provider attempt | Mandatory / mandatory | Live provider cost and quota require separate approval |
-| A4 Operational readiness | 12.6 / A | Existing supervised profile and recovery procedure; no unattended alert delivery or system-wide telemetry | P0 | A1–A3, operator, backup, escalation, and stop procedure | Restore/restart/rollback rehearsed; escalation ownership documented; emergency stop prevents new submissions | Mandatory / mandatory | In-flight calls cannot be cancelled; remote backup/alerting remain unknown |
-| B1 Accessibility and visual closeout | 12.1E / B | Validation missing: mobile connected flow, RTL, keyboard/focus, screenshots, overflow, normal-length URL | P1 | Existing frontend and mocked API harness | Required viewports and interactions pass with screenshots; no duplicate hidden controls; both URL lengths covered | Optional for automation / recommended before public production | No code scope is implied by this documentation task |
-| B2 Dashboard hierarchy | 12.1D / B | Proposed UX improvement; existing Dashboard and Operations contracts are available | P2 | No activation dependency | Values retain unavailable/zero distinction; workspace switching has no leakage | Optional / optional | Avoid duplicating Operations UI |
-| B3 Discovery and selection refinement | 12.2 / B | Partially implemented; no new confirmed defect beyond validation gaps | P2 | Demonstrated product-selection evidence | Filter/ranking/import scenarios preserve workspace and affiliate identity | Optional / optional | Existing global catalog boundary must remain explicit |
-| C1 AI content quality | 12.3 / C | Manual generation/editing/context/accounting exist; factual and Arabic quality require product validation | P2 | Provider/model policy and review criteria | Human review confirms content/context/CTA quality without changing retry or budget safety | Optional / optional | Provider quota and billing are unverified |
-| C2 Revenue attribution | 12.4 / C | Missing authoritative click/conversion/order/commission data in the current MVP | P1 | Provider reporting contract and attribution rules | Reconciled provider data identifies source product/channel and distinguishes estimated from confirmed revenue | Optional / mandatory for revenue claims | Do not fabricate metrics; provider access/cost unknown |
-| M1 Historical reliability debt | 9/10 maintenance | Some historical nodes remain unconfirmed rather than resolved | P1 | Targeted reproduction in supported Linux/CI environment | Each named node is reproduced or independently closed with evidence; assertions remain intact | Recommended / recommended | Root causes and environment dependencies remain partly unknown |
-| M2 Telemetry and alerting | 10 / A maintenance | Event counters are process-local; scheduler health may be unavailable; no automated alert delivery | P1 | Deployment topology and operator requirements | Multi-process scope is explicit; missing telemetry is unavailable; bounded alert path is tested | Recommended / mandatory for public production | New persistent telemetry infrastructure is not currently approved |
-| P1 Public production hardening | 13–14 | Not deployed; supervised local profile is not public production | P0 for public release | HTTPS, secret management, remote backups, monitoring, rollback, compliance, staged rollout | Deployment/recovery/incident rehearsal passes and rollback ownership is assigned | Not needed for local supervised / mandatory public | Infrastructure and operating costs require separate approval |
+## Confirmed software blockers
 
-All rows are planning classifications, not implementation approval. Completed
-rows are not repeated as new work.
+### A. Durable activation is missing from scheduled claiming — P0
 
-## Telegram unresolved-attempt decision
+`AutomationPolicyRepository.list_enabled()` filters only `policy.enabled`, and
+`AutomationOrchestrationService.dispatch_due()` claims those policies. The
+scheduled claim path does not require an active
+`WorkspaceAutomationActivation` whose `policy_revision` matches the policy.
+The activation API and policy response calculate activation state, but those
+checks do not replace an atomic claim-path check.
 
-**Option A — operator-resolution workflow:** the local Step 1 implementation
-  provides a separately approved owner/admin-only resolution action with an explicit outcome, reason,
-workspace and attempt checks, idempotency, audit record, and no provider call
-unless a future action is separately authorized. Acceptance requires that an
-unresolved attempt stays blocked until the action, conflicting actions return a
-deterministic conflict, and the original attempt history is retained.
+Required correction:
 
-**Option B — operational acceptance:** keep unresolved attempts permanently
-blocked and require an operator runbook, monitoring/escalation, and a stop rule
-for any workspace with an unresolved Telegram attempt. This preserves safety but
-does not provide unattended continuity and is not currently approved as an
-activation waiver.
+- Validate active activation and matching policy revision in the claim
+  transaction.
+- Preserve workspace isolation, row locking, daily uniqueness, and fencing.
+- Add PostgreSQL tests for missing, inactive, stale, cross-workspace, and
+  concurrent activation state.
 
-Neither option permits automatic retry, automatic release, or treating a timeout
-as proof of non-delivery.
+No migration is currently indicated; the activation schema already exists.
 
-## AI budget and zero-cost boundaries
+### B. Bounded mode suppresses publishing — P0
 
-The application enforces request/token limits and durable reservations for the
-configured workspace/global accounting rules. Manual AI requests are provider
-requests and are not automatically made free by internal accounting. Provider
-free tiers, quotas, billing status, and overage protection are account-side
-conditions and are unverified here. A zero-cost controlled operation therefore
-requires separately confirmed provider quotas and billing safeguards; internal
-limits are not monetary spending caps.
+Bounded Beat schedules heartbeat and automation dispatch only. The protected
+bounded workflow starts that Beat and a Worker, while both publishing task entry
+points return `disabled_bounded_mode`. The collector observes publishing
+attempts but does not dispatch a publisher.
 
-## Activation critical path
+Required correction:
 
-### A. Mandatory activation blockers
+- Reconcile the historical supervised publication evidence with the current
+  source.
+- Reuse the existing Queue and Publisher path for one explicitly scoped
+  automation-owned item.
+- Preserve latch checks, destination restrictions, affiliate URL continuity,
+  attempt history, ambiguity protection, and manual publishing compatibility.
 
-1. **Explicit activation controls and policy:** implement separately approved
-   owner/admin activation with workspace authorization and revision checks. The
-   current constant and Redis latch deliberately keep execution disabled.
-2. **Operator resolution:** provide a safe workflow for unresolved Telegram
-   attempts, or obtain explicit operational acceptance that they remain blocked.
-   No automatic retry or release is acceptable.
-3. **Controlled activation validation:** verify worker, scheduler, run lease,
-   stale recovery, AI admission, Queue reuse, provider-attempt behavior, and
-   emergency-stop boundaries with disposable resources before any activation.
-4. **Operational authorization:** identify the operator, allowed workspace,
-   destinations, limits, backup, rollback, and stop procedure.
+### C. Recurring bounded mode is missing — P0 for unattended daily operation
 
-### B. Recommended before activation
+Bounded mode requires `AUTOMATION_BOUNDED_CYCLE_DATE` and filters dispatches to
+that one workspace-local date. This is safe for a one-cycle validation but does
+not represent recurring daily automation.
 
-- Resolve or reproduce the historical Phase 9 and event-reliability test debt.
-- Add a bounded operator-visible alert path beyond process-local event counters.
-- Rehearse restart and ambiguous-outcome recovery with the exact deployment
-  image and current schema.
-- Complete Phase 12.1E accessibility and visual evidence for the manual UI.
+Required correction:
 
-### C. Independent product enhancements
+- Add a separate recurring bounded mode that derives the current local date.
+- Preserve the existing fixed-date mode.
+- Preserve DST handling, daily claim uniqueness, missed-run behavior,
+  workspace/destination restrictions, and request limits.
 
-Revenue attribution, short-link convenience, richer Arabic templates, discovery
-ranking improvements, and Dashboard hierarchy can proceed independently. None is
-an automatic-activation prerequisite unless its implementation changes a safety
-boundary.
+### D. Provider cost and ambiguity controls require final policy — P1
 
-### D. Public-production requirements
+AliExpress defaults to three retries, Gemini defaults to two attempts, and the
+Telegram publisher has in-process and Celery retry layers. Internal AI budgets
+are not monetary caps. Provider quotas, billing, and overage safeguards are not
+verified in the repository.
 
-Public production additionally requires HTTPS, hardened secret storage, remote
-backup retention, restore testing, monitoring and alerting, rollback ownership,
-provider/affiliate compliance review, cost controls, incident response, and a
-staged rollout. A supervised local profile cannot satisfy these requirements.
+Before unattended operation, the owner must approve actual retry limits and
+verify provider account safeguards. A transport failure after a provider may
+have accepted a request must not be treated as proven non-delivery.
 
-### E. Required approval and rollout
+### E. Persistent runtime verification is incomplete — P1
 
-Activation must be explicitly approved after the mandatory blockers are closed.
-Use one isolated workspace and test destination first, then a bounded supervised
-window with workers and scheduler observable, followed by a documented stop and
-review. Do not infer authorization from `enabled` policy intent or from a green
-CI run.
+The supervised Compose profile contains API, frontend, PostgreSQL, Redis, and a
+migration profile, but no Worker or Beat services. The generic development
+Compose file contains Worker and Beat but also exposes infrastructure broadly
+and runs migrations from API startup. No systemd unit or timer is stored in the
+repository.
 
-## Dependency order
+The current Ubuntu host could not be inspected because SSH host-key
+verification failed. Deployed commit, database revision, service health,
+restart behavior, backup state, off-disk retention, and host monitoring are
+therefore UNVERIFIED.
 
-The activation controls, operator-resolution decision, and deployment/rollback
-procedure are sequential prerequisites. Telemetry improvements, accessibility
-closeout, and revenue-data planning can proceed in parallel. Live provider checks
-must remain separately authorized and must not be folded into ordinary CI.
+## Capability and configuration matrix
 
-## Acceptance criteria for the next activation task
+| Area | Current status | Required before unattended operation |
+| --- | --- | --- |
+| Workspace activation API | VERIFIED | Claim-path enforcement |
+| Global execution gate/latch | VERIFIED, default closed | Owner-controlled activation procedure |
+| Daily run uniqueness | VERIFIED in source/tests | Recurring-mode integration evidence |
+| Local timezone/DST | VERIFIED in scheduling helpers | Multi-day recurring test |
+| AI budget/reservations | VERIFIED | Provider billing confirmation |
+| Affiliate URL continuity | VERIFIED | Live operational confirmation |
+| Publishing attempts | VERIFIED | Bounded automation publishing path |
+| Telegram ambiguity | Safety protection exists | Final retry/operation policy |
+| Worker/Beat | Test infrastructure exists | Persistent single-scheduler deployment |
+| Ubuntu deployment | PREVIOUSLY ACCEPTED, current state UNVERIFIED | SSH and host verification |
+| Backups | PREVIOUSLY ACCEPTED | Current off-disk copy and restore evidence |
+| Monitoring/alerts | Partial | Host/service alerting and escalation |
 
-- Gate remains closed until an explicit activation decision.
-- Only authorized workspace owners/admins can request activation.
-- Missing latch, missing affiliate URL, unavailable destination, stale lease,
-  exhausted AI capacity, and unresolved provider attempt fail closed.
-- A single logical run has durable identity, bounded claims, lease fencing,
-  auditable state transitions, and no automatic retry of ambiguous outcomes.
-- Emergency stop prevents new submissions at execution boundaries and its
-  inability to cancel an in-flight provider request is documented.
-- Restart, restore, rollback, and post-restore publishing reconciliation are
-  tested against disposable resources.
+## Three-track roadmap
 
-## Evidence limits
+### Phase 1 — Final Development
 
-CI and mocked browser tests establish application behavior only at their tested
-boundaries. They do not establish live commission attribution, comprehensive
-WCAG compliance, exactly-once external delivery, or public-production readiness.
+Scope: activation claim enforcement, bounded publishing, recurring bounded
+execution, provider request controls, recovery boundaries, and focused tests.
+
+Acceptance:
+
+- Inactive or stale activation cannot create a run.
+- One mocked bounded cycle reaches exactly one scoped publication boundary.
+- Fixed-date and recurring modes both preserve daily uniqueness and DST rules.
+- Request counts include retries and subsidiary calls.
+- Ambiguous outcomes are retained and never automatically replayed.
+- PostgreSQL concurrency, interruption, emergency-stop, workspace-isolation,
+  and fail-closed tests pass.
+
+No live providers, deployment, migration, or activation occurs in this phase.
+
+### Phase 2 — Final Deployment
+
+Scope: restore trusted SSH access, verify Ubuntu and revision 027, configure one
+Worker and one Beat, separate migrations from API startup, configure loopback
+exposure, backups, off-disk retention, logs, resources, monitoring, rollback,
+and provider settings.
+
+Acceptance:
+
+- Approved source and database revision are verified on Ubuntu.
+- Exactly one Beat and the intended Worker start after reboot.
+- Redis loss, worker interruption, emergency stop, and rollback are rehearsed.
+- Backups are integrity-checked and an off-disk copy exists.
+- Execution remains fail-closed until activation approval.
+
+### Phase 3 — Final Activation
+
+Scope: one supervised Ubuntu cycle, followed by an owner-approved seven-day
+controlled pilot and stability review.
+
+Acceptance:
+
+- No duplicate daily run or publication.
+- No unapproved provider request or financial charge.
+- No automatic replay of uncertain outcomes.
+- Durable evidence is retained outside the ephemeral operator session.
+- Owner explicitly approves any move to unattended operation.
+
+## Proposed initial operating policy
+
+These are PROPOSED values only: one workspace, one Telegram destination, one
+cycle daily at 18:00 in `Asia/Jerusalem`, one AliExpress request, up to 20
+discovered products, one selected product, one Gemini request, Arabic content,
+one Telegram publication, mandatory affiliate URL, seven-day product
+deduplication, one Worker at concurrency 1, one Beat, and no automatic replay
+of uncertain outcomes. The missed-run recovery window and Telegram retry count
+require owner approval.
+
+## Required owner decisions
+
+- Schedule and missed-run policy.
+- Telegram ambiguity and retry policy.
+- Worker/Beat resource and single-scheduler policy.
+- Provider quota, billing, and overage safeguards.
+- Trusted SSH host-key restoration or alternative host evidence.
+- Explicit approval for each live execution boundary.
+
+## Next task
+
+Implement the P0 activation claim-path and bounded publishing corrections in one
+focused development scope, with recurring bounded execution included if the
+approved operating objective remains unattended daily automation.

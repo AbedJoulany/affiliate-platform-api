@@ -10,14 +10,16 @@ Later automation reuses existing services: `Discovery → Recommendation → AIC
 
 ## Current baseline and status
 
-- Verified baseline: Phase 12.1C.2 is merged in PR #48 at `7687e2836031b3405e99b57da7408af8851d3a71`; Alembic source head is `024`.
+- Read [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) and the relevant roadmap before making current-state claims.
+- Verified source baseline: PR #61 is merged at `2827cadd556356872e91ccc4c8f5d6ad07b4a099`; Alembic source head is `027`.
+- The current Ubuntu deployment is unverified when SSH host-key verification is unavailable. Do not treat historical deployment evidence or GitHub deployment metadata as current host health.
 - **Phase 0 is partially verified:** manual Telegram publishing, image/affiliate-link delivery, and scheduling were operator-verified; controlled live failure/retry verification remains pending.
 - Phase 3A Page connection, Phase 3B Facebook publishing backend, Phase 3C.1 frontend destination selection, Phase 3C.2 Queue Display & Safe Ambiguous Retry, Phase 3C.3 publishing safety/live validation, Phase 4 Operational Dashboard, Phase 5B/5C Automation Configuration, Phase 6B discovery, Phase 7B content preview, Phase 8B Queue preparation, Phase 8C.3 disabled orchestration, Phase 9B.4 AI usage accounting, Phase 9B.5.1 read APIs, Phase 9B.5.2 safe operator actions/audit, Phase 9B.5.3 operations frontend, Phase 9B.5.4 integrated validation/closeout, Phase 9C.2 Telegram duplicate-submission protection, Phase 10 observability, Phase 11 controlled validation, Phase 11.4 supervised deployment hardening, and Phase 12.1B/12.1C.2 frontend workflow work are implemented and merged. Phase 12.1E accessibility closeout and Phase 12.4 revenue attribution remain deferred.
 - Facebook uses manual Page ID + Page Access Token connection for this MVP. OAuth and Facebook Login are deferred.
 - Controlled live Facebook text, image, and scheduled publishing were operator-verified before PR #15; do not treat mocked tests or CI as live provider evidence. Strict exactly-once delivery is not claimed.
 - Phase 9B.4 adds durable AI usage reservations and request/token budget admission for internal orchestration. It is not a USD spending cap and does not provide operator reservation APIs or audit history. Uncertain submissions retain reservations and are not automatically retried or reconciled.
-- Phase 9B.5.1 is read-only. Phase 9B.5.2 safe operator actions and audit are merged in migration `023`; Phase 9B.5.3 frontend operations, PR #36's deterministic PostgreSQL accounting-test correction, and Phase 9B.5.4 integrated validation are merged. Phase 9C.1 investigation and Phase 9C.2/9C.3 Telegram expiry protection are complete; unresolved Telegram attempts remain blocked because no operator-resolution workflow exists. Phase 10.3 extends the existing Dashboard UI only and must not add activation or operational mutation controls. `WORKSPACE_ACTIVATION_IMPLEMENTED` remains false; the execution gate and Redis latch remain closed. Workspace preferences do not authorize unattended execution.
-- Main Alembic source head is `024`; historical migrations `001–023` are protected.
+- Phase 9B.5.1 is read-only. Phase 9B.5.2 safe operator actions and audit are merged in migration `023`; Phase 9B.5.3 frontend operations, Phase 9B.5.4 integrated validation, Phase 10 observability, Phase 11 controlled validation, and PR #61 durable evidence/recovery are merged. Unresolved Telegram attempts remain protected by the existing operator-resolution evidence workflow; no automatic retry, release, or resubmission is allowed. `WORKSPACE_ACTIVATION_IMPLEMENTED` remains false by repository default; the execution gate and Redis latch remain closed. Workspace preferences do not authorize unattended execution.
+- Main Alembic source head is `027`; historical migrations `001–026` are protected.
 - Phase 9B.5.2 operator actions use PostgreSQL row locks and composite workspace/reservation foreign keys; release is only valid before durable submission, review preserves uncertain accounting, and the MVP audit table records successful actions only. `RESTRICT` relationships preserve referenced operational history.
 - Before beginning work, check the actual branch, HEAD, working tree, migrations, and tests. Do not assume this status note is forever current.
 
@@ -77,3 +79,12 @@ Verify with real, authorized credentials and a test channel: login/workspace →
 ## Communication
 
 Respond with concise, concrete implementation plans and results. Distinguish **confirmed facts**, **assumptions**, **proposals**, and **unverified live behavior**. Ask before expanding scope. Default to minimal MVP solutions.
+
+## Documentation maintenance
+
+After each completed implementation or operational phase, update
+`docs/PROJECT_STATUS.md`, the relevant roadmap, technical documentation, and
+accepted validation evidence in the same PR whenever practical. A phase must
+not be declared complete while its authoritative documentation is materially
+outdated. Preserve historical reports as historical records and label current
+verification limitations explicitly.

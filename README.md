@@ -18,6 +18,10 @@ Product A is a single-operator Affiliate Marketing Assistant MVP with a FastAPI 
 
 Full project documentation lives in [`docs/`](./docs/):
 
+Start with the [current project status](./docs/PROJECT_STATUS.md). It is the
+session handoff document for the verified baseline, accepted evidence, confirmed
+blockers, and next authorized task.
+
 | Doc | Topic |
 | --- | --- |
 | [01-project-overview.md](./docs/01-project-overview.md) | Vision, architecture, tech stack |
@@ -30,6 +34,7 @@ Full project documentation lives in [`docs/`](./docs/):
 | [08-implementation-roadmap.md](./docs/08-implementation-roadmap.md) | Feature checklist & roadmap |
 | [09-cursor-prompts.md](./docs/09-cursor-prompts.md) | AI development prompts |
 | [10-production-readiness.md](./docs/10-production-readiness.md) | Release & security runbook |
+| [PROJECT_STATUS.md](./docs/PROJECT_STATUS.md) | Current status, blockers, and next task |
 | [12-current-state-and-automation-roadmap.md](./docs/12-current-state-and-automation-roadmap.md) | Current state and controlled-automation dependencies |
 | [product-a-mvp-roadmap.md](./docs/product-a-mvp-roadmap.md) | Canonical Product A roadmap and acceptance gates |
 
@@ -225,10 +230,11 @@ alembic revision --autogenerate -m "description"
 alembic upgrade head
 ```
 
-The main-branch migration head is `024`. Migration `023` adds reservation reviews
+The main-branch migration head is `027`. Migration `023` adds reservation reviews
 and operator audit events; migration `024` changes the product, Queue, and
 automation snapshot affiliate URL columns to `TEXT` so long provider URLs are
-preserved. Phase 9B.5.4, Phase 9C.2, Phase 10, Phase 11 validation, supervised
+preserved. Migration `027` adds durable discovery evidence and automation
+provenance fields. Phase 9B.5.4, Phase 9C.2, Phase 10, Phase 11 validation, supervised
 deployment hardening, and Phase 12.1B/12.1C.2 are merged. The Import First flow
 requires explicit import before product-backed AI navigation and never substitutes
 `product_url` for a missing affiliate URL. Unattended execution remains disabled.
