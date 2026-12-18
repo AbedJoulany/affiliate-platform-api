@@ -1,15 +1,21 @@
 # API Integration Guide
 
-**Document Version:** 2.18
-**Last Updated:** 2026-12-07
+**Document Version:** 2.19
+**Last Updated:** 2026-12-17
 
-**2026-12-07 reconciliation (Phase 11–12.1C.2):** Main is at merge commit
-`7687e2836031b3405e99b57da7408af8851d3a71` and the Alembic source head is
-`024`. Phase 11 provider validation, supervised-local deployment hardening, and
-Phase 12.1B/12.1C.2 Import First navigation are merged. The connected browser
-validation for the Import First flow used mocked APIs; mobile, accessibility,
-visual screenshot, normal-length URL, and commission-attribution evidence remain
-deferred. See the canonical roadmap and current-state activation plan.
+**2026-12-17 reconciliation:** Main is at merge commit
+`2827cadd556356872e91ccc4c8f5d6ad07b4a099` and the Alembic source head is
+`027`. PR #61 durable automation evidence and recovery are merged. The current
+Ubuntu deployment remains UNVERIFIED because SSH host-key verification failed.
+The scheduled claim path still requires durable activation enforcement, and
+bounded mode currently suppresses publishing tasks. See
+[PROJECT_STATUS.md](./PROJECT_STATUS.md) and the
+[current automation roadmap](./12-current-state-and-automation-roadmap.md).
+
+The activation endpoints and policy response expose recorded activation state
+separately from effective execution availability. This distinction is accurate
+for the API surface; scheduled-claim enforcement remains DEVELOPMENT REQUIRED
+until the claim-path correction and PostgreSQL concurrency coverage are merged.
 
 **2026-12-04 revision (Phase 9C.2 Telegram publishing safety):** Phase 9B.5.2 safe operator actions and
 workspace-scoped audit history are merged in migration `023`. The frontend
@@ -92,7 +98,7 @@ never creates Queue items or publishes. See §4.14.
 
 OpenAPI: `/docs` · ReDoc: `/redoc` · Health: `GET /health` · Readiness: `GET /ready` · Worker health: `GET /worker/health`
 
-> **Current Product A contract:** The implementation is a single-operator MVP. Main is `7687e2836031b3405e99b57da7408af8851d3a71` and Alembic source head is `024`. Phase 6B discovery, Phase 7B content preview, Phase 8B Queue preparation, Phase 8C.3 durable runs, Phase 9B.4 AI request/token accounting, Phase 9B.5 operations, Phase 9C.2 Telegram expiry protection, Phase 10 observability, Phase 11 validation, supervised deployment hardening, and Phase 12.1B/12.1C.2 frontend workflow handoff are implemented as described by their evidence. Phase 12.1C.2 uses explicit import before product-backed AI navigation; it does not auto-generate, queue, or publish. Unattended execution remains disabled: `WORKSPACE_ACTIVATION_IMPLEMENTED` is false and the runtime Redis latch is required. Older Product B sections are historical notes, not available endpoints. Publish providers are `telegram` and `facebook`; Facebook Page credentials are managed server-side and never returned.
+> **Current Product A contract:** The implementation is a single-operator MVP. The current source baseline is PR #61 at `2827cadd556356872e91ccc4c8f5d6ad07b4a099` and Alembic source head is `027`. Phase 6B discovery, Phase 7B content preview, Phase 8B Queue preparation, Phase 8C.3 durable runs, Phase 9B.4 AI request/token accounting, Phase 9B.5 operations, Phase 9C.2 Telegram expiry protection, Phase 10 observability, Phase 11 validation, supervised deployment hardening, and Phase 12.1B/12.1C.2 frontend workflow handoff are implemented as described by their evidence. Phase 12.1C.2 uses explicit import before product-backed AI navigation; it does not auto-generate, queue, or publish. Unattended execution remains disabled: `WORKSPACE_ACTIVATION_IMPLEMENTED` is false and the runtime Redis latch is required. Scheduled claiming and bounded publishing remain DEVELOPMENT REQUIRED; see [PROJECT_STATUS.md](PROJECT_STATUS.md). Older Product B sections are historical notes, not available endpoints. Publish providers are `telegram` and `facebook`; Facebook Page credentials are managed server-side and never returned.
 
 ### Current provider-aware routes
 

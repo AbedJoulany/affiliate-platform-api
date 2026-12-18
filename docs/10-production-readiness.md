@@ -1,9 +1,34 @@
 # Production Readiness and Release Runbook
 
-**Document Version:** 3.7
-**Last Updated:** 2026-12-07
+**Document Version:** 4.0
+**Last Updated:** 2026-12-17
 
-> **Current baseline:** Phase 12.1C.2 is merged in PR #48 at `7687e2836031b3405e99b57da7408af8851d3a71`; source migration head is `024`. Phase 11.4A–C supervised-local readiness and deployment hardening are accepted, but this does not constitute public production deployment. Unattended execution and public production remain unavailable. Controlled live provider evidence remains separate from CI. Use [product-a-mvp-roadmap.md](./product-a-mvp-roadmap.md) and [12-current-state-and-automation-roadmap.md](./12-current-state-and-automation-roadmap.md) for canonical status and activation dependencies.
+> **Current baseline:** PR #61 is merged at `2827cadd556356872e91ccc4c8f5d6ad07b4a099`; source migration head is `027`. Phase 4C deployment evidence is PREVIOUSLY ACCEPTED, but the current Ubuntu host is UNVERIFIED because SSH host-key verification failed during the Step 4D audit. Unattended execution and public production remain unavailable. The confirmed P0 blockers are durable activation enforcement in scheduled claiming and bounded publishing. See [PROJECT_STATUS.md](./PROJECT_STATUS.md) and [12-current-state-and-automation-roadmap.md](./12-current-state-and-automation-roadmap.md).
+
+## Current release boundary
+
+The repository defaults remain fail-closed:
+
+```env
+AUTOMATION_EXECUTION_ENABLED=false
+AUTOMATION_EMERGENCY_STOP=true
+AUTOMATION_WORKSPACE_ACTIVATION_ENABLED=false
+```
+
+The Redis execution latch must be absent outside an explicitly approved
+validation or live boundary. Worker, Beat, and Flower are not part of the
+supervised-local default runtime. Do not describe a recorded activation approval
+as effective execution availability.
+
+The source includes durable activation APIs, but the scheduled claim path still
+requires development work to enforce active activation and matching policy
+revision atomically. Bounded mode also suppresses publishing task entry points
+and currently requires a fixed cycle date; both limitations block unattended
+daily automation.
+
+Previously accepted backup, restore, provider, and supervised deployment
+evidence remains historical evidence, not current host verification. The
+remaining off-disk backup and host monitoring state is UNVERIFIED.
 
 **2026-11-16 revision (Phase 3C.3 closeout):** PR #15 merged the publishing safety
 hardening and regression coverage. Already-published Queue items are rejected inside

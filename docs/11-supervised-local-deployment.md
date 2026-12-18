@@ -1,5 +1,12 @@
 # Supervised Local Deployment
 
+> **Evidence boundary (2026-12-17):** This runbook describes the previously
+> accepted supervised-local profile. It is not current Ubuntu health evidence.
+> The Step 4D audit could not verify `affiliate-server` because SSH host-key
+> verification failed. Worker and Beat remain intentionally inactive at the
+> accepted supervised boundary; persistent unattended operation requires the
+> separate Final Deployment phase documented in [PROJECT_STATUS.md](./PROJECT_STATUS.md).
+
 This profile is for a local, supervised MVP only. It is intentionally separate
 from `docker-compose.yml`, which remains the development configuration.
 
