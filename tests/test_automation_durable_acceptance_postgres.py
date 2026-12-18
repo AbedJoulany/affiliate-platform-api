@@ -296,6 +296,7 @@ async def test_bounded_orchestration_persists_sanitized_discovery_evidence(
 
         class BoundedSettings:
             automation_bounded_mode_enabled = True
+            automation_workspace_activation_enabled = True
             automation_bounded_workspace_id = bounded_workspace_id
             automation_bounded_destination_id = bounded_channel_id
             automation_bounded_cycle_date = now.date()
