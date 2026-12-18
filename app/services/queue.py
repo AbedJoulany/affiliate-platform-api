@@ -73,7 +73,11 @@ from app.services.exceptions import (
     ValidationError,
 )
 from app.services.recommendations import RecommendationService
-from app.telegram.publisher import TelegramPublisher
+from app.telegram.publisher import (
+    TELEGRAM_MAX_CAPTION_LENGTH,
+    TELEGRAM_MAX_MESSAGE_LENGTH,
+    TelegramPublisher,
+)
 from app.telegram.types import InlineUrlButton, TelegramPublishResult
 
 logger = logging.getLogger(__name__)
@@ -209,6 +213,11 @@ class TelegramPublishingService:
         attempt = claim.attempt
         snapshot = claim.snapshot
         previous_status = item.status
+        bounded_telegram = (
+            item.automation_owned
+            and snapshot.provider == "telegram"
+            and get_settings().automation_bounded_mode_enabled
+        )
 
         try:
             if snapshot.provider == "telegram":
@@ -301,6 +310,15 @@ class TelegramPublishingService:
                 published_at=item.published_at,
             )
         except Exception as exc:
+            if bounded_telegram and not (
+                isinstance(exc, TelegramPublishError)
+                and exc.http_status is not None
+                and 400 <= exc.http_status < 500
+                and exc.http_status != 408
+            ):
+                # The committed started attempt is the operator-resolution
+                # record. Never convert uncertain delivery to a retryable failure.
+                raise
             # Celery autoretries only TelegramPublishError. All other failures are
             # terminal immediately. Transport failures become terminal when the
             # caller reports that Celery (or the manual path) has no retries left.
@@ -389,6 +407,62 @@ class TelegramPublishingService:
                 continue
         return results
 
+    async def _check_bounded_publication(self, item: QueueItem) -> None:
+        """Serialize the single send across all queue entries of a bounded run."""
+        result = await self.session.execute(
+            select(AutomationRun, AutomationRunItem)
+            .join(AutomationRunItem, AutomationRunItem.run_id == AutomationRun.id)
+            .where(
+                AutomationRun.workspace_id == item.workspace_id,
+                AutomationRunItem.id == item.automation_run_item_id,
+            )
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        evidence = result.one_or_none()
+        settings = get_settings()
+        if evidence is None:
+            raise ConflictError("Automation run evidence is missing")
+        run, checkpoint = evidence
+        if not run.bounded_mode and not settings.automation_bounded_mode_enabled:
+            return
+        if (
+            not run.bounded_mode
+            or not settings.automation_bounded_mode_enabled
+            or not settings.automation_workspace_activation_enabled
+            or run.status != "running"
+            or run.local_date != datetime.now(resolve_timezone("Asia/Jerusalem")).date()
+            or item.workspace_id != settings.automation_bounded_workspace_id
+            or item.provider != "telegram"
+            or not item.channel_id
+            or item.channel_id != settings.automation_bounded_destination_id
+            or checkpoint.queue_item_id != item.id
+            or checkpoint.product_id != item.product_id
+            or checkpoint.selection_rank != 1
+            or checkpoint.affiliate_url_snapshot != item.button_url
+            or checkpoint.affiliate_url_fingerprint != item.affiliate_url_fingerprint
+            or not RecommendationService.has_valid_affiliate_url(item.button_url)
+        ):
+            raise ConflictError("Bounded publication is outside the approved run")
+        # Reject before the durable claim. Never split, truncate or detach the CTA.
+        limit = (
+            TELEGRAM_MAX_CAPTION_LENGTH if self._resolve_image_url(item)
+            else TELEGRAM_MAX_MESSAGE_LENGTH
+        )
+        if not item.content.strip() or len(item.content) > limit:
+            raise ConflictError("Bounded content must fit one Telegram message")
+        # Every prior attempt consumes the run's send, even after idempotency
+        # expiry, a changed content hash or a transport failure.
+        attempted = await self.session.scalar(
+            select(QueuePublishAttempt.id)
+            .join(QueueItem, QueueItem.id == QueuePublishAttempt.queue_id)
+            .join(AutomationRunItem, AutomationRunItem.id == QueueItem.automation_run_item_id)
+            .where(AutomationRunItem.run_id == run.id)
+            .limit(1)
+        )
+        if attempted is not None:
+            raise ConflictError("Bounded run already has a publication attempt")
+
     async def _claim_publish(
         self, queue_id: UUID, *, allow_ambiguous: bool = False
     ) -> _PublishClaim:
@@ -412,6 +486,7 @@ class TelegramPublishingService:
                 or affiliate_url_fingerprint(item.button_url) != item.affiliate_url_fingerprint
             ):
                 raise ConflictError("Automation affiliate URL continuity check failed")
+            await self._check_bounded_publication(item)
             if get_settings().automation_workspace_activation_enabled:
                 activation = await self.session.scalar(
                     select(WorkspaceAutomationActivation)

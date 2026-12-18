@@ -217,3 +217,15 @@ require owner approval.
 Review and, if approved, merge Draft PR #63. Then perform Final Deployment:
 verify the Ubuntu host, configure one Worker and one Beat, and retain the
 fail-closed defaults until a separate live-activation approval.
+
+## Final-closure release-candidate evidence (2026-12-18)
+
+The isolated `safety/final-closure` branch adds bounded automation safety only:
+20-product maximum, one affiliate-preserving Telegram submission, zero
+automatic external retries, no uncertain replay, and Asia/Jerusalem daily
+policy/recovery/deduplication enforcement. Mocked automation regression is
+123 passed and 61 skipped; the ordered discovery/content/bounded subset is
+48 passed. PostgreSQL durable/concurrency evidence is still required and was
+not claimed because disposable PostgreSQL infrastructure was unavailable.
+Deployment, merge, activation, provider calls, and production configuration
+changes remain separately controlled.

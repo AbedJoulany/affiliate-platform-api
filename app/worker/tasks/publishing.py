@@ -127,8 +127,8 @@ def _is_final_celery_attempt(task) -> bool:
 @celery_app.task(
     bind=True,
     name="app.worker.tasks.publishing.process_publish_queue",
-    autoretry_for=(TelegramPublishError,),
-    max_retries=3,
+    autoretry_for=() if settings.automation_bounded_mode_enabled else (TelegramPublishError,),
+    max_retries=0 if settings.automation_bounded_mode_enabled else 3,
     retry_backoff=True,
     retry_jitter=True,
 )
@@ -158,8 +158,8 @@ def process_publish_queue(self, batch_size: int | None = None) -> dict:
 @celery_app.task(
     bind=True,
     name="app.worker.tasks.publishing.publish_queue_item",
-    autoretry_for=(TelegramPublishError,),
-    max_retries=3,
+    autoretry_for=() if settings.automation_bounded_mode_enabled else (TelegramPublishError,),
+    max_retries=0 if settings.automation_bounded_mode_enabled else 3,
     retry_backoff=True,
     retry_jitter=True,
 )
