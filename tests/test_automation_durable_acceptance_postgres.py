@@ -16,7 +16,9 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from alembic import command
 from app.aliexpress.schemas import AliExpressProductData
 from app.aliexpress.types import AliExpressAPISort, DiscoveryMode, ProductSortOption
-from app.core.enums import BotPermissionStatus, ProductStatus, QueueStatus
+from app.auth.models import User
+from app.core.enums import BotPermissionStatus, ProductStatus, QueueStatus, UserRole
+from app.models.automation_activation import WorkspaceAutomationActivation
 from app.models.automation_evidence import AutomationDiscoveryEvidence
 from app.models.automation_policy import AutomationPolicy
 from app.models.automation_run import AutomationRun, AutomationRunItem
@@ -240,8 +242,14 @@ async def test_bounded_orchestration_persists_sanitized_discovery_evidence(
 
     now = datetime.now(UTC).replace(microsecond=0)
     async with pg_session_factory() as session:
+        owner = User(
+            email=f"bounded-evidence-{uuid4().hex}@example.com",
+            hashed_password="test-hash",
+            full_name="Bounded Evidence Owner",
+            role=UserRole.USER,
+        )
         workspace = Workspace(name=f"bounded-evidence-{uuid4().hex}")
-        session.add(workspace)
+        session.add_all([owner, workspace])
         await session.flush()
         channel = TelegramChannel(
             workspace_id=workspace.id,
@@ -267,7 +275,18 @@ async def test_bounded_orchestration_persists_sanitized_discovery_evidence(
         bounded_workspace_id = workspace.id
         bounded_channel_id = channel.id
         session.add_all(
-            [policy, WorkspaceSettings(workspace_id=bounded_workspace_id, timezone="UTC")]
+            [
+                policy,
+                WorkspaceSettings(workspace_id=bounded_workspace_id, timezone="UTC"),
+                WorkspaceAutomationActivation(
+                    workspace_id=bounded_workspace_id,
+                    policy_revision=policy.revision,
+                    active=True,
+                    changed_by_id=owner.id,
+                    changed_at=now,
+                    reason="bounded evidence validation",
+                ),
+            ]
         )
         await session.flush()
         bounded_policy_id = policy.id
