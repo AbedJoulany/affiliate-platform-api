@@ -119,13 +119,13 @@ class AutomationOrchestrationService:
                 if policy.workspace_id == settings.automation_bounded_workspace_id
             ]
         claimed = missed = 0
-        for listed_policy in policies:
+        for policy_id, workspace_id in policies:
             # Re-read and lock activation together with the policy immediately
             # before computing and claiming the daily slot.  The initial list
             # is only a bounded candidate scan and is never authorization.
             policy = await self.policies.get_active_for_claim(
-                listed_policy.workspace_id,
-                listed_policy.id,
+                workspace_id,
+                policy_id,
             )
             if policy is None:
                 await self.session.rollback()

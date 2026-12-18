@@ -35,14 +35,20 @@ class AutomationPolicyRepository(BaseRepository[AutomationPolicy]):
         )
         return result.scalar_one_or_none()
 
-    async def list_enabled(self, *, limit: int = 100) -> list[AutomationPolicy]:
+    async def list_enabled(self, *, limit: int = 100) -> list[tuple[UUID, UUID]]:
+        """Return stable claim candidates without detached ORM state.
+
+        The dispatcher re-reads and locks each policy before claiming it.  A
+        scalar candidate scan avoids touching an expired ORM attribute between
+        async database operations in long-lived worker tasks.
+        """
         result = await self.session.execute(
-            select(AutomationPolicy)
+            select(AutomationPolicy.id, AutomationPolicy.workspace_id)
             .where(AutomationPolicy.enabled.is_(True))
             .order_by(AutomationPolicy.workspace_id, AutomationPolicy.id)
             .limit(limit)
         )
-        return list(result.scalars().all())
+        return [(policy_id, workspace_id) for policy_id, workspace_id in result.all()]
 
     async def get_active_for_claim(
         self,
