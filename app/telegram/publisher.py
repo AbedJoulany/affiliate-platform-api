@@ -10,8 +10,8 @@ from app.telegram.types import InlineUrlButton, TelegramPublishResult
 
 settings = get_settings()
 
-# Retry policy: 1 initial attempt + up to 3 retries = at most 4 HTTP attempts.
-# Celery tasks use the same "3 retries" meaning via max_retries=3.
+# Retry policy defaults to the historical behavior, but is configurable so a
+# bounded automation policy can set zero retries without changing manual code.
 TELEGRAM_MAX_RETRIES = 3
 TELEGRAM_BASE_BACKOFF_SECONDS = 0.5
 TELEGRAM_JITTER_SECONDS = 0.25
@@ -240,15 +240,16 @@ class TelegramPublisher:
         url = f"{self.base_url}/bot{self.bot_token}/{method}"
         last_error: TelegramPublishError | None = None
 
+        max_retries = get_settings().telegram_max_retries
         async with httpx.AsyncClient(timeout=30.0) as client:
-            for attempt_index in range(TELEGRAM_MAX_RETRIES + 1):
+            for attempt_index in range(max_retries + 1):
                 try:
                     response = await client.post(url, json=payload)
                 except httpx.HTTPError as exc:
                     last_error = TelegramPublishError(
                         f"Telegram API request failed: {exc}",
                     )
-                    if attempt_index < TELEGRAM_MAX_RETRIES:
+                    if attempt_index < max_retries:
                         await asyncio.sleep(self._backoff_delay(attempt_index))
                         continue
                     raise last_error from exc
@@ -260,7 +261,7 @@ class TelegramPublisher:
                         http_status=response.status_code,
                     )
                     if self._should_retry_http_status(response.status_code) and (
-                        attempt_index < TELEGRAM_MAX_RETRIES
+                        attempt_index < max_retries
                     ):
                         await asyncio.sleep(self._backoff_delay(attempt_index))
                         continue
@@ -274,7 +275,7 @@ class TelegramPublisher:
                         telegram_error_code=data.get("error_code", 429),
                         retry_after=retry_after,
                     )
-                    if attempt_index < TELEGRAM_MAX_RETRIES:
+                    if attempt_index < max_retries:
                         await asyncio.sleep(self._rate_limit_delay(retry_after, attempt_index))
                         continue
                     raise last_error
@@ -288,7 +289,7 @@ class TelegramPublisher:
                         http_status=response.status_code,
                         telegram_error_code=data.get("error_code"),
                     )
-                    if attempt_index < TELEGRAM_MAX_RETRIES:
+                    if attempt_index < max_retries:
                         await asyncio.sleep(self._backoff_delay(attempt_index))
                         continue
                     raise last_error
@@ -304,7 +305,7 @@ class TelegramPublisher:
                         http_status=response.status_code,
                         telegram_error_code=error_code,
                     )
-                    if attempt_index < TELEGRAM_MAX_RETRIES:
+                    if attempt_index < max_retries:
                         await asyncio.sleep(self._backoff_delay(attempt_index))
                         continue
                     raise last_error

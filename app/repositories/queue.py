@@ -221,6 +221,35 @@ class QueueRepository(BaseRepository[QueueItem]):
         )
         return list(result.scalars().all())
 
+    async def list_bounded_automation_items(
+        self,
+        *,
+        workspace_id: UUID,
+        destination_id: UUID,
+        due_before: datetime,
+        limit: int = 100,
+    ) -> list[QueueItem]:
+        """Return only automation-owned Telegram items for bounded execution."""
+        result = await self.session.execute(
+            select(QueueItem)
+            .options(selectinload(QueueItem.channel), selectinload(QueueItem.product))
+            .where(
+                QueueItem.workspace_id == workspace_id,
+                QueueItem.automation_owned.is_(True),
+                QueueItem.automation_run_item_id.is_not(None),
+                QueueItem.provider == "telegram",
+                QueueItem.channel_id == destination_id,
+                QueueItem.status.in_((QueueStatus.SCHEDULED, QueueStatus.QUEUED)),
+                or_(
+                    QueueItem.status == QueueStatus.QUEUED,
+                    QueueItem.scheduled_at <= due_before,
+                ),
+            )
+            .order_by(QueueItem.scheduled_at.asc().nullsfirst(), QueueItem.created_at.asc())
+            .limit(limit)
+        )
+        return list(result.scalars().all())
+
     async def product_publishing_history(
         self,
         workspace_id: UUID,

@@ -3,6 +3,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.automation_activation import WorkspaceAutomationActivation
 from app.models.automation_policy import AutomationPolicy
 from app.models.workspace import Workspace
 from app.repositories.base import BaseRepository
@@ -34,11 +35,56 @@ class AutomationPolicyRepository(BaseRepository[AutomationPolicy]):
         )
         return result.scalar_one_or_none()
 
-    async def list_enabled(self, *, limit: int = 100) -> list[AutomationPolicy]:
+    async def list_enabled(self, *, limit: int = 100) -> list[tuple[UUID, UUID]]:
+        """Return stable claim candidates without detached ORM state.
+
+        The dispatcher re-reads and locks each policy before claiming it.  A
+        scalar candidate scan avoids touching an expired ORM attribute between
+        async database operations in long-lived worker tasks.
+        """
         result = await self.session.execute(
-            select(AutomationPolicy)
+            select(AutomationPolicy.id, AutomationPolicy.workspace_id)
             .where(AutomationPolicy.enabled.is_(True))
             .order_by(AutomationPolicy.workspace_id, AutomationPolicy.id)
             .limit(limit)
         )
-        return list(result.scalars().all())
+        return [(policy_id, workspace_id) for policy_id, workspace_id in result.all()]
+
+    async def get_active_for_claim(
+        self,
+        workspace_id: UUID,
+        policy_id: UUID,
+    ) -> AutomationPolicy | None:
+        """Lock and validate the durable activation with the policy claim.
+
+        The activation row and policy row are read in the same transaction as
+        the daily-run insert.  Activation writers lock the policy before
+        changing activation state, so a claim cannot pass a stale revision.
+        External work is performed only after this short transaction commits.
+        """
+        policy = (
+            await self.session.execute(
+                select(AutomationPolicy)
+                .where(
+                    AutomationPolicy.id == policy_id,
+                    AutomationPolicy.workspace_id == workspace_id,
+                    AutomationPolicy.enabled.is_(True),
+                )
+                .with_for_update()
+            )
+        ).scalar_one_or_none()
+        if policy is None:
+            return None
+
+        activation = (
+            await self.session.execute(
+                select(WorkspaceAutomationActivation)
+                .where(
+                    WorkspaceAutomationActivation.workspace_id == workspace_id,
+                    WorkspaceAutomationActivation.active.is_(True),
+                    WorkspaceAutomationActivation.policy_revision == policy.revision,
+                )
+                .with_for_update()
+            )
+        ).scalar_one_or_none()
+        return policy if activation is not None else None

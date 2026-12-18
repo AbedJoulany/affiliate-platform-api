@@ -12,10 +12,18 @@ def _get_async_runner() -> asyncio.Runner:
 
 
 def close_async_runner() -> None:
-    """Close the worker-process event loop after Celery has stopped accepting work."""
+    """Dispose worker async resources, then close the worker event loop."""
 
     global _async_runner
     if _async_runner is not None:
+        async def _cleanup() -> None:
+            from app.core.database import dispose_async_engine
+            from app.services.automation_execution_gate import dispose_runtime_redis
+
+            await dispose_async_engine()
+            await dispose_runtime_redis()
+
+        _async_runner.run(_cleanup())
         _async_runner.close()
         _async_runner = None
 
@@ -25,18 +33,7 @@ def run_async[T](coro: Coroutine[object, object, T]) -> T:
 
     Reuse one event loop for the lifetime of a worker process so async database
     connections and Redis clients are never reused across closed loops. Shared
-    resources are still disposed after every task; the loop itself is closed by
-    the Celery worker-process shutdown hook.
+    resources are disposed by the Celery worker-process shutdown hook after the
+    worker has stopped accepting tasks.
     """
-
-    async def _runner() -> T:
-        try:
-            return await coro
-        finally:
-            from app.core.database import dispose_async_engine
-            from app.services.automation_execution_gate import dispose_runtime_redis
-
-            await dispose_async_engine()
-            await dispose_runtime_redis()
-
-    return _get_async_runner().run(_runner())
+    return _get_async_runner().run(coro)

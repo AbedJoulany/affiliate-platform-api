@@ -7,9 +7,10 @@ from typing import Protocol
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel
-from sqlalchemy import update
+from sqlalchemy import and_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.enums import (
     BotPermissionStatus,
     FacebookPageValidationStatus,
@@ -33,6 +34,8 @@ from app.events.schemas import (
 )
 from app.facebook.crypto import FacebookTokenCipher
 from app.facebook.publisher import FacebookPublisher, FacebookPublishResult
+from app.models.automation_activation import WorkspaceAutomationActivation
+from app.models.automation_run import AutomationRun, AutomationRunItem
 from app.models.channel import TelegramChannel
 from app.models.facebook_page import FacebookPage
 from app.models.product import Product
@@ -409,6 +412,28 @@ class TelegramPublishingService:
                 or affiliate_url_fingerprint(item.button_url) != item.affiliate_url_fingerprint
             ):
                 raise ConflictError("Automation affiliate URL continuity check failed")
+            if get_settings().automation_workspace_activation_enabled:
+                activation = await self.session.scalar(
+                    select(WorkspaceAutomationActivation)
+                    .join(
+                        AutomationRun,
+                        and_(
+                            AutomationRun.workspace_id
+                            == WorkspaceAutomationActivation.workspace_id,
+                            AutomationRun.policy_revision
+                            == WorkspaceAutomationActivation.policy_revision,
+                        ),
+                    )
+                    .join(AutomationRunItem, AutomationRunItem.run_id == AutomationRun.id)
+                    .where(
+                        AutomationRunItem.id == item.automation_run_item_id,
+                        WorkspaceAutomationActivation.workspace_id == item.workspace_id,
+                        WorkspaceAutomationActivation.active.is_(True),
+                    )
+                    .with_for_update()
+                )
+                if activation is None:
+                    raise ConflictError("Automation activation is inactive or stale")
         if item.status == QueueStatus.PUBLISHED:
             raise ConflictError(
                 "Publish already completed for this queue item; "

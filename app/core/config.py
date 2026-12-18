@@ -40,6 +40,7 @@ class Settings(BaseSettings):
     database_url: PostgresDsn | str = Field(
         default="postgresql+asyncpg://affiliate:affiliate_secret@localhost:5432/affiliate_db"
     )
+    database_use_null_pool: bool = False
 
     jwt_secret_key: str = DEFAULT_JWT_SECRET_KEY
     jwt_algorithm: str = "HS256"
@@ -84,9 +85,11 @@ class Settings(BaseSettings):
     automation_workspace_activation_enabled: bool = False
     celery_automation_dispatch_interval_seconds: int = 60
     automation_bounded_mode_enabled: bool = False
+    automation_bounded_recurring_mode_enabled: bool = False
     automation_bounded_workspace_id: UUID | None = None
     automation_bounded_destination_id: UUID | None = None
     automation_bounded_cycle_date: date | None = None
+    automation_bounded_recovery_window_minutes: int = Field(default=120, ge=1, le=1440)
     automation_bounded_execution_timeout_seconds: int = Field(default=900, ge=60, le=3600)
     automation_bounded_discovery_max_requests: int = Field(default=1, ge=1, le=1)
     automation_bounded_discovery_page_size: int = Field(default=20, ge=1, le=50)
@@ -111,6 +114,7 @@ class Settings(BaseSettings):
     aliexpress_max_retries: int = 3
     aliexpress_retry_backoff_seconds: float = 0.5
     aliexpress_rate_limit_interval_seconds: float = 0.2
+    telegram_max_retries: int = Field(default=3, ge=0, le=10)
     aliexpress_smartmatch_device_id: str = "affiliate-platform-discovery"
     aliexpress_enable_ds_image_search: bool = False
     aliexpress_discovery_refresh_batch_size: int = 50

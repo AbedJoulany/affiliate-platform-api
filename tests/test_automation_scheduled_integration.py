@@ -214,7 +214,6 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
         from app.telegram.publisher import TelegramPublisher
         from app.telegram.types import TelegramPublishResult
         from app.worker.celery_app import celery_app
-
         gate.WORKSPACE_ACTIVATION_IMPLEMENTED = True
         gate.automation_execution_available = lambda *_: True
         orchestration.automation_execution_available = lambda *_: True
@@ -288,6 +287,7 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
     worker_env = os.environ.copy()
     worker_env["DATABASE_URL"] = POSTGRES_URL
     worker_env["TEST_POSTGRES_URL"] = POSTGRES_URL
+    worker_env["DATABASE_USE_NULL_POOL"] = "true"
     worker_env["STEP2_AI_CALL_KEY"] = ai_call_key
     worker_env["STEP2_PUBLISH_CALL_KEY"] = publish_call_key
     worker_env["STEP2_PUBLISH_PAYLOAD_KEY"] = publish_payload_key
@@ -332,6 +332,7 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
     beat_env = os.environ.copy()
     beat_env["DATABASE_URL"] = POSTGRES_URL
     beat_env["TEST_POSTGRES_URL"] = POSTGRES_URL
+    beat_env["DATABASE_USE_NULL_POOL"] = "true"
     beat_env["STEP2_BEAT_SCHEDULE_FILE"] = celery_app.conf.beat_schedule_filename
     beat_env["STEP2_AI_CALL_KEY"] = ai_call_key
     beat_env["STEP2_PUBLISH_CALL_KEY"] = publish_call_key
@@ -445,7 +446,11 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
         assert published_queue is not None
         assert published_queue.workspace_id == workspace_id
         assert published_queue.channel_id is not None
-        assert published_queue.status.value == "published"
+        assert published_queue.status.value == "published", (
+            f"queue_status={published_queue.status.value} "
+            f"attempt_status={attempt.status if attempt else None} "
+            f"attempt_error={attempt.error_code if attempt else None}"
+        )
         assert published_queue.telegram_message_id == 990001
         assert attempt is not None
         assert attempt.status == "succeeded"
@@ -657,6 +662,7 @@ async def test_worker_crash_after_ai_submission_recovers_without_resubmission():
     env.update({
         "DATABASE_URL": POSTGRES_URL,
         "TEST_POSTGRES_URL": POSTGRES_URL,
+        "DATABASE_USE_NULL_POOL": "true",
         "STEP3_AI_CALL_KEY": ai_call_key,
         "STEP3_CHECKPOINT_KEY": checkpoint_key,
         "AUTOMATION_EXECUTION_ENABLED": "true",

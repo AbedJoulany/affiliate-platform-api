@@ -6,7 +6,7 @@ from app.worker import async_utils
 
 
 async def _current_loop_id():
-    return id(asyncio.get_running_loop())
+    return asyncio.get_running_loop()
 
 
 def test_run_async_reuses_one_worker_loop(monkeypatch):

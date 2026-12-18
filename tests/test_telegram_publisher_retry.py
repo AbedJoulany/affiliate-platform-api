@@ -3,6 +3,7 @@
 import httpx
 import pytest
 
+from app.core.config import Settings
 from app.core.enums import QueueStatus
 from app.repositories.queue import QueuePublishAttemptRepository
 from app.services.exceptions import TelegramPublishError
@@ -99,6 +100,31 @@ async def test_non_retryable_4xx_raises_immediately(monkeypatch):
 
     assert len(post_calls) == 1
     assert sleeps == []
+
+
+@pytest.mark.asyncio
+async def test_configured_zero_retries_makes_one_telegram_request(monkeypatch):
+    calls = 0
+
+    async def fake_post(self, url, json=None):
+        nonlocal calls
+        calls += 1
+        return _FakeResponse(
+            503,
+            {"ok": False, "error_code": 503, "description": "temporary"},
+        )
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", fake_post)
+    monkeypatch.setattr(
+        "app.telegram.publisher.get_settings",
+        lambda: Settings(telegram_max_retries=0),
+    )
+
+    publisher = TelegramPublisher(bot_token="test-token")
+    with pytest.raises(TelegramPublishError, match="temporary"):
+        await publisher.send_text("@channel", "single attempt")
+
+    assert calls == 1
 
 
 @pytest.mark.asyncio

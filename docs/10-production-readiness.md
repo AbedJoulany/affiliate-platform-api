@@ -3,7 +3,9 @@
 **Document Version:** 4.0
 **Last Updated:** 2026-12-17
 
-> **Current baseline:** PR #61 is merged at `2827cadd556356872e91ccc4c8f5d6ad07b4a099`; source migration head is `027`. Phase 4C deployment evidence is PREVIOUSLY ACCEPTED, but the current Ubuntu host is UNVERIFIED because SSH host-key verification failed during the Step 4D audit. Unattended execution and public production remain unavailable. The confirmed P0 blockers are durable activation enforcement in scheduled claiming and bounded publishing. See [PROJECT_STATUS.md](./PROJECT_STATUS.md) and [12-current-state-and-automation-roadmap.md](./12-current-state-and-automation-roadmap.md).
+> **Current baseline:** PR #62 is merged at `6fd1bb9248214ec98066ffebf397683264132abf`; source migration head is `027`. Draft PR #63 contains the final-development corrections and passed the accepted backend, PostgreSQL scheduled integration, frontend, E2E, and operations-integrated CI jobs. Phase 4C deployment evidence is PREVIOUSLY ACCEPTED, but the current Ubuntu host is UNVERIFIED because SSH host-key verification failed during the Step 4D audit. Unattended execution and public production remain unavailable. See [PROJECT_STATUS.md](./PROJECT_STATUS.md) and [12-current-state-and-automation-roadmap.md](./12-current-state-and-automation-roadmap.md).
+
+> **Final-development status:** Draft PR #63 adds locked activation checks at scheduled-claim and shared automation-publishing boundaries, a scoped bounded Telegram publisher task, recurring bounded-date configuration, configurable Telegram transport retries, and a worker-safe async database lifecycle. The accepted CI run covered the scheduled Beat/Worker path with mocked providers. These changes are not merged or deployment evidence.
 
 ## Current release boundary
 
@@ -20,15 +22,22 @@ validation or live boundary. Worker, Beat, and Flower are not part of the
 supervised-local default runtime. Do not describe a recorded activation approval
 as effective execution availability.
 
-The source includes durable activation APIs, but the scheduled claim path still
-requires development work to enforce active activation and matching policy
-revision atomically. Bounded mode also suppresses publishing task entry points
-and currently requires a fixed cycle date; both limitations block unattended
-daily automation.
+The source includes durable activation APIs and the Draft PR adds atomic
+claim-path enforcement for active activation and matching policy revision.
+Bounded mode has a scoped automation-owned publishing path and recurring local
+date support. Owner review, Ubuntu verification, provider account safeguards,
+and live operational evidence remain required before unattended automation.
 
 Previously accepted backup, restore, provider, and supervised deployment
 evidence remains historical evidence, not current host verification. The
 remaining off-disk backup and host monitoring state is UNVERIFIED.
+
+**Worker lifecycle correction:** CI reproduced a `MissingGreenlet` during the
+worker candidate-policy scan. The failure was caused by implicit ORM attribute
+refresh across the async worker boundary, not by disabling connection
+validation. Candidate scans now use scalar identifiers before the explicit
+locked claim load; worker process resources are kept process-local and the
+optional worker `NullPool` setting avoids cross-loop pooled-connection reuse.
 
 **2026-11-16 revision (Phase 3C.3 closeout):** PR #15 merged the publishing safety
 hardening and regression coverage. Already-published Queue items are rejected inside
