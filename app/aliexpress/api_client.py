@@ -168,7 +168,11 @@ class AliExpressAPIClient:
         return request
 
     async def _execute_with_retries(self, request: iop.IopRequest) -> dict:
-        max_retries = self.settings.aliexpress_max_retries
+        max_retries = (
+            0
+            if self.settings.automation_bounded_mode_enabled
+            else self.settings.aliexpress_max_retries
+        )
         last_error: Exception | None = None
 
         for attempt in range(max_retries + 1):

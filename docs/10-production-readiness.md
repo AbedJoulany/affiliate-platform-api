@@ -6,7 +6,7 @@
 > **Current baseline:** PR #62 is merged at `6fd1bb9248214ec98066ffebf397683264132abf`; source migration head is `027`. Draft PR #63 contains the final-development corrections and passed the accepted backend, PostgreSQL scheduled integration, frontend, E2E, and operations-integrated CI jobs. Phase 4C deployment evidence is PREVIOUSLY ACCEPTED, but the current Ubuntu host is UNVERIFIED because SSH host-key verification failed during the Step 4D audit. Unattended execution and public production remain unavailable. See [PROJECT_STATUS.md](./PROJECT_STATUS.md) and [12-current-state-and-automation-roadmap.md](./12-current-state-and-automation-roadmap.md).
 
 > **Superseding 19 December status:** The current repository baseline is
-> `c2ec3e1` (`origin/main`). H11 operational acceptance and closed deployment
+> `50abd93408c4ba040f2485991eab4c9eaadf49be` (`origin/main`). H11 operational acceptance and closed deployment
 > evidence are preserved. Execution remains disabled; the proposed two-day
 > intensive pilot is not active.
 

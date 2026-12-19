@@ -11,7 +11,7 @@ Later automation reuses existing services: `Discovery → Recommendation → AIC
 ## Current baseline and status
 
 - Read [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) and the relevant roadmap before making current-state claims.
-- Verified source baseline for this checkout: `c2ec3e1` (`origin/main`); Alembic source head is `027`.
+- Verified source baseline for this checkout: `50abd93408c4ba040f2485991eab4c9eaadf49be` (`origin/main`); Alembic source head is `027`.
 - Closed Ubuntu deployment evidence and H11 operational acceptance are preserved in `docs/2026-12-19-closed-deployment.md` and `docs/2026-12-19-h11-activation-readiness.md`. Do not treat them as evidence that a future pilot is active.
 - **Phase 0 is partially verified:** manual Telegram publishing, image/affiliate-link delivery, and scheduling were operator-verified; controlled live failure/retry verification remains pending.
 - Phase 3A Page connection, Phase 3B Facebook publishing backend, Phase 3C.1 frontend destination selection, Phase 3C.2 Queue Display & Safe Ambiguous Retry, Phase 3C.3 publishing safety/live validation, Phase 4 Operational Dashboard, Phase 5B/5C Automation Configuration, Phase 6B discovery, Phase 7B content preview, Phase 8B Queue preparation, Phase 8C.3 disabled orchestration, Phase 9B.4 AI usage accounting, Phase 9B.5.1 read APIs, Phase 9B.5.2 safe operator actions/audit, Phase 9B.5.3 operations frontend, Phase 9B.5.4 integrated validation/closeout, Phase 9C.2 Telegram duplicate-submission protection, Phase 10 observability, Phase 11 controlled validation, Phase 11.4 supervised deployment hardening, and Phase 12.1B/12.1C.2 frontend workflow work are implemented and merged. Phase 12.1E accessibility closeout and Phase 12.4 revenue attribution remain deferred.

@@ -3,7 +3,7 @@
 **Document Version:** 2.2
 **Last Updated:** 2026-12-19
 
-> **Current baseline:** This is a Product A single-operator MVP, not a SaaS marketplace. The current source baseline is `c2ec3e1` with migration head `027`; it includes deterministic recommendations, workspace settings, Telegram publishing, Facebook Page connection, Facebook publishing through the existing Queue/Celery path, provider-aware frontend destination selection, bounded automation controls, monitoring, administrator alerts, and accepted H11 operational evidence. Execution remains disabled. The proposed two-day intensive pilot is not active. See [PROJECT_STATUS.md](PROJECT_STATUS.md) and [product-a-mvp-roadmap.md](./product-a-mvp-roadmap.md) for status.
+> **Current baseline:** This is a Product A single-operator MVP, not a SaaS marketplace. The current source baseline is `50abd93408c4ba040f2485991eab4c9eaadf49be` with migration head `027`; it includes deterministic recommendations, workspace settings, Telegram publishing, Facebook Page connection, Facebook publishing through the existing Queue/Celery path, provider-aware frontend destination selection, bounded automation controls, monitoring, administrator alerts, and accepted H11 operational evidence. Execution remains disabled. The proposed two-day intensive pilot is not active. See [PROJECT_STATUS.md](PROJECT_STATUS.md) and [product-a-mvp-roadmap.md](./product-a-mvp-roadmap.md) for status.
 
 ---
 

@@ -47,6 +47,19 @@ RUN_LEASE = timedelta(minutes=10)
 logger = logging.getLogger(__name__)
 
 
+def bounded_policy_matches(policy: AutomationPolicy, timezone_name: str) -> bool:
+    return (
+        timezone_name == "Asia/Jerusalem"
+        and policy.frequency == "daily"
+        and policy.preferred_time_local == time(18, 0)
+        and policy.products_per_run == 1
+        and policy.posts_per_day == 1
+        and policy.ai_provider == "gemini"
+        and policy.content_language == "ar"
+        and policy.provider == "telegram"
+    )
+
+
 def daily_slot(
     now_utc: datetime,
     timezone_name: str,
@@ -132,6 +145,12 @@ class AutomationOrchestrationService:
                 continue
             settings_row = await self.settings.get_by_workspace_id(policy.workspace_id)
             timezone_name = settings_row.timezone if settings_row else "UTC"
+            if settings.automation_bounded_mode_enabled and (
+                settings.automation_bounded_recovery_window_minutes != 120
+                or not bounded_policy_matches(policy, timezone_name)
+            ):
+                await self.session.rollback()
+                continue
             try:
                 local_date, scheduled_for = daily_slot(
                     now_utc, timezone_name, policy.preferred_time_local
@@ -320,12 +339,19 @@ class AutomationOrchestrationService:
                 for_update=for_update,
             )
             settings = get_settings()
-            if settings.automation_bounded_mode_enabled:
-                policy, destination, _ = result
+            if run.bounded_mode != settings.automation_bounded_mode_enabled:
+                raise AutomationExecutionStopped("Automation mode changed")
+            if run.bounded_mode:
+                policy, destination, timezone_name = result
                 if (
                     run.workspace_id != settings.automation_bounded_workspace_id
                     or settings.automation_bounded_destination_id is None
-                    or policy.ai_provider != "gemini"
+                    or settings.automation_bounded_recovery_window_minutes != 120
+                    or not bounded_policy_matches(policy, timezone_name)
+                    or (
+                        not getattr(settings, "automation_bounded_recurring_mode_enabled", False)
+                        and run.local_date != settings.automation_bounded_cycle_date
+                    )
                     or destination.provider != "telegram"
                     or destination.channel_id != settings.automation_bounded_destination_id
                 ):
@@ -371,6 +397,8 @@ class AutomationOrchestrationService:
 
         async def record_selection(selections: list) -> None:
             owned_run = await self._require_owned_run(run_id, lease_owner)
+            if owned_run.bounded_mode and len(selections) > 1:
+                raise AutomationExecutionStopped("Bounded selection limit exceeded")
             for selection in selections:
                 existing = await self.runs.get_item(run_id, selection.product_id)
                 if existing is None:
@@ -410,7 +438,7 @@ class AutomationOrchestrationService:
             await self._preflight_for_run(owned_run, for_update=True)
             await self._assert_execution_permitted()
             item = await self.runs.get_item(run_id, product_id)
-            if item is None:
+            if item is None or item.generation_state != "not_started":
                 raise RuntimeError("Selected product checkpoint is missing")
             item.status = "generating"
             item.generation_state = "started"
@@ -460,15 +488,18 @@ class AutomationOrchestrationService:
         existing_items = await self.runs.items_for_run(run_id)
         candidate_product_ids: list[UUID] | None = None
         if run.bounded_mode:
+            if len(existing_items) > 1:
+                raise AutomationExecutionStopped("Bounded run has multiple checkpoints")
             candidate_product_ids = [
                 item.product_id for item in existing_items if item.product_id is not None
             ]
             if run.discovery_request_count == 0:
                 run.discovery_request_count = 1
                 await self.session.commit()
+                await self._assert_execution_permitted()
                 discovery_started_at = datetime.now(UTC)
                 discovery = ProductDiscoveryService(
-                    AliExpressAffiliateClient(), ProductImporter(self.session)
+                    AliExpressAffiliateClient(), ProductImporter(self.session), bounded=True
                 )
                 try:
                     discovery_result = await discovery.discover(
@@ -626,7 +657,9 @@ class AutomationOrchestrationService:
                 workspace_id,
                 AutomationContentPreviewRequest(
                     expected_policy_revision=policy_revision,
-                    max_products=min(products_per_run, MAX_PRODUCTS_PER_RUN),
+                    max_products=(
+                        1 if run.bounded_mode else min(products_per_run, MAX_PRODUCTS_PER_RUN)
+                    ),
                     acknowledge_ai_cost=True,
                     idempotency_key=f"run:{run_id}",
                 ),

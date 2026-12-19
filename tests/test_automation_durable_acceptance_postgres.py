@@ -7,6 +7,7 @@ from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 import pytest
 from alembic.config import Config
@@ -240,7 +241,8 @@ async def test_bounded_orchestration_persists_sanitized_discovery_evidence(
         ProductDiscoveryService,
     )
 
-    now = datetime.now(UTC).replace(microsecond=0)
+    local = datetime.now(ZoneInfo("Asia/Jerusalem")) + timedelta(days=1)
+    now = local.replace(hour=18, minute=1, second=0, microsecond=0).astimezone(UTC)
     async with pg_session_factory() as session:
         owner = User(
             email=f"bounded-evidence-{uuid4().hex}@example.com",
@@ -271,14 +273,15 @@ async def test_bounded_orchestration_persists_sanitized_discovery_evidence(
             products_per_run=1,
             posts_per_day=1,
             keywords="bounded-fixture",
-            preferred_time_local=(now - timedelta(minutes=1)).time(),
+            content_language="ar",
+            preferred_time_local=time(18, 0),
         )
         bounded_workspace_id = workspace.id
         bounded_channel_id = channel.id
         session.add_all(
             [
                 policy,
-                WorkspaceSettings(workspace_id=bounded_workspace_id, timezone="UTC"),
+                WorkspaceSettings(workspace_id=bounded_workspace_id, timezone="Asia/Jerusalem"),
                 WorkspaceAutomationActivation(
                     workspace_id=bounded_workspace_id,
                     policy_revision=1,

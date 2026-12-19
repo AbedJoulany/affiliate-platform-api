@@ -3,7 +3,8 @@
 **Document Version:** 2.19
 **Last Updated:** 2026-12-19
 
-**2026-12-19 reconciliation:** The current source baseline is `c2ec3e1`
+**2026-12-19 reconciliation:** The current source baseline is
+`50abd93408c4ba040f2485991eab4c9eaadf49be`
 (`origin/main`) and the Alembic source head is `027`. H11 operational
 acceptance and closed Ubuntu deployment evidence are preserved. Execution is
 still disabled; the proposed two-day intensive pilot is not active. See

@@ -2,7 +2,7 @@
 
 **Status:** historical implementation tracker reconciled with the current
 project status.
-**Current source baseline:** `c2ec3e1` (`origin/main`)
+**Current source baseline:** `50abd93408c4ba040f2485991eab4c9eaadf49be` (`origin/main`)
 **Current source migration head:** `027`
 
 Completed Phase A–E and Product A milestones remain recorded in git history and

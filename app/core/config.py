@@ -92,7 +92,7 @@ class Settings(BaseSettings):
     automation_bounded_recovery_window_minutes: int = Field(default=120, ge=1, le=1440)
     automation_bounded_execution_timeout_seconds: int = Field(default=900, ge=60, le=3600)
     automation_bounded_discovery_max_requests: int = Field(default=1, ge=1, le=1)
-    automation_bounded_discovery_page_size: int = Field(default=20, ge=1, le=50)
+    automation_bounded_discovery_page_size: int = Field(default=20, ge=1, le=20)
 
     # Internal automation AI admission remains disabled until every explicit
     # limit is configured. These are limits, not default spending thresholds.
