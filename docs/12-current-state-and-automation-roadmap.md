@@ -1,8 +1,13 @@
 # Current State and Final Automation Roadmap
 
-**Status:** authoritative current-state and automation handoff document
-**Status date:** 2026-12-17
-**Source baseline:** `6fd1bb9248214ec98066ffebf397683264132abf` (PR #62; PR #63 remains Draft)
+> **19 December 2026 · [Closed deployment evidence](2026-12-19-closed-deployment.md)**
+> All six services passed on affiliate-server. The deployed backend is
+> `50abd93408c4ba040f2485991eab4c9eaadf49be`, schema `027`. The daily policy
+> is saved disabled. Emergency stop remains on. No pilot or live activation
+> has been approved. The 18 December handoff below is historical.
+
+**Status:** H11 accepted; two-day intensive pilot assessment, 19 December 2026
+**Accepted deployment and local source:** `c2ec3e1ad98051730db260efba3c176b9fe207be`
 **Alembic source head:** `027`
 
 Use [PROJECT_STATUS.md](./PROJECT_STATUS.md) for the concise session handoff.
@@ -45,89 +50,92 @@ AUTOMATION_WORKSPACE_ACTIVATION_ENABLED=false
 ```
 
 The Redis latch must remain absent until an explicitly approved execution
-boundary. Worker, Beat, and Flower must remain inactive outside an approved
-validation or operating window.
+boundary. A healthy heartbeat does not authorize work. Keep Flower outside
+the approved production scope.
 
-## Confirmed software blockers
+## Implementation and operational evidence
 
-### A. Durable activation enforcement — P0, implemented on Draft PR #63
+### A. Durable activation
 
-The final-development branch adds a locked policy/activation load before the
-daily claim and repeats the activation revision check before automation work
-and at the shared publishing boundary. Missing, inactive, stale, and
-cross-workspace activation are rejected fail-closed. PostgreSQL scheduled
-integration and related safety checks passed in the accepted CI run; the
-branch remains Draft and unmerged.
+The dispatcher re-reads active policy and activation before the daily claim.
+The shared provider boundary checks authorization again. Retain the accepted
+concurrency and fencing tests. Policy intent alone does not enable execution.
 
-Required validation:
+### B. Bounded publishing
 
-- Validate active activation and matching policy revision in the claim
-  transaction.
-- Preserve workspace isolation, row locking, daily uniqueness, and fencing.
-- Add PostgreSQL tests for missing, inactive, stale, cross-workspace, and
-  concurrent activation state.
+The bounded Beat schedule contains heartbeat and automation dispatch.
+The orchestrator calls the shared publisher for bounded items. The separate
+bounded polling task uses the existing Queue and Telegram publisher, checks
+workspace and destination, marks transport failures terminal and catches item
+errors. A separate single-item task is disabled in bounded mode. Earlier CI
+used mocked providers. It does not establish live delivery or retry counts.
 
-No migration was required; the activation schema already exists.
+### C. Daily bounded mode
 
-### B. Bounded publishing — P0, implemented on Draft PR #63
+Recurring mode derives the cycle date in the configured workspace timezone.
+Fixed-date mode is retained. A daily slot more than 120 minutes late must be
+recorded as missed. The approved window is distinct from the per-run timeout.
 
-Bounded Beat schedules heartbeat and automation dispatch only. The protected
-bounded workflow starts that Beat and a Worker, while both publishing task entry
-points return `disabled_bounded_mode`. The collector observes publishing
-attempts but does not dispatch a publisher.
+### D. H11 closeout and proposed intensive pilot
 
-The final-development branch adds a bounded publisher task that selects only
-automation-owned Telegram items for the configured workspace and destination;
-the existing orchestration path continues to use the shared publisher. The
-scheduled PostgreSQL integration path reached the mocked publishing boundary
-and retained attempt/provenance evidence in CI.
+H11 passed as a closed operational exercise. The accepted evidence is retained
+in [the H11 record](2026-12-19-h11-activation-readiness.md) and [closed
+deployment evidence](2026-12-19-closed-deployment.md). Execution remains
+disabled: the policy is saved disabled, the emergency stop is on, and the Redis
+latch is absent.
 
-Required validation:
+The owner has proposed a two-day intensive pilot with multiple daily
+publications. This replaces the former seven-day pilot proposal but is not an
+activation decision. Current source assessment:
 
-- Reconcile the historical supervised publication evidence with the current
-  source.
-- Reuse the existing Queue and Publisher path for one explicitly scoped
-  automation-owned item.
-- Preserve latch checks, destination restrictions, affiliate URL continuity,
-  attempt history, ambiguity protection, and manual publishing compatibility.
+| Concern | Assessment | Status |
+| --- | --- | --- |
+| Two/three/five publications per day | Slot generator and policy allow up to 10; destination occupancy lock prevents conflicting slots | Supported by existing scheduling primitives; end-to-end bounded evidence required |
+| Multiple slots vs. multiple products per run | Slots are supported; bounded orchestration claims one daily run and one selected product | DEVELOPMENT REQUIRED for the pilot contract |
+| Run uniqueness | Durable claim is unique per workspace/policy/local date, not per slot | DEVELOPMENT REQUIRED if each publication is a distinct run |
+| Discovery bounds | Bounded configuration is one request, page size 20 | Supported at configuration level; test effective client call count |
+| AI request/token budgets | PostgreSQL reservations enforce configured daily workspace/global request and token limits | Supported; provider quota/billing is unverified and limits must be sized for the selected publication count |
+| Publishing limits | Queue scheduling and destination capacity locks exist; current bounded policy is one post/day | DEVELOPMENT REQUIRED to make 2/3/5 enforceable and observable |
+| Duplicate prevention | Product seven-day history, queue ownership, submission guards, and unresolved-attempt blocking exist | Supported, but multi-slot integration tests are required |
+| Lease/concurrency safety | Row locks, run leases, fencing, one Worker, and one Beat are implemented | Supported; no second scheduler may be introduced |
+| Missed-run recovery | Missed slots close after the recovery window; safe generated-content recovery avoids new AI calls | Supported for current daily path; multi-slot recovery needs explicit tests |
+| Two-day expiration/closeout | No pilot-specific durable expiry or automatic closeout exists | DEVELOPMENT REQUIRED |
+| Provider quotas/cost | Internal budgets are not USD caps; AliExpress/Gemini/Telegram account safeguards remain unverified | DEVELOPMENT REQUIRED before activation |
 
-### C. Recurring bounded mode — P0 for unattended daily operation, implemented on Draft PR #63
+Recommended smallest safe path: retain the existing single Worker/Beat and
+shared services; add a pilot-scoped, server-controlled end timestamp and
+publication-count policy; model each daily slot as a uniquely claimed slot (or
+explicitly prove one run can own several slots); enforce the count at the
+destination lock and publisher boundary; close the pilot automatically at the
+end timestamp by turning off execution eligibility and keeping the emergency
+stop on; then add mocked PostgreSQL integration tests for 2, 3, and 5 slots,
+duplicate races, missed slots, lease expiry, uncertain submissions, and
+closeout. Do not increase production limits, change the Redis latch, or make
+provider calls until owner approval and account-quota evidence exist.
 
-The branch adds a disabled recurring bounded-mode setting that derives the
-workspace-local date and applies the configured recovery window. Fixed-date
-bounded mode remains unchanged. CI covers the scheduled path; deployment and
-live recurring operation remain unverified.
+### E. Approved limits and actual enforcement
 
-Required correction:
+The [approved policy](PROJECT_STATUS.md#owner-approved-operating-policy--not-yet-applied)
+is pending application. Verify ALIEXPRESS_MAX_RETRIES=0, AI_MAX_ATTEMPTS=1 and
+TELEGRAM_MAX_RETRIES=0 on the actual path. Defaults are 3, 2 and 3 respectively.
+The Celery publishing decorator still specifies three retries for escaped
+TelegramPublishError. The bounded handler catches ordinary per-item failures.
+Neither observation alone proves an external replay. Confirm the transport,
+task, recovery, provider and subsidiary-call paths together.
 
-- Add a separate recurring bounded mode that derives the current local date.
-- Preserve the existing fixed-date mode.
-- Preserve DST handling, daily claim uniqueness, missed-run behavior,
-  workspace/destination restrictions, and request limits.
+One recorded discovery operation and page size 20 do not independently clamp
+an oversized response. One queue slot does not prevent the Telegram publisher
+from splitting long text or captions. Confirm enforceable upper bounds before
+activation. Never retry an uncertain submission automatically. Preserve a
+valid affiliate URL and reject missing links. Provider eligibility, quota,
+billing and overage evidence remain mandatory for zero incremental cost.
 
-### D. Provider cost and ambiguity controls require final policy — P1
+### F. Host and recovery
 
-AliExpress defaults to three retries, Gemini defaults to two attempts, and the
-Telegram publisher has in-process and Celery retry layers. Internal AI budgets
-are not monetary caps. Provider quotas, billing, and overage safeguards are not
-verified in the repository.
-
-Before unattended operation, the owner must approve actual retry limits and
-verify provider account safeguards. A transport failure after a provider may
-have accepted a request must not be treated as proven non-delivery.
-
-### E. Persistent runtime verification is incomplete — P1
-
-The supervised Compose profile contains API, frontend, PostgreSQL, Redis, and a
-migration profile, but no Worker or Beat services. The generic development
-Compose file contains Worker and Beat but also exposes infrastructure broadly
-and runs migrations from API startup. No systemd unit or timer is stored in the
-repository.
-
-The current Ubuntu host could not be inspected because SSH host-key
-verification failed. Deployed commit, database revision, service health,
-restart behavior, backup state, off-disk retention, and host monitoring are
-therefore UNVERIFIED.
+The local CLI supersedes the historical SSH inspection blocker without granting
+Docker or sudo rights. See the [18 December handoff](11-supervised-local-deployment.md).
+The deployment was verified previously. Reuse matching evidence and close only
+the remaining privileged runtime, rollback and restore gaps.
 
 ## Capability and configuration matrix
 
@@ -140,11 +148,11 @@ therefore UNVERIFIED.
 | AI budget/reservations | VERIFIED | Provider billing confirmation |
 | Affiliate URL continuity | VERIFIED | Live operational confirmation |
 | Publishing attempts | VERIFIED | Bounded path covered with mocked provider |
-| Telegram ambiguity | Safety protection exists | Final retry/operation policy |
-| Worker/Beat | Scheduled integration verified; deployment unverified | Persistent single-scheduler deployment |
-| Ubuntu deployment | PREVIOUSLY ACCEPTED, current state UNVERIFIED | SSH and host verification |
+| Telegram ambiguity | Safety protection exists | Prove approved zero external retries |
+| Worker/Beat | Heartbeat healthy | Confirm one Beat and concurrency 1 |
+| Ubuntu deployment | Accepted and local health checked | Reconcile release identities and gates |
 | Backups | PREVIOUSLY ACCEPTED | Current off-disk copy and restore evidence |
-| Monitoring/alerts | Partial | Host/service alerting and escalation |
+| Monitoring/alerts | Local preflight passed | System timer acceptance and independent alert channel |
 
 ## Three-track roadmap
 
@@ -167,7 +175,7 @@ No live providers, deployment, migration, or activation occurs in this phase.
 
 ### Phase 2 — Final Deployment
 
-Scope: restore trusted SSH access, verify Ubuntu and revision 027, configure one
+Original deployment scope, retained for evidence matching: verify Ubuntu and revision 027, configure one
 Worker and one Beat, separate migrations from API startup, configure loopback
 exposure, backups, off-disk retention, logs, resources, monitoring, rollback,
 and provider settings.
@@ -182,8 +190,8 @@ Acceptance:
 
 ### Phase 3 — Final Activation
 
-Scope: one supervised Ubuntu cycle, followed by an owner-approved seven-day
-controlled pilot and stability review.
+Scope: one supervised Ubuntu cycle, followed by an owner-approved two-day
+intensive pilot and stability review. The pilot remains proposed and disabled.
 
 Acceptance:
 
@@ -191,29 +199,21 @@ Acceptance:
 - No unapproved provider request or financial charge.
 - No automatic replay of uncertain outcomes.
 - Durable evidence is retained outside the ephemeral operator session.
-- Owner explicitly approves any move to unattended operation.
+- Owner explicitly approves the pilot, its limits, its expiry, and any move to
+  unattended operation.
 
-## Proposed initial operating policy
+## Approved policy and next action
 
-These are PROPOSED values only: one workspace, one Telegram destination, one
-cycle daily at 18:00 in `Asia/Jerusalem`, one AliExpress request, up to 20
-discovered products, one selected product, one Gemini request, Arabic content,
-one Telegram publication, mandatory affiliate URL, seven-day product
-deduplication, one Worker at concurrency 1, one Beat, and no automatic replay
-of uncertain outcomes. The missed-run recovery window and Telegram retry count
-require owner approval.
+Daily at 18:00 Asia/Jerusalem, 120-minute missed-run window. One primary
+discovery, up to 20 products, at most one selection, one Gemini attempt,
+Arabic, maximum one Telegram publication daily, seven-day deduplication.
+One Worker at concurrency 1 and one Beat. Zero external retries and no
+automatic replay of uncertain outcomes. The former seven-day pilot proposal is
+replaced by a proposed two-day intensive pilot with multiple daily slots.
+This proposal is unapplied and does not authorize execution. Do not reopen the
+closed safety gates.
 
-## Required owner decisions
-
-- Schedule and missed-run policy.
-- Telegram ambiguity and retry policy.
-- Worker/Beat resource and single-scheduler policy.
-- Provider quota, billing, and overage safeguards.
-- Trusted SSH host-key restoration or alternative host evidence.
-- Explicit approval for each live execution boundary.
-
-## Next task
-
-Review and, if approved, merge Draft PR #63. Then perform Final Deployment:
-verify the Ubuntu host, configure one Worker and one Beat, and retain the
-fail-closed defaults until a separate live-activation approval.
+Confirm the workspace, destination, provider safeguards, independent alert
+receiver, encrypted off-disk target and recovery-key owner. Conduct the
+limited owner window described in PROJECT_STATUS.md. The window excludes
+policy application and all live-cycle or unattended authorization.

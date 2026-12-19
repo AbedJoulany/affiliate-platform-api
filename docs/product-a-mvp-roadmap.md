@@ -1,19 +1,27 @@
 # Product A MVP — Implementation Roadmap
 
-> **Current status handoff:** Read [PROJECT_STATUS.md](./PROJECT_STATUS.md) and
-> [12-current-state-and-automation-roadmap.md](./12-current-state-and-automation-roadmap.md)
-> first. The verified source baseline is PR #61 at
-> `2827cadd556356872e91ccc4c8f5d6ad07b4a099`, with Alembic source head `027`.
-> Final unattended automation is **DEVELOPMENT REQUIRED**: scheduled claiming
-> does not yet enforce durable workspace activation, bounded mode suppresses
-> publishing tasks, and recurring bounded execution requires a separate daily
-> mode. Historical milestones below remain historical evidence.
+> **19 December 2026 · [Closed deployment evidence](2026-12-19-closed-deployment.md)**
+> All six services passed on affiliate-server. The deployed backend is
+> `50abd93408c4ba040f2485991eab4c9eaadf49be`, schema `027`. The daily policy
+> is saved disabled. Emergency stop remains on. No pilot or live activation
+> has been approved. The 18 December handoff below is historical.
 
-> **Historical roadmap context:** The detailed phase history below is retained for traceability. The authoritative current status and remaining work are [PROJECT_STATUS.md](./PROJECT_STATUS.md) and [12-current-state-and-automation-roadmap.md](./12-current-state-and-automation-roadmap.md). The current source baseline is PR #61 at `2827cadd556356872e91ccc4c8f5d6ad07b4a099`, with Alembic source head `027`; unattended automation remains **DEVELOPMENT REQUIRED**.
+> **18 December 2026 · Final operational readiness.** See
+> [project status](PROJECT_STATUS.md) and the [operational roadmap](12-current-state-and-automation-roadmap.md).
+> Accepted deployment and local checkout `c2ec3e1ad98051730db260efba3c176b9fe207be`,
+> Alembic source head 027. Daily 18:00 Asia/Jerusalem and 120-minute recovery
+> are approved with the other published limits. Production application is
+> pending. Existing activation, scoped publishing and recurring-mode code
+> require the remaining operational evidence before use.
+> Local CLI access requires zero new sudoers rules. Monitoring passed local
+> preflight only. Recovery, provider safeguards, alerting and off-disk backup
+> evidence are open. First live cycle and unattended activation remain separate.
+>
+> **Historical roadmap context.** Preserve earlier implementation and validation
+> records below. They do not override the current handoff.
 > **Repository:** `AbedJoulany/affiliate-platform-api`
 > **Historical development baseline:** `7687e2836031b3405e99b57da7408af8851d3a71` (PR #48; migration `024`, long affiliate URL preservation). It is retained as historical context, not the current baseline.
 > **Verification source:** merged PRs and CI are implementation evidence; Phase 4.5 adds a traceable validation record. Controlled live provider checks remain separate from mocked tests and CI.
-> **Current development phase:** Final Development — Complete Automation Readiness. Unattended execution remains disabled pending the confirmed P0 blockers in the current-state roadmap.
 
 ### Naming convention
 

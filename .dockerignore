@@ -1,0 +1,36 @@
+# Git
+.git
+.github
+
+# Environment and secrets
+.env
+.env.*
+**/.env
+**/.env.*
+*.pem
+*.key
+login_body.txt
+
+# Python
+.venv
+venv
+ENV
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+htmlcov
+
+# Frontend - built separately
+frontend
+
+# Local files
+.test-home
+backups
+*.log
+
+# Editors
+.idea
+.vscode
