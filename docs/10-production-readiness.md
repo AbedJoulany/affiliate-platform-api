@@ -1,11 +1,16 @@
 # Production Readiness and Release Runbook
 
 **Document Version:** 4.0
-**Last Updated:** 2026-12-17
+**Last Updated:** 2026-12-19
 
 > **Current baseline:** PR #62 is merged at `6fd1bb9248214ec98066ffebf397683264132abf`; source migration head is `027`. Draft PR #63 contains the final-development corrections and passed the accepted backend, PostgreSQL scheduled integration, frontend, E2E, and operations-integrated CI jobs. Phase 4C deployment evidence is PREVIOUSLY ACCEPTED, but the current Ubuntu host is UNVERIFIED because SSH host-key verification failed during the Step 4D audit. Unattended execution and public production remain unavailable. See [PROJECT_STATUS.md](./PROJECT_STATUS.md) and [12-current-state-and-automation-roadmap.md](./12-current-state-and-automation-roadmap.md).
 
-> **Final-development status:** Draft PR #63 adds locked activation checks at scheduled-claim and shared automation-publishing boundaries, a scoped bounded Telegram publisher task, recurring bounded-date configuration, configurable Telegram transport retries, and a worker-safe async database lifecycle. The accepted CI run covered the scheduled Beat/Worker path with mocked providers. These changes are not merged or deployment evidence.
+> **Superseding 19 December status:** The current repository baseline is
+> `50abd93408c4ba040f2485991eab4c9eaadf49be` (`origin/main`). H11 operational acceptance and closed deployment
+> evidence are preserved. Execution remains disabled; the proposed two-day
+> intensive pilot is not active.
+
+> **Operational status:** Locked activation checks, bounded publishing, recurring local-date handling, retry configuration, worker-safe async lifecycle, monitoring, administrator alerts, and H11 evidence are accepted in the current repository/deployment record. Provider quota/billing safeguards and the proposed multi-publication pilot contract remain unverified or development-required.
 
 ## Current release boundary
 

@@ -1,0 +1,11 @@
+[Unit]
+Description=Run affiliate administrator alert check every five minutes
+
+[Timer]
+OnBootSec=6min
+OnUnitActiveSec=5min
+AccuracySec=20s
+Unit=affiliate-admin-alert.service
+
+[Install]
+WantedBy=timers.target

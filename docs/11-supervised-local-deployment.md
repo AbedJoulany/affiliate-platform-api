@@ -1,5 +1,42 @@
 # Supervised Local Deployment
 
+> **19 December 2026 · [Closed deployment evidence](2026-12-19-closed-deployment.md)**
+> All six services passed on affiliate-server. The deployed backend is
+> `50abd93408c4ba040f2485991eab4c9eaadf49be`, schema `027`. The daily policy
+> is saved disabled. Emergency stop remains on. No pilot or live activation
+> has been approved. The 18 December handoff below is historical.
+
+## Production handoff — 18 December 2026
+
+The verified final deployment is separate from the historical profile below.
+Local Codex inspection on affiliate-server confirmed HTTP 200 and expected
+semantics on /health, /ready and /worker/health. The earlier sample reported
+a 21-second heartbeat. Use ordinary access and zero new sudoers rules.
+Keep the [approved policy](PROJECT_STATUS.md) unapplied pending operational
+acceptance. This handoff authorizes no deployment, migrations or activation.
+
+The existing backup timer reported successful service completion at 03:00:09
+local. The closed H11 record preserves the accepted rollback, backup/restore,
+monitor, and administrator-alert evidence. Encrypted off-disk recovery,
+recovery-key custody, and provider overage safeguards remain open.
+
+The five-minute monitor uses a dynamic unprivileged systemd user, loopback JSON
+checks, timer and last successful backup age, disk, available memory, sampled
+CPU utilization and available temperature sensors. H11 accepted its timer
+samples and administrator-alert delivery. It retains only numeric metrics and
+fixed issue codes. No live marketing cycle followed the maintenance window.
+
+## Accepted deployment artifacts
+
+The accepted deployment scripts are `ops/direct-final-deployment.sh` and
+`ops/deploy-worker-beat.sh`. They use explicit no-build/pull-never behavior,
+verify image identity and schema `027`, require the closed execution gates and
+absent Redis latch, and leave Beat stopped when safe rollback cannot be
+established. The retired temporary maintenance broker is not part of the
+accepted repository baseline.
+
+## Historical supervised-local profile
+
 > **Evidence boundary (2026-12-17):** This runbook describes the previously
 > accepted supervised-local profile. It is not current Ubuntu health evidence.
 > The Step 4D audit could not verify `affiliate-server` because SSH host-key
@@ -39,9 +76,9 @@ backup has completed. Verify `/health` and `/ready` before supervised use.
 `docker-compose.automation.yml` is an optional repository-side layer for one
 Worker and one Beat. It exposes no host ports, uses concurrency 1, depends on
 healthy API/PostgreSQL/Redis services, and keeps the repository execution
-defaults fail-closed. The Draft PR #63 scheduled integration evidence verifies
-the Beat-to-Worker path with mocked providers; this is not Ubuntu deployment
-evidence. It does not run migrations. Start it only after a
+defaults fail-closed. The accepted scheduled integration evidence verifies
+the Beat-to-Worker path with mocked providers; closed deployment evidence
+separately covers the Ubuntu services. It does not run migrations. Start it only after a
 separate owner-approved activation boundary, and never run more than one Beat:
 
 ```bash

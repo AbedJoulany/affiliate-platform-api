@@ -1,21 +1,21 @@
 # API Integration Guide
 
 **Document Version:** 2.19
-**Last Updated:** 2026-12-17
+**Last Updated:** 2026-12-19
 
-**2026-12-17 reconciliation:** Main is at merge commit
-`2827cadd556356872e91ccc4c8f5d6ad07b4a099` and the Alembic source head is
-`027`. PR #61 durable automation evidence and recovery are merged. The current
-Ubuntu deployment remains UNVERIFIED because SSH host-key verification failed.
-The scheduled claim path still requires durable activation enforcement, and
-bounded mode currently suppresses publishing tasks. See
+**2026-12-19 reconciliation:** The current source baseline is
+`50abd93408c4ba040f2485991eab4c9eaadf49be`
+(`origin/main`) and the Alembic source head is `027`. H11 operational
+acceptance and closed Ubuntu deployment evidence are preserved. Execution is
+still disabled; the proposed two-day intensive pilot is not active. See
 [PROJECT_STATUS.md](./PROJECT_STATUS.md) and the
 [current automation roadmap](./12-current-state-and-automation-roadmap.md).
 
 The activation endpoints and policy response expose recorded activation state
 separately from effective execution availability. This distinction is accurate
-for the API surface; scheduled-claim enforcement remains DEVELOPMENT REQUIRED
-until the claim-path correction and PostgreSQL concurrency coverage are merged.
+for the API surface; scheduled-claim enforcement and PostgreSQL concurrency
+coverage are accepted in the current source, while live provider execution
+remains disabled.
 
 **2026-12-04 revision (Phase 9C.2 Telegram publishing safety):** Phase 9B.5.2 safe operator actions and
 workspace-scoped audit history are merged in migration `023`. The frontend

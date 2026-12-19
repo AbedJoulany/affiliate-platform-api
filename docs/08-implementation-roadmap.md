@@ -2,7 +2,7 @@
 
 **Status:** historical implementation tracker reconciled with the current
 project status.
-**Current source baseline:** `2827cadd556356872e91ccc4c8f5d6ad07b4a099`
+**Current source baseline:** `50abd93408c4ba040f2485991eab4c9eaadf49be` (`origin/main`)
 **Current source migration head:** `027`
 
 Completed Phase A–E and Product A milestones remain recorded in git history and
@@ -58,7 +58,9 @@ Priority: P0 and separately approved.
 
 - Execute one supervised Ubuntu cycle.
 - Retain durable run, AI, affiliate URL, Queue, and publishing evidence.
-- Run an owner-approved seven-day controlled daily pilot.
+- Run an owner-approved two-day intensive pilot with multiple daily
+  publications. Pilot expiry and multi-publication semantics remain
+  development work; execution is not authorized.
 - Review stability, costs, alerts, recovery, and unresolved outcomes before any
   unattended expansion.
 
