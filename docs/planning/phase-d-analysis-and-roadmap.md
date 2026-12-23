@@ -1,5 +1,8 @@
 # Phase D — Project Analysis & Next-Phase Definition
 
+> Historical analysis and roadmap record. The current implementation and
+> authoritative status documents take precedence.
+
 **Status:** Analysis complete (historical). Phase D — Authentication & Public-Endpoint Security was selected as recommended and is now **COMPLETE** (Tasks 0–6, 2026-08-13). Shipped design/closeout: [phase-d-auth-security-design.md](./phase-d-auth-security-design.md). This document remains the charter/evidence record for *why* Phase D was chosen; do not treat gap descriptions in §1 as current unresolved defects.
 
 **Branch inspected (at analysis time):** `cursor/phase-c-prime-retry-hardening` (contains completed Phase C' Tasks 0–5, verified against source, not just documentation).
@@ -562,5 +565,5 @@ These four questions are answerable within Task 0 using information already avai
 - [08-implementation-roadmap.md](../08-implementation-roadmap.md) — current roadmap; does not yet name this phase (by design — this document is the analysis that precedes that update, per this task's own instructions).
 - [10-production-readiness.md](../10-production-readiness.md) §6, §10 — source of the Critical/Medium/Info severity markers this analysis builds on.
 - [06-api-integration.md](../06-api-integration.md) §1, §7 — current auth contract this phase extends without breaking.
-- [02-frontend-architecture.md](../02-frontend-architecture.md) §6 — current frontend auth flow this phase extends.
+- [02-Frontend-Architecture.md](../02-Frontend-Architecture.md) §6 — current frontend auth flow this phase extends.
 - [planning/phase-b-worker-observability-design.md](./phase-b-worker-observability-design.md) and [planning/phase-c-prime-retry-hardening-design.md](./phase-c-prime-retry-hardening-design.md) — precedent for the Task-0-first pattern this phase's task breakdown follows.

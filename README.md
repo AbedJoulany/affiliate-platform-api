@@ -22,6 +22,12 @@ Start with the [current project status](./docs/PROJECT_STATUS.md). It is the
 session handoff document for the verified baseline, accepted evidence, confirmed
 blockers, and next authorized task.
 
+Use the [Server & Operations Guide](./docs/OPERATIONS.md) for routine access,
+monitoring, shutdown, recovery, and the current automation boundary. Use the
+[Project Audit & Cleanup Plan](./docs/PROJECT_AUDIT.md) for repository findings
+and approved cleanup stages. Historical documents are retained under
+`docs/archive/` or labeled in place and are not current operational authority.
+
 | Doc | Topic |
 | --- | --- |
 | [01-project-overview.md](./docs/01-project-overview.md) | Vision, architecture, tech stack |

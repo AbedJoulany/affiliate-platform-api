@@ -1,5 +1,8 @@
 # Phase A.2 — Real-time Queue Updates
 
+> Historical completed-phase design record. The current implementation and
+> authoritative status documents take precedence.
+
 **Status:** COMPLETE  
 **Completed:** 2026-08-08  
 **Depends on:** Phase A.1 (Publishing Reliability Foundation) — complete  
@@ -457,7 +460,7 @@ To keep future work scoped correctly:
 
 - [08-implementation-roadmap.md](../08-implementation-roadmap.md) — Phase A.2 marked COMPLETE.
 - [06-api-integration.md](../06-api-integration.md) — REST + SSE stream contract notes.
-- [02-frontend-architecture.md](../02-frontend-architecture.md) — Feature-folder conventions.
+- [02-Frontend-Architecture.md](../02-Frontend-Architecture.md) — Feature-folder conventions.
 - [10-production-readiness.md](../10-production-readiness.md) — Infra checklist including SSE proxy buffering.
 - [11-workspace-design-system.md](../frontend/11-workspace-design-system.md) — Queue workspace template.
 

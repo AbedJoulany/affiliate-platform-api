@@ -33,6 +33,7 @@ ENV/
 login_body.txt
 
 # IDE
+.DS_Store
 .idea/
 .vscode/
 *.swp

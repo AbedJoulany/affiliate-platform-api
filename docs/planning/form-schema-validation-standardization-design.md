@@ -1,4 +1,7 @@
 # Form & Schema Validation Standardization
+
+> Historical completed-phase design record. The current implementation and
+> authoritative status documents take precedence.
 ## Task 0 — Analysis & Architecture Decision
 
 **Status:** COMPLETE (Tasks 0–6, 2026-08-14)  
@@ -477,7 +480,7 @@ The single most important framing correction this analysis makes: **this is a sm
 - [phase-d-analysis-and-roadmap.md](./phase-d-analysis-and-roadmap.md) — prior milestone analysis (independent, no file overlap, §15)
 - [phase-d-auth-security-design.md](./phase-d-auth-security-design.md) — prior milestone design (independent, no file overlap, §15)
 - [../08-implementation-roadmap.md](../08-implementation-roadmap.md) — this milestone's charter (§3); marked COMPLETE 2026-08-14
-- [../02-frontend-architecture.md](../02-frontend-architecture.md), [../07-development-guidelines.md](../07-development-guidelines.md) §4, §4.3 — existing frontend conventions this design extends
+- [../02-Frontend-Architecture.md](../02-Frontend-Architecture.md), [../07-development-guidelines.md](../07-development-guidelines.md) §4, §4.3 — existing frontend conventions this design extends
 - [../frontend/11-workspace-design-system.md](../frontend/11-workspace-design-system.md) §5 — component/schema extraction rules applied in §9
 
 ---
