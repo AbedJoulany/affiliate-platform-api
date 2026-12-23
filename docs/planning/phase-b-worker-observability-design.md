@@ -1,5 +1,8 @@
 # Phase B — Worker Health & Observability Design
 
+> Historical completed-phase design record. The current implementation and
+> authoritative status documents take precedence.
+
 **Status:** Adopted — Phase B Tasks 0–4 **COMPLETE** (2026-08-08). Historical Task 0 ADR retained; implementation follows this document with Task 2 response-shape finalization noted below.
 **Author role:** Senior Staff Backend Architect / Technical Design Review
 **Date:** 2026-08-08

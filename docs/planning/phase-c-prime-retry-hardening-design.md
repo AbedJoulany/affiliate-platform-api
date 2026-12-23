@@ -1,5 +1,8 @@
 # Phase C' — Non-Telegram Retry Hardening Design
 
+> Historical completed-phase design record. The current implementation and
+> authoritative status documents take precedence.
+
 **Status:** COMPLETE — Phase C' Tasks 0–5 shipped (2026-08-09). Historical Task 0 ADR retained; implementation and session task numbering follow the decisions below (see §1 closeout note for the executed task sequence).
 **Author context:** Backend architecture session, analysis-only originally; closeout documents shipped reality.
 **Scope owner:** Phase C' — Non-Telegram retry hardening (AliExpress, OpenAI, Gemini). Telegram publishing retry/idempotency is Phase A.1 (complete) and explicitly out of scope here.

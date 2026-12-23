@@ -1,5 +1,8 @@
 # Phase D — Authentication & Public-Endpoint Security Design
 
+> Historical completed-phase design record. The current implementation and
+> authoritative status documents take precedence.
+
 **Status:** COMPLETE  
 **Completed:** 2026-08-13  
 **Precedes:** [phase-d-analysis-and-roadmap.md](./phase-d-analysis-and-roadmap.md) (Phase D selection/charter — *why* Phase D exists).  
@@ -608,4 +611,4 @@ No MFA, password reset, device/session dashboards, HttpOnly refresh cookies, pro
 - [../08-implementation-roadmap.md](../08-implementation-roadmap.md) — Phase D marked COMPLETE
 - [../10-production-readiness.md](../10-production-readiness.md) — security / production implications
 - [../06-api-integration.md](../06-api-integration.md) — auth + conversions API contracts
-- [../02-frontend-architecture.md](../02-frontend-architecture.md) — frontend auth lifecycle
+- [../02-Frontend-Architecture.md](../02-Frontend-Architecture.md) — frontend auth lifecycle

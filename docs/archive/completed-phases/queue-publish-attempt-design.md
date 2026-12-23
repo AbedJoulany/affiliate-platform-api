@@ -4,7 +4,7 @@
 **Provider:** Telegram-only design; superseded by the provider-aware implementation in Phase 3B
 **Authority:** `docs/product-a-mvp-roadmap.md` and the current API/service code
 
-> This document is retained as the original Telegram attempt design. Current attempt records also support Facebook, `provider_message_ref`, and the `ambiguous` status. Use [06-api-integration.md](../06-api-integration.md) and the implementation as the current contract.
+> This document is retained as the original Telegram attempt design. Current attempt records also support Facebook, `provider_message_ref`, and the `ambiguous` status. Use [06-api-integration.md](../../06-api-integration.md) and the implementation as the current contract.
 
 ## Purpose and boundaries
 

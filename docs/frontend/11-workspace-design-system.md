@@ -6,7 +6,7 @@
 
 **2026-08-04 revision:** Queue workspace template (§12) updated — Phase A.1 frontend wiring is complete; the queue layout note no longer describes a rollout-in-progress state.
 
-This document defines how every workspace in the AI Affiliate Automation Platform must be designed, structured, and extended. It complements — and does not replace — the existing suite in `/docs` (especially [03-design-system.md](../03-design-system.md), [04-component-library.md](../04-component-library.md), and [02-frontend-architecture.md](../02-frontend-architecture.md)).
+This document defines how every workspace in the AI Affiliate Automation Platform must be designed, structured, and extended. It complements — and does not replace — the existing suite in `/docs` (especially [03-design-system.md](../03-design-system.md), [04-component-library.md](../04-component-library.md), and [02-Frontend-Architecture.md](../02-Frontend-Architecture.md)).
 
 ---
 
@@ -696,7 +696,7 @@ A workspace is **complete** when it satisfies all of the following:
 | --- | --- |
 | [03-design-system.md](../03-design-system.md) | Color, type, spacing tokens |
 | [04-component-library.md](../04-component-library.md) | Component inventory and status |
-| [02-frontend-architecture.md](../02-frontend-architecture.md) | Folder structure and state layers |
+| [02-Frontend-Architecture.md](../02-Frontend-Architecture.md) | Folder structure and state layers |
 | [05-routing-and-navigation.md](../05-routing-and-navigation.md) | Routes and drawer boundaries |
 | [06-api-integration.md](../06-api-integration.md) | API contracts per view |
 | [07-development-guidelines.md](../07-development-guidelines.md) | Coding standards |

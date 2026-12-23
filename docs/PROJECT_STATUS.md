@@ -1,174 +1,289 @@
-# Product A Project Status
+# Affiliate Platform API — Project Overview & Current Status
 
-> **19 December 2026 · [Closed deployment evidence](2026-12-19-closed-deployment.md)**
-> All six services passed on affiliate-server. The deployed backend is
-> `50abd93408c4ba040f2485991eab4c9eaadf49be`, schema `027`. The daily policy
-> is saved disabled. Emergency stop remains on. No pilot or live activation
-> has been approved. The 18 December handoff below is historical.
->
-> **H11:** accepted successfully as a closed, disabled operational exercise.
-> Deployment, monitoring, administrator-alert delivery, and H11 evidence are
-> preserved. No two-day pilot, live marketing publication, or unattended
-> activation has been approved.
+**Document version:** 1.0
+**Status date:** 2026-12-23
+**Classification:** Authoritative project overview and status baseline
 
-**18 December 2026 · Final operational readiness · Live execution on hold**
+This document is the authoritative concise status record for Product A. It
+consolidates the accepted historical deployment, monitoring, backup/recovery,
+release, and H11 records without replacing those records. Evidence dated before
+2026-12-23 is identified as historical; this document does not refresh
+production observations.
 
-Local Codex CLI runs as the ordinary owner account on affiliate-server. The
-checkout is detached at `c2ec3e1ad98051730db260efba3c176b9fe207be` (Merge
-final automation readiness), Alembic source head `027`. The final deployment
-and earlier verification are accepted evidence. Local API, PostgreSQL/Redis
-readiness and the Beat-to-Worker heartbeat passed on 18 December. These checks
-cannot certify running image digests, exact topology, schema or gate state.
-The previous SSH host-key limitation is historical. No new sudoers rules,
-Docker membership or permanent privileged helper. V1/V2 are review history only.
+## A. Project overview
 
-## Owner-approved operating policy — not yet applied
+Affiliate Platform API is a single-operator affiliate marketing platform for
+manual and bounded automated product discovery, product selection, affiliate
+link management, AI-generated marketing content, publishing, and operational
+monitoring. It is Product A, not an affiliate-network marketplace or SaaS
+platform.
 
-- One production workspace, one Telegram destination. Daily at **18:00
-  Asia/Jerusalem**, **120-minute** missed-run recovery window. Skip later
-  missed slots. One Worker at concurrency 1 and one Beat.
-- One primary AliExpress discovery operation, maximum 20 discovered products,
-  at most one selection, one Gemini generation attempt, Arabic content,
-  mandatory valid affiliate URL, at most one Telegram publication per day,
-  seven-day product deduplication. The owner has proposed replacing the
-  seven-day pilot with a two-day intensive pilot; this is not applied.
-- Zero automatic external retries across every layer. No automatic replay of
-  uncertain outcomes. Preserve durable reservations and submission guards.
-  Strictly $0 incremental cost. The former seven-day pilot proposal is
-  replaced by a proposed two-day intensive pilot; it is not active.
-- No first live cycle, pilot start or unattended activation is authorized by
-  policy approval. Keep AUTOMATION_EXECUTION_ENABLED=false,
-  AUTOMATION_WORKSPACE_ACTIVATION_ENABLED=false, AUTOMATION_EMERGENCY_STOP=true
-  and `product-a:automation:execution-enabled` absent on the actual broker.
+The implemented core workflow is:
 
-## Source and accepted evidence
+`AliExpress → Product Discovery → Product Selection → Affiliate Link → AI Content Generation → Publishing Queue → Telegram → Operational Monitoring`
 
-Scheduled claims revalidate locked activation state. Bounded publishing scopes
-automation-owned Telegram items to the selected workspace and destination.
-Recurring mode derives workspace-local dates. Prior backend, PostgreSQL,
-frontend, E2E and operations checks remain historical evidence.
+Manual discovery, selection, editing, queueing, scheduling, and publishing are
+implemented. Bounded automation reuses the existing discovery,
+recommendation, AI content, queue, scheduler, and publisher services. Long-term
+business objectives such as additional publishing platforms, advanced
+analytics, billing, and multi-slot pilot operation remain future or deferred
+work and are not represented as completed MVP capabilities.
 
-The scheduled integration test exercised Beat-to-Worker dispatch, durable run
-and queue evidence, mocked AI/publishing, stop checks, and worker restart. A
-worker `MissingGreenlet` failure was traced to implicit refresh of ORM policy
-attributes during the candidate scan; the scan now uses scalar identifiers and
-the claim transaction performs the locked policy/activation load explicitly.
-Workers also use process-local async resources with `NullPool` when configured,
-while retaining `pool_pre_ping` for normal pooled operation.
+## B. Technical architecture
 
-## Evidence labels
+The system is composed of:
 
-- **VERIFIED:** confirmed by the approved source baseline or repository tests.
-- **PREVIOUSLY ACCEPTED:** accepted in an earlier operational phase; not a fresh
-  verification of the current host.
-- **CONFIGURATION REQUIRED:** supported by existing code but not configured here.
-- **DEVELOPMENT REQUIRED:** confirmed incomplete functionality.
-- **UNVERIFIED:** current evidence was unavailable.
-- **PROPOSED:** requires owner approval.
-- **DEFERRED:** outside the initial automation scope.
+- **Backend:** Python 3.12, FastAPI, SQLAlchemy, Pydantic, and service,
+  repository, schema, and route layers.
+- **Frontend:** Next.js 15, React, TypeScript, TanStack Query, and TailwindCSS.
+- **Data and execution:** PostgreSQL 16 is the durable source of application
+  state; Redis 7 provides Celery transport and realtime/SSE coordination.
+- **Scheduling and workers:** Celery Worker executes bounded work and Celery
+  Beat dispatches scheduled work. The existing scheduler and publisher are
+  reused; automation does not create a parallel publishing pipeline.
+- **Schema and delivery:** Alembic manages schema history. Docker and Docker
+  Compose define development and supervised deployment profiles.
+- **Operations:** Ubuntu 24.04 LTS, systemd, and GitHub Actions support the
+  accepted deployment and validation workflow.
+- **Providers:** AliExpress supplies product discovery data; Gemini generates
+  marketing content; Telegram publishes marketing content. Facebook Page
+  connection and provider-aware queue support exist in the MVP, while Telegram
+  is the approved bounded automation destination.
 
-## Completed capabilities
+The Next.js client calls workspace-scoped FastAPI routes. Backend services and
+repositories persist products, workspaces, queue items, reservations, runs,
+publish attempts, leases, and audit records in PostgreSQL. Redis is a
+fail-closed execution latch/transport and is not the durable source of truth.
 
-- Product catalog, AliExpress discovery/import, deterministic recommendations,
-  AI content, Queue, Telegram, Facebook, authentication, and workspace scoping.
-- Automation policy and Operations APIs/frontend.
-- AI request/token reservations and settlement. These are not monetary spending
-  caps.
-- Workspace activation/deactivation APIs with owner/admin authorization,
-  policy revision checks, idempotency, row locking, and audit records.
-- Global execution gate, emergency stop, and fail-closed Redis latch.
-- Durable runs, leases, fencing, recovery states, publishing attempts, affiliate
-  URL continuity, and discovery evidence.
-- PostgreSQL, Beat/Worker, browser, provider, backup, and recovery evidence
-  previously accepted by the project phases.
+## C. Implemented capabilities
 
-## Remaining gates
+The MVP implements the following capabilities, subject to the limitations in
+this document:
 
-1. Match the authenticated production workspace and default active Telegram
-   destination to the approved bounded scope. Confirm cached posting evidence.
-2. Verify AliExpress quota, Gemini model eligibility, billing isolation and
-   overage prevention. Request/token accounting alone cannot enforce $0.
-3. Verify external call bounds, oversize Telegram payload handling and
-   effective retry settings. See the [operational roadmap](12-current-state-and-automation-roadmap.md).
-4. In a single owner window, reuse the deployment evidence, confirm actual
-   rollback images, fill any missing isolated post-deployment restore evidence,
-   install and accept monitoring, then verify the closed gates. No redeploy,
-   migration or repeated CI. Production policy application remains separate.
-5. The existing daily backup timer last reported success on 18 December.
-   Independently encrypted off-disk retention and recovery-key custody remain
-   open; deferred off-disk backup status is unchanged. The monitor timer and
-   administrator alert path passed H11 acceptance, but independent provider
-   billing/quota safeguards remain unverified. See [deployment handoff](11-supervised-local-deployment.md).
-6. Obtain separate owner approval for the proposed two-day intensive pilot
-   only after the blockers close. Do not activate it from policy configuration.
+- Authentication, refresh-token handling, authorization, and workspace
+  isolation.
+- Workspace management, dashboard, product management, and product discovery
+  and selection.
+- Preservation of `Product.affiliate_url` and `commission_rate`; a marketing
+  CTA never silently substitutes `product_url` for `affiliate_url`.
+- Deterministic recommendations and AI-generated marketing content, including
+  Arabic content generation.
+- Telegram channel management, provider-aware publishing queue, scheduling,
+  and Telegram publishing. Manual Facebook Page connection and publishing
+  support also use the existing queue/publisher path.
+- Bounded automation orchestration and an Automation Operations interface.
+- Durable AI request/token reservations, admission limits, and settlement.
+  These are application controls, not monetary spending caps.
+- Audit history, durable execution evidence, leases and fencing, idempotency,
+  duplicate prevention, and workspace-scoped publishing attempts.
+- Failure handling and retention of uncertain outcomes. Uncertain Telegram
+  attempts require explicit operator inspection and are not automatically
+  replayed, released, or retried.
 
-## Architecture and data flow
+Advanced analytics, additional publishing platforms, and multi-slot automation
+are not completed capabilities in this baseline.
 
-The product is a single-workspace Product A MVP. The Next.js frontend calls
-workspace-scoped FastAPI routes; service and repository layers persist to
-PostgreSQL. Redis carries Celery work and SSE/realtime coordination. One Beat
-dispatches bounded automation to one Worker. Automation reuses Discovery,
-Recommendation, AIContentService, QueueService, the existing Scheduler, and
-provider publishers; it does not introduce a parallel publishing pipeline.
+## D. Permanent production server
 
-The safe automation path is:
+The accepted historical deployment evidence describes a permanent home server:
 
-`policy/activation gate → daily claim and lease → discovery → deterministic
-recommendation → AI reservation/content → scheduled Queue item → existing
-publisher → publish-attempt evidence → settlement/monitoring`.
+- Hostname: `affiliate-server`.
+- Lenovo model `80WW`, Intel Core i5-7300HQ, four cores/four threads.
+- Approximately 8 GB RAM, 1 TB HDD, and 2 GB swap.
+- Ubuntu 24.04 LTS, headless operation, SSH key authentication, and an enabled
+  firewall.
+- Application services are loopback-bound and accessed securely through SSH
+  tunneling.
 
-PostgreSQL is the source of durable runs, reservations, queue items, attempts,
-leases, and audit history. Redis is a fail-closed latch/transport and is not a
-source of durable application state. The execution gate is closed by default,
-the emergency stop is on, and the Redis execution latch is absent.
+The six application services are **Frontend**, **API**, **PostgreSQL**,
+**Redis**, **Celery Worker**, and **Celery Beat**. The deployment also includes
+systemd-based monitoring and backup services plus a separate administrative
+Telegram alert path. The accepted monitor records local service health,
+backup state, disk, memory, CPU, and temperature conditions; the administrator
+alert destination is separate from the marketing channel.
 
-## Repository and deployment structure
+The 19 December deployment record historically verified healthy API/frontend,
+PostgreSQL, Redis, one Worker at concurrency 1, and one Beat, as well as monitor
+timer samples and a backup/restore rehearsal. It also records that a completely
+offline host cannot be detected by the local monitor and that encrypted
+off-disk recovery and provider billing/overage controls remain unverified.
+These are historical verified runtime observations, not current live
+observations. Production was not accessed for this document.
 
-- `app/` contains FastAPI routes, domain services, repositories, models, and
-  Celery tasks; `alembic/` contains schema history through source head `027`.
-- `frontend/` contains the Next.js feature workspaces for discovery, products,
-  AI Studio, Queue, automation operations, settings, dashboard, auth, and
-  realtime fallback.
-- `docker-compose.yml` is development; `docker-compose.supervised.yml` is the
-  loopback API/frontend/PostgreSQL/Redis profile; the automation overlay adds
-  exactly one Worker and one Beat and runs no migration.
-- `ops/` contains the accepted bounded deployment scripts and administrator
-  alert implementation. Credentials are supplied at runtime through protected
-  files/systemd `LoadCredential`; none belong in Git or frontend storage.
+## E. Completed milestones
 
-## H11 evidence and operational controls
+Completed or accepted milestones include:
 
-The accepted [closed deployment evidence](2026-12-19-closed-deployment.md)
-records the shared image ID, schema `027`, six healthy services, one Worker at
-concurrency one, one Beat, closed gates, absent Redis latch, disabled policy,
-backup/restore checks, monitor timer samples, and preserved rollback identity.
-The [H11 record](2026-12-19-h11-activation-readiness.md) records the applied
-AI admission limits, separate administrator alert destination, successful
-alert test, and the decision not to activate. H11 evidence is historical
-acceptance evidence; it is not evidence of live marketing publication.
+- MVP backend and frontend implementation.
+- AliExpress, Gemini, Telegram, and the existing provider-aware publishing
+  integrations.
+- First successful live automation through the supervised CI/operational
+  workflow, with later durable evidence and recovery controls.
+- Permanent Ubuntu deployment with six application services.
+- UI acceptance, operational monitoring, administrative Telegram alert
+  validation, and backup/restore validation.
+- H11 successful supervised live automation acceptance.
+- Operational documentation consolidation and MVP release creation.
+- Preparation of the isolated development environment at the MVP release
+  baseline.
 
-Emergency stop is boundary-based: it blocks new automated submissions but does
-not cancel an in-flight provider request. Uncertain provider outcomes remain
-blocked for operator review. Recovery requires inspecting attempts and leases;
-automatic replay is not allowed. Rollback is an application-image rollback,
-with database restore only when schema compatibility requires it. Off-disk
-encrypted backup retention remains deferred.
+The accepted records do not establish long-term unattended stability or an
+active pilot.
 
-## Two-day intensive pilot status
+## F. H11 acceptance evidence
 
-**PROPOSED, NOT ACTIVE.** The owner has replaced the seven-day pilot proposal
-with two intensive local calendar days and multiple daily publications. The
-repository currently supports multiple scheduled slots and enforces daily
-occupancy, but the bounded automation path is still designed and tested around
-one claimed run per local day and one selected product per run. A pilot-specific
-expiry, automatic safe closeout, multi-publication acceptance evidence, and
-provider quota/cost confirmation are not implemented. See the assessment in
-[the automation roadmap](12-current-state-and-automation-roadmap.md).
+The accepted H11 record dated 19 December 2026 reports
+`H11_ACTIVATION_READINESS=PASS` and confirms monitoring and administrator-alert
+acceptance. It records closed execution after the exercise, not an authorization
+for ongoing automation.
 
-## References
+The following detailed cycle values were supplied for this overview but are not
+present in the repository's accepted H11 record and therefore remain
+**owner-reported; evidence confirmation pending**:
 
-- [Current automation roadmap](./12-current-state-and-automation-roadmap.md)
-- [Product A roadmap](./product-a-mvp-roadmap.md)
-- [API integration guide](./06-api-integration.md)
-- [Production readiness](./10-production-readiness.md)
-- [Supervised deployment runbook](./11-supervised-local-deployment.md)
+- Result: PASS.
+- Run ID: `1d38953d-7fd5-48dd-b0d2-2686ddb7661c`.
+- Duration: approximately 7 seconds.
+- AliExpress discovery requests: 1; selected products: 1.
+- Gemini generation attempts: 1; input tokens: 1,315; output tokens: 261;
+  total tokens: 1,576.
+- Telegram publications: 1.
+- Affiliate-link continuity preserved; AI reservation settled; durable
+  execution evidence retained.
+- No automatic external retries, no unresolved uncertain outcome, and
+  execution returned to the fail-closed state after completion.
+
+The accepted H11 record independently verifies the approved single-slot policy,
+the effective Gemini model and AI admission settings, one Worker and one Beat,
+closed execution controls, monitoring acceptance, and the decision not to
+activate a pilot. A successful H11 cycle does not establish long-term
+unattended operational stability.
+
+## G. Release and deployment baselines
+
+Production and development identities are distinct:
+
+- **Last accepted production deployment:**
+  `50abd93408c4ba040f2485991eab4c9eaadf49be`.
+- **Development reference release:** tag `v1.0.0-mvp`, commit
+  `e3b8bcdf36aef4d94f5446be161851a0198520c5`.
+- **Release classification:** MVP pre-release.
+
+The MVP release tag has not been represented as deployed to production. PR #64
+is the final production safety closure; PR #65 is the subsequent operational
+consolidation. Those PR references are release-history context, not a claim of
+new deployment in this checkout.
+
+The last accepted database evidence reports Alembic revision `027`, 22 tables,
+and 40 foreign keys. This database evidence is historical and was not refreshed
+for this documentation task.
+
+## H. Security and operational safeguards
+
+The existing safeguards are part of the MVP baseline and must be preserved:
+
+- Authentication, authorization, and workspace/tenant isolation.
+- Execution Gate, Workspace Activation, Emergency Stop, and the fail-closed
+  Redis Execution Latch.
+- AI budget enforcement through durable request/token admission and settlement.
+- Idempotency, leases, fencing, duplicate prevention, and publish-attempt
+  history.
+- Durable execution evidence, audit history, and retention of uncertain
+  outcomes for operator resolution.
+- Backup, restore rehearsal, monitoring, and recovery procedures.
+
+Application AI limits do not guarantee provider quota, billing, or zero-cost
+behavior. No future cleanup should remove or weaken these controls without
+explicit owner approval and replacement evidence.
+
+## I. Current automation policy
+
+The approved policy intent is a single-slot, manually controlled configuration:
+
+- One workspace and one Telegram destination.
+- One daily execution slot at 18:00, timezone `Asia/Jerusalem`.
+- Recovery window: 120 minutes.
+- One AliExpress discovery request, maximum 20 discovered products, and one
+  selected product.
+- One Gemini generation attempt using `gemini-3.5-flash-lite`, Arabic marketing
+  content, and a maximum of 512 output tokens.
+- At most one Telegram publication per daily cycle.
+- Seven-day duplicate prevention.
+- Zero automatic external retries and no automatic replay of uncertain
+  outcomes.
+- One Worker at concurrency 1 and one Beat scheduler.
+- Target incremental financial cost: `$0`.
+
+Request and token limits are application-enforced admission limits. They are
+not provider billing guarantees, quota guarantees, or a USD spending cap.
+
+## J. Current execution state
+
+According to the latest accepted operational report, the API, PostgreSQL,
+Redis, and Worker were healthy; exactly one Worker and one Beat were running;
+and monitoring and backup timers were active. The saved automation policy was
+disabled, the Redis execution latch was absent, and the reported environment
+state was:
+
+```text
+AUTOMATION_EXECUTION_ENABLED=false
+AUTOMATION_WORKSPACE_ACTIVATION_ENABLED=false
+AUTOMATION_EMERGENCY_STOP=true
+AUTOMATION_BOUNDED_RECURRING_MODE_ENABLED=false
+```
+
+Automatic execution remains disabled. The website exposes policy and operations
+surfaces, but this record does not establish that it can independently open or
+close every server-side execution control. The exact manual activation and
+deactivation workflow remains an open verification item.
+
+## K. Owner-approved direction
+
+The owner has approved the following direction:
+
+- Pause feature development temporarily and preserve the existing MVP.
+- Maintain strict production/development separation.
+- Start and stop automation manually.
+- Do not develop time-limited pilot functionality or automatic two-day or
+  seven-day expiration.
+- Document the project before cleanup, then review and simplify the structure.
+- Remove unnecessary elements only after dependency analysis and explicit
+  approval.
+- Preserve data, security controls, and accepted evidence.
+- Avoid additional financial costs without approval and plan future work
+  collaboratively.
+
+Previous time-limited pilot proposals are no longer active requirements. H12
+remains pending and is not completed.
+
+## L. Open items and deferred work
+
+- Verify the exact existing manual activation/deactivation workflow.
+- Verify which execution controls are available through the website.
+- Distinguish prevention of new runs from stopping an in-flight run.
+- Establish long-term operational stability evidence.
+- Establish independent off-disk backup and recovery-key custody.
+- Provide safe phone access if approved.
+- Independently verify provider quotas and billing.
+- Inventory and clean up the repository after dependency analysis and explicit
+  approval.
+- Plan future product and UI/UX development collaboratively.
+
+None of these items is implemented or re-verified by this task.
+
+## M. Next documentation stages
+
+1. Project Overview & Current Status — this document.
+2. Server & Operations Guide.
+3. Project Audit & Cleanup Plan.
+4. Future Development Roadmap.
+
+Only the first stage is completed in this task.
+
+## Evidence and references
+
+- [19 December 2026 closed deployment evidence](2026-12-19-closed-deployment.md)
+- [19 December 2026 H11 activation readiness](2026-12-19-h11-activation-readiness.md)
+- [Current state and automation roadmap](12-current-state-and-automation-roadmap.md)
+- [Product A MVP roadmap](product-a-mvp-roadmap.md)
+- [README](../README.md)
