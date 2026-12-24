@@ -83,6 +83,54 @@ jobs:
       - name: Lint PostgreSQL verification
         run: python -m ruff check tests/test_automation_policy_postgres.py tests/test_automation_discovery_postgres.py tests/test_automation_queue_postgres.py tests/test_automation_runs_postgres.py tests/test_automation_ai_budget_postgres.py tests/test_automation_operations_postgres.py tests/test_automation_operator_actions_postgres.py tests/test_long_affiliate_urls_postgres.py tests/test_automation_activation_postgres.py tests/test_automation_scheduled_integration.py tests/test_automation_durable_evidence_postgres.py tests/test_automation_durable_acceptance_postgres.py tests/test_automation_evidence_migration_postgres.py
 
+
+  automation-safety-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PHASE7B_REDIS_URL: redis://127.0.0.1:6379/15
+      PHASE7B_REDIS_REQUIRED: "1"
+      AUTOMATION_EXECUTION_ENABLED: "false"
+      AUTOMATION_WORKSPACE_ACTIVATION_ENABLED: "false"
+      AUTOMATION_EMERGENCY_STOP: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[dev]"
+      - name: Run Linux-only H12/O15 and automation safety tests
+        run: >-
+          python -m pytest -q
+          tests/test_h12_activation_control_flow.py
+          tests/test_maintenance_broker.py
+          tests/test_recurring_installer_control_flow.py
+          tests/test_bounded_automation_mode.py
+          tests/test_automation_activation.py
+          tests/test_protected_live_workflow_contract.py
+          tests/test_protected_live_redis.py
+      - name: Lint H12/O15 and safety tests
+        run: >-
+          python -m ruff check
+          tests/test_h12_activation_control_flow.py
+          tests/test_maintenance_broker.py
+          tests/test_recurring_installer_control_flow.py
+          tests/test_bounded_automation_mode.py
+          tests/test_automation_activation.py
+          tests/test_protected_live_workflow_contract.py
+          tests/test_protected_live_redis.py
+
   frontend:
     runs-on: ubuntu-latest
     defaults:
