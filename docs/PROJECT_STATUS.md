@@ -27,10 +27,10 @@ production observations.
 > **H12/O15 consolidation checkpoint**
 > Windows is the primary development environment and GitHub `main` is the
 > authoritative source. Ubuntu remains production-only. Broker and recurring
-> preparation helpers are integrated with Linux CI coverage; direct H12 activation
-> wrappers, checksum manifests, offline fixtures, and review archives remain
-> outside the source baseline pending final security review. H12 is not active.
-> Remaining tasks are Linux validation, review of privileged activation controls,
+> preparation helpers are integrated and the Linux safety CI job is green; direct
+> H12 activation wrappers, checksum manifests, offline fixtures, and review
+> archives remain outside the source baseline pending final security review.
+> H12 is not active. Remaining tasks are review of privileged activation controls
 > and a separate owner-approved activation decision.
 
 ## A. Project overview
