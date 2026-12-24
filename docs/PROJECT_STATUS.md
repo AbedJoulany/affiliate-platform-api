@@ -10,6 +10,29 @@ release, and H11 records without replacing those records. Evidence dated before
 2026-12-23 is identified as historical; this document does not refresh
 production observations.
 
+> **23 December 2026 · O1.5 acceptance**
+> Owner-authenticated direct recurring preparation completed with exit code `0`.
+> Protected postflight checks accepted the approved image, schema `027`, one
+> Worker/one Beat, bounded AI limits, closed execution gates, enabled emergency
+> stop, absent Redis latch, disabled policy, and inactive durable activation.
+> Execution remained disabled; no provider call, AI generation, publishing,
+> migration, or activation was performed. See
+> [the O1.5 operational report](2026-12-23-o15-operational-report.md).
+
+> **H12:** owner approval was recorded, but protected gate/latch activation was
+> not executed. The policy remained disabled, durable activation inactive,
+> emergency stop enabled, and the Redis latch absent. See
+> [the H12 activation report](2026-12-23-h12-activation-report.md).
+
+> **H12/O15 consolidation checkpoint**
+> Windows is the primary development environment and GitHub `main` is the
+> authoritative source. Ubuntu remains production-only. Broker and recurring
+> preparation helpers are integrated with Linux CI coverage; direct H12 activation
+> wrappers, checksum manifests, offline fixtures, and review archives remain
+> outside the source baseline pending final security review. H12 is not active.
+> Remaining tasks are Linux validation, review of privileged activation controls,
+> and a separate owner-approved activation decision.
+
 ## A. Project overview
 
 Affiliate Platform API is a single-operator affiliate marketing platform for
