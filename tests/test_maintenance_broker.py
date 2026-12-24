@@ -15,7 +15,14 @@ class BrokerIntegrationTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         root = Path(self.tmp.name)
-        self.broker = broker_module.Broker(os.getuid(), os.getgid(), lifetime=3600, socket_path=str(root / "broker.sock"), audit_path=str(root / "audit.log"), require_root=False)
+        self.broker = broker_module.Broker(
+            os.getuid(),
+            os.getgid(),
+            lifetime=3600,
+            socket_path=str(root / "broker.sock"),
+            audit_path=str(root / "audit.log"),
+            require_root=False,
+        )
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -66,7 +73,9 @@ class BrokerIntegrationTests(unittest.TestCase):
     def test_partial_frame_and_argument_rejection(self):
         result = self.direct_request({"request": "verify_artifacts"}, split=True)
         self.assertIn("ok", result)
-        rejected = self.direct_request({"request": "submit_deployment", "token": "x", "argv": ["/bin/sh"]})
+        rejected = self.direct_request(
+            {"request": "submit_deployment", "token": "x", "argv": ["/bin/sh"]}
+        )
         self.assertEqual(rejected["code"], "E_PROTOCOL")
 
     def test_real_client_socket_roundtrip(self):
@@ -124,8 +133,7 @@ class BrokerIntegrationTests(unittest.TestCase):
 
     def test_recurring_operations_are_fixed_and_single_use(self):
         self.install_fake_maintenance(
-            'if test "${1-}" = "--verify"; then exit 0; fi\n'
-            'test -z "${1-}"\n'
+            'if test "${1-}" = "--verify"; then exit 0; fi\ntest -z "${1-}"\n'
         )
         prepared = self.direct_request({"request": "prepare_recurring", "token": "opaque"})
         self.assertTrue(prepared["ok"])
@@ -135,7 +143,9 @@ class BrokerIntegrationTests(unittest.TestCase):
         verified = self.direct_request({"request": "verify_recurring"})
         self.assertTrue(verified["ok"])
         self.assertEqual(self.wait_for(verified["operation"], {"completed"})["code"], "completed")
-        rejected = self.direct_request({"request": "prepare_recurring", "token": "opaque", "mode": "--verify"})
+        rejected = self.direct_request(
+            {"request": "prepare_recurring", "token": "opaque", "mode": "--verify"}
+        )
         self.assertEqual(rejected["code"], "E_PROTOCOL")
 
     def test_recurring_mutation_requires_application_token(self):
@@ -167,7 +177,17 @@ class BrokerIntegrationTests(unittest.TestCase):
 
     def test_diagnostics_returns_all_major_categories(self):
         result = broker_module.diagnostics()
-        for key in ("blockers", "paths", "dependencies", "services", "database_revision", "gates", "redis_latch", "backup_timer", "monitor_present"):
+        for key in (
+            "blockers",
+            "paths",
+            "dependencies",
+            "services",
+            "database_revision",
+            "gates",
+            "redis_latch",
+            "backup_timer",
+            "monitor_present",
+        ):
             self.assertIn(key, result)
 
 
@@ -175,7 +195,9 @@ class ClientValidationTests(unittest.TestCase):
     def test_admin_env_rejects_duplicates_and_unquoted_spaces(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "admin.env"
-            path.write_text("ADMIN_EMAIL=a@example.com\nADMIN_EMAIL=b@example.com\nADMIN_PASSWORD=x\n")
+            path.write_text(
+                "ADMIN_EMAIL=a@example.com\nADMIN_EMAIL=b@example.com\nADMIN_PASSWORD=x\n"
+            )
             path.chmod(0o600)
             old = client_module.ENV_FILE
             client_module.ENV_FILE = str(path)
@@ -210,8 +232,12 @@ class FailureEvidenceTests(unittest.TestCase):
             second = Path(directory) / "second.log"
             first.write_text("checkpoint=preflight\nfailure_exit=20\n")
             second.write_text("checkpoint=build\nfailure_exit=30\n")
-            self.assertEqual(broker_module.Broker.failure_evidence(str(first))["error_code"], "E_BACKUP")
-            self.assertEqual(broker_module.Broker.failure_evidence(str(second))["error_code"], "E_BUILD")
+            self.assertEqual(
+                broker_module.Broker.failure_evidence(str(first))["error_code"], "E_BACKUP"
+            )
+            self.assertEqual(
+                broker_module.Broker.failure_evidence(str(second))["error_code"], "E_BUILD"
+            )
 
 
 if __name__ == "__main__":

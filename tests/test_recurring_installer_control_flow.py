@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-import unittest
 import hashlib
 import subprocess
+import unittest
 from pathlib import Path
 
 
@@ -20,8 +20,16 @@ class InstallerControlFlow:
         self.recovery_preserved = False
         self.completed = False
 
-    def install(self, *, preflight=True, install_failure=False, prepare=True,
-                verify=True, rollback=True, cleanup=True) -> bool:
+    def install(
+        self,
+        *,
+        preflight=True,
+        install_failure=False,
+        prepare=True,
+        verify=True,
+        rollback=True,
+        cleanup=True,
+    ) -> bool:
         if not preflight:
             self.previous_restored = True
             return False
@@ -75,7 +83,13 @@ class RecurringInstallerControlFlowTests(unittest.TestCase):
         result = subprocess.run(["bash", "-n", str(path)], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         text = path.read_text()
-        for marker in ("prepare_recurring", "verify_recurring", "rollback_recurring", "TOKEN_CREATED", "DIRECT_RECURRING_PREPARATION=PASS"):
+        for marker in (
+            "prepare_recurring",
+            "verify_recurring",
+            "rollback_recurring",
+            "TOKEN_CREATED",
+            "DIRECT_RECURRING_PREPARATION=PASS",
+        ):
             self.assertIn(marker, text)
 
     def test_success_requires_terminal_verification_and_cleanup(self):

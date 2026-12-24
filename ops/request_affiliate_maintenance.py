@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Unprivileged framed client for the temporary maintenance broker."""
+
 from __future__ import annotations
 
 import argparse
@@ -59,8 +60,15 @@ def stat_uid_mode(s):
 
 def login(values: dict[str, str]) -> str:
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
-    body = urllib.parse.urlencode({"username": values["ADMIN_EMAIL"], "password": values["ADMIN_PASSWORD"]}).encode()
-    request = urllib.request.Request("http://127.0.0.1:8000/api/v1/auth/login", data=body, method="POST", headers={"Content-Type": "application/x-www-form-urlencoded", "Connection": "close"})
+    body = urllib.parse.urlencode(
+        {"username": values["ADMIN_EMAIL"], "password": values["ADMIN_PASSWORD"]}
+    ).encode()
+    request = urllib.request.Request(
+        "http://127.0.0.1:8000/api/v1/auth/login",
+        data=body,
+        method="POST",
+        headers={"Content-Type": "application/x-www-form-urlencoded", "Connection": "close"},
+    )
     with opener.open(request, timeout=20) as response:
         payload = json.load(response)
     token = payload.get("access_token")
@@ -99,7 +107,17 @@ def call(payload: dict[str, object], timeout: float = 20) -> dict[str, object]:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("operation", choices=("diagnostics", "verify_artifacts", "final_deployment", "prepare_recurring", "verify_recurring", "rollback_recurring"))
+    parser.add_argument(
+        "operation",
+        choices=(
+            "diagnostics",
+            "verify_artifacts",
+            "final_deployment",
+            "prepare_recurring",
+            "verify_recurring",
+            "rollback_recurring",
+        ),
+    )
     args = parser.parse_args()
     if args.operation in {"diagnostics", "verify_artifacts"}:
         result = call({"request": args.operation})
@@ -115,7 +133,16 @@ def main() -> int:
     accepted = call({"request": request_name, **({"token": token} if token else {})})
     token = ""
     if accepted.get("ok") is not True:
-        print(json.dumps({"ok": False, "code": accepted.get("code", "E_PROTOCOL"), "detail": accepted.get("detail", "submission rejected")}, separators=(",", ":")))
+        print(
+            json.dumps(
+                {
+                    "ok": False,
+                    "code": accepted.get("code", "E_PROTOCOL"),
+                    "detail": accepted.get("detail", "submission rejected"),
+                },
+                separators=(",", ":"),
+            )
+        )
         return 1
     operation_id = accepted.get("operation")
     if not isinstance(operation_id, str):
@@ -126,7 +153,28 @@ def main() -> int:
         result = call({"request": "status", "operation_id": operation_id}, timeout=20)
         if result.get("state") in {"completed", "failed", "interrupted", "rejected"}:
             evidence = result.get("evidence") if isinstance(result.get("evidence"), dict) else {}
-            print(json.dumps({"ok": result.get("state") == "completed", "operation": operation_id, "state": result.get("state"), "code": result.get("code"), "detail": result.get("detail"), "evidence": {key: evidence.get(key) for key in ("failed_phase", "script_exit_code", "error_code", "last_successful_checkpoint", "retry_eligibility")}}, separators=(",", ":")))
+            print(
+                json.dumps(
+                    {
+                        "ok": result.get("state") == "completed",
+                        "operation": operation_id,
+                        "state": result.get("state"),
+                        "code": result.get("code"),
+                        "detail": result.get("detail"),
+                        "evidence": {
+                            key: evidence.get(key)
+                            for key in (
+                                "failed_phase",
+                                "script_exit_code",
+                                "error_code",
+                                "last_successful_checkpoint",
+                                "retry_eligibility",
+                            )
+                        },
+                    },
+                    separators=(",", ":"),
+                )
+            )
             return 0 if result.get("state") == "completed" else 1
     raise RuntimeError("operation status deadline exceeded")
 
