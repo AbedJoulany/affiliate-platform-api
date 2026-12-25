@@ -140,7 +140,7 @@ PY
 capture_rollback(){ : > "$STATE/rollback-images.tsv"; for pair in "api:$API" "celery-worker:$WORKER" "celery-beat:$BEAT"; do role=${pair%%:*}; cid=${pair#*:}; old=$(docker inspect -f '{{.Image}}' "$cid"); docker image inspect "$old" >/dev/null; tag="affiliate-recurring-rollback:$role-$RUN_ID"; docker tag "$old" "$tag"; printf '%s %s %s\n' "$role" "$tag" "$old" >> "$STATE/rollback-images.tsv"; done; chmod 0600 "$STATE/rollback-images.tsv"; checkpoint rollback-captured; }
 rollback(){ test -s "$STATE/rollback-images.tsv"; local a b c; a=$(awk '$1=="api"{print $2}' "$STATE/rollback-images.tsv"); b=$(awk '$1=="celery-worker"{print $2}' "$STATE/rollback-images.tsv"); c=$(awk '$1=="celery-beat"{print $2}' "$STATE/rollback-images.tsv"); install -o root -g root -m 0600 /dev/stdin "$RB" <<YAML
 services:
-  api: {image: $a, build: !reset null, environment: &closed {AUTOMATION_EXECUTION_ENABLED: "false", AUTOMATION_WORKSPACE_ACTIVATION_ENABLED: "false", AUTOMATION_EMERGENCY_STOP: "true", AUTOMATION_BOUNDED_RECURRING_MODE_ENABLED: "false", AUTOMATION_AI_BUDGET_ENABLED: "false"}}
+  api: {image: $a, build: !reset null, environment: &closed {AUTOMATION_EXECUTION_ENABLED: "false", AUTOMATION_WORKSPACE_ACTIVATION_ENABLED: "false", AUTOMATION_EMERGENCY_STOP: "true", AUTOMATION_BOUNDED_RECURRING_MODE_ENABLED: "true", AUTOMATION_AI_BUDGET_ENABLED: "true"}}
   celery-worker: {image: $b, build: !reset null, environment: *closed}
   celery-beat: {image: $c, build: !reset null, environment: *closed}
 YAML

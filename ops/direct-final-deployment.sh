@@ -92,7 +92,7 @@ rollback(){
   ((bad==0)) || { log 'rollback=stop-failed-beat-left-stopped-owner-review-required'; return 1; }
   cat > "$STATE/rollback.override.yml" <<EOF
 services:
-  api: {image: $(awk '$1=="api"{print $2}' "$STATE/rollback-images.tsv"), build: null, environment: &closed {AUTOMATION_EXECUTION_ENABLED: "false", AUTOMATION_WORKSPACE_ACTIVATION_ENABLED: "false", AUTOMATION_EMERGENCY_STOP: "true", AUTOMATION_BOUNDED_RECURRING_MODE_ENABLED: "false", AUTOMATION_AI_BUDGET_ENABLED: "false"}}
+  api: {image: $(awk '$1=="api"{print $2}' "$STATE/rollback-images.tsv"), build: null, environment: &closed {AUTOMATION_EXECUTION_ENABLED: "false", AUTOMATION_WORKSPACE_ACTIVATION_ENABLED: "false", AUTOMATION_EMERGENCY_STOP: "true", AUTOMATION_BOUNDED_RECURRING_MODE_ENABLED: "true", AUTOMATION_AI_BUDGET_ENABLED: "true"}}
   celery-worker: {image: $(awk '$1=="celery-worker"{print $2}' "$STATE/rollback-images.tsv"), build: null, environment: *closed}
   celery-beat: {image: $(awk '$1=="celery-beat"{print $2}' "$STATE/rollback-images.tsv"), build: null, environment: *closed}
 EOF
