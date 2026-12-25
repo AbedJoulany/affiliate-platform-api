@@ -111,10 +111,9 @@ jobs:
           cache: pip
       - run: pip install -e ".[dev]"
       - name: Validate protected deployment shell syntax
-        run: >-
-          bash -n
-          ops/direct-final-deployment.sh
-          ops/affiliate-recurring-preparation.sh
+        run: |
+          bash -n ops/direct-final-deployment.sh ops/affiliate-recurring-preparation.sh
+          python -m py_compile ops/mp4b_maintenance.py
       - name: Run Linux-only H12/O15 and automation safety tests
         run: >-
           python -m pytest -q
@@ -125,6 +124,7 @@ jobs:
           tests/test_automation_activation.py
           tests/test_protected_live_workflow_contract.py
           tests/test_protected_live_redis.py
+          tests/test_mp4b_maintenance.py
       - name: Lint H12/O15 and safety tests
         run: >-
           python -m ruff check
@@ -135,6 +135,7 @@ jobs:
           tests/test_automation_activation.py
           tests/test_protected_live_workflow_contract.py
           tests/test_protected_live_redis.py
+          tests/test_mp4b_maintenance.py
 
   frontend:
     runs-on: ubuntu-latest
