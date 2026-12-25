@@ -110,6 +110,11 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -e ".[dev]"
+      - name: Validate protected deployment shell syntax
+        run: >-
+          bash -n
+          ops/direct-final-deployment.sh
+          ops/affiliate-recurring-preparation.sh
       - name: Run Linux-only H12/O15 and automation safety tests
         run: >-
           python -m pytest -q

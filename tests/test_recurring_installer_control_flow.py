@@ -92,6 +92,24 @@ class RecurringInstallerControlFlowTests(unittest.TestCase):
         ):
             self.assertIn(marker, text)
 
+    def test_protected_deployment_accepts_release_identity_and_closed_baseline(self):
+        path = Path(__file__).parents[1] / "ops" / "direct-final-deployment.sh"
+        self.assertTrue(path.is_file())
+        result = subprocess.run(["bash", "-n", str(path)], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        text = path.read_text()
+        for marker in (
+            "--release",
+            "--expected-revision",
+            "RELEASE_ROOT",
+            "CONFIG_ROOT",
+            "git fsck --no-progress --strict",
+            "AUTOMATION_BOUNDED_RECURRING_MODE_ENABLED: \"true\"",
+            "AUTOMATION_AI_BUDGET_ENABLED: \"true\"",
+        ):
+            self.assertIn(marker, text)
+        self.assertNotIn("50abd93408c4ba040f2485991eab4c9eaadf49be", text)
+
     def test_success_requires_terminal_verification_and_cleanup(self):
         x = InstallerControlFlow()
         self.assertTrue(x.install())
