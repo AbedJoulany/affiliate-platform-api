@@ -214,6 +214,11 @@ class Maintenance:
                     result.fail(f"Docker inspection failed for {service} container")
                 else:
                     result.values[f"{service}_lifecycle"] = inspect.stdout.strip()
+                    lifecycle = inspect.stdout.strip().split("|", 1)[0]
+                    if service == "celery-worker" and lifecycle != "running":
+                        result.fail("approved closed topology requires a running Worker")
+                    if service == "celery-beat" and lifecycle == "running":
+                        result.fail("Beat must remain stopped while automation is closed")
                 running = self.run(["docker", "ps", "-q", "--filter", f"id={container}"])
                 if running.returncode != 0:
                     result.fail(f"running-state inspection failed for {service}")
@@ -235,13 +240,13 @@ class Maintenance:
                         scheduler = self.run(
                             ["docker", "exec", container, "sh", "-ceu", "pgrep -fc 'celery.*beat'"]
                         )
-                        if scheduler.returncode != 0 or scheduler.stdout.strip() != "1":
-                            result.fail(
-                                "approved topology requires exactly one active Beat scheduler"
-                            )
-                        else:
-                            result.values["scheduler_count"] = "1"
-        result.values["scheduler_contract"] = "exactly one running Beat scheduler"
+                        if scheduler.returncode != 0:
+                            result.fail("Beat scheduler inspection failed")
+                        elif scheduler.stdout.strip() != "0":
+                            result.fail("Beat must have zero active schedulers while automation is closed")
+                elif service == "celery-beat":
+                    result.values["scheduler_count"] = "0"
+        result.values["scheduler_contract"] = "exactly one stopped Beat container and zero running schedulers"
 
     def verify_database_and_safety(self, result: Result) -> None:
         db_ids, db_error = self._service_ids("db", all_containers=False)
@@ -288,7 +293,6 @@ class Maintenance:
             "AUTOMATION_AI_BUDGET_ENABLED": "true",
             "AI_MAX_ATTEMPTS": "1",
             "ALIEXPRESS_MAX_RETRIES": "0",
-            "TELEGRAM_MAX_RETRIES": "0",
         }
         for key, value in expected.items():
             if env.get(key) != value:

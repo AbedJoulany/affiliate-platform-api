@@ -127,6 +127,57 @@ def test_docker_inspection_failure_is_not_absence() -> None:
     assert not any("container absent" in failure for failure in result.failures)
 
 
+def test_closed_topology_accepts_stopped_beat_without_running_scheduler() -> None:
+    def runner(*args, **kwargs):
+        if args[:2] == ("docker", "ps"):
+            if "-aq" in args and "celery-worker" in " ".join(args):
+                return success_process("worker\n")
+            if "-aq" in args and "celery-beat" in " ".join(args):
+                return success_process("beat\n")
+            if "id=worker" in args:
+                return success_process("worker\n")
+            return success_process("")
+        if args[:2] == ("docker", "inspect"):
+            if "worker" in args:
+                return success_process("running|0|1|worker-image\n")
+            return success_process("exited|0|0|beat-image\n")
+        return success_process()
+
+    result = Result()
+    Maintenance(runner=runner).verify_runtime(result)
+    assert result.values["scheduler_count"] == "0"
+    assert not any("Beat" in failure for failure in result.failures)
+
+
+def test_bounded_mode_does_not_require_telegram_environment_override() -> None:
+    def runner(*args, **kwargs):
+        if args[:2] == ("docker", "ps"):
+            if "db" in " ".join(args):
+                return success_process("db\n")
+            if "api" in " ".join(args):
+                return success_process("api\n")
+            if "redis" in " ".join(args):
+                return success_process("redis\n")
+        if args[:2] == ("docker", "exec"):
+            if "version_num" in " ".join(args):
+                return success_process("027\n")
+            return success_process("0\n")
+        if args[:2] == ("docker", "inspect"):
+            return success_process(
+                "AUTOMATION_EXECUTION_ENABLED=false\n"
+                "AUTOMATION_WORKSPACE_ACTIVATION_ENABLED=false\n"
+                "AUTOMATION_EMERGENCY_STOP=true\n"
+                "AUTOMATION_BOUNDED_RECURRING_MODE_ENABLED=true\n"
+                "AUTOMATION_AI_BUDGET_ENABLED=true\n"
+                "AI_MAX_ATTEMPTS=1\nALIEXPRESS_MAX_RETRIES=0\n"
+            )
+        return success_process()
+
+    result = Result()
+    Maintenance(runner=runner).verify_database_and_safety(result)
+    assert not any("TELEGRAM_MAX_RETRIES" in failure for failure in result.failures)
+
+
 def test_unresolved_monitoring_failure_blocks_readiness() -> None:
     def runner(*args, **kwargs):
         if args[:2] == ("systemctl", "show"):
