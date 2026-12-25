@@ -110,6 +110,24 @@ class RecurringInstallerControlFlowTests(unittest.TestCase):
             self.assertIn(marker, text)
         self.assertNotIn("50abd93408c4ba040f2485991eab4c9eaadf49be", text)
 
+    def test_protected_deployment_accepts_stopped_beat_container(self):
+        path = Path(__file__).parents[1] / "ops" / "direct-final-deployment.sh"
+        text = path.read_text()
+        self.assertIn("sid_any(){", text)
+        self.assertIn('ps -aq --no-trunc', text)
+        self.assertIn("BEAT=$(sid_any celery-beat)", text)
+        self.assertIn('if [[ "$role" = celery-beat ]]; then cid=$(sid_any "$role")', text)
+        self.assertIn('gate "$BEAT" AUTOMATION_EXECUTION_ENABLED false', text)
+
+    def test_protected_deployment_starts_beat_only_after_api_readiness(self):
+        path = Path(__file__).parents[1] / "ops" / "direct-final-deployment.sh"
+        text = path.read_text()
+        readiness = text.index('wait_http http://127.0.0.1:8000/ready')
+        beat_start = text.index(
+            'up -d --no-deps --no-build --pull never --force-recreate celery-beat'
+        )
+        self.assertLess(readiness, beat_start)
+
     def test_success_requires_terminal_verification_and_cleanup(self):
         x = InstallerControlFlow()
         self.assertTrue(x.install())
