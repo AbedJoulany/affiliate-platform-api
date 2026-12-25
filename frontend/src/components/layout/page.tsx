@@ -10,6 +10,8 @@ export function PageContainer({
 }) {
   return (
     <main
+      id="main-content"
+      tabIndex={-1}
       className={cn(
         "mx-auto min-w-0 w-full overflow-x-hidden p-4 sm:p-6 lg:p-8",
         wide ? "max-w-none" : "max-w-7xl",
@@ -35,7 +37,11 @@ export function PageHeader({
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{description}</p>
       </div>
-      {actions && <div className="flex items-center gap-2">{actions}</div>}
+      {actions && (
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+          {actions}
+        </div>
+      )}
     </header>
   );
 }

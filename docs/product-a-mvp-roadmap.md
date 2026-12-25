@@ -4,8 +4,10 @@ This document is the Product A feature roadmap and acceptance-history reference;
 it is not the current runtime-status authority. Use
 [`PROJECT_STATUS.md`](PROJECT_STATUS.md) for current status and
 [`OPERATIONS.md`](OPERATIONS.md) for operational procedures. Current repository
-source baseline: `af728a17086d28ee68c2b0b35bdb6c8bf383b9cf`; last accepted
-production deployment: `50abd93408c4ba040f2485991eab4c9eaadf49be`.
+integration source baseline: `5ba5cd66692e421b20a2cf6d6bb1a5f8f2c330f1`; current
+development candidate: `63cca7de5ef769857ebffa21af9385413451923c`; source
+Alembic head `028`; last accepted production deployment:
+`50abd93408c4ba040f2485991eab4c9eaadf49be`.
 
 > **19 December 2026 · [Closed deployment evidence](2026-12-19-closed-deployment.md)**
 > All six services passed on affiliate-server. The deployed backend is
@@ -47,7 +49,7 @@ production deployment: `50abd93408c4ba040f2485991eab4c9eaadf49be`.
 - **Roadmap Phase 9B.5:** implemented and merged through PRs #32–#37; accepted evidence-scope limitations remain documented.
 - **Roadmap Phase 10:** implemented and merged through PRs #39–#41; process-local telemetry and unavailable scheduler/discovery metrics remain documented limitations.
 - **Roadmap Phase 11:** controlled non-live and provider validation, deployment readiness, recovery rehearsal, and supervised-local deployment hardening are accepted; this is not public production or unattended activation.
-- **Roadmap Phase 12.1B:** responsive Products and Queue work is merged through PR #47. Phase 12.1C.2 Import First contextual workflow is merged through PR #48; mocked connected validation passed, while mobile/accessibility/visual evidence remains deferred.
+- **Roadmap Phase 12.1B:** responsive Products and Queue work is merged through PR #47. Phase 12.1C.2 Import First contextual workflow is merged through PR #48; shared shell accessibility and responsive closeout improvements are implemented on the current feature branch, while connected visual evidence remains deferred.
 - **Roadmap Phases 6C, 7C, 12.1D, 12.1E, 12.2–12.6, 13, and 14:** proposed or deferred as described below; none authorizes activation by itself.
 - A merged PR and green mocked CI do **not** substitute for a live provider test.
 
@@ -84,7 +86,7 @@ production deployment: `50abd93408c4ba040f2485991eab4c9eaadf49be`.
 | Phase 11.5 Supervised local MVP | Validated for supervised operation | Approved main deployed to the supervised profile; no public deployment, workers, Beat, or unattended activation |
 | Phase 12.1B Responsive Products & Queue | Implemented & merged | PR #47; desktop/mobile responsive cards, overflow protections, and regression coverage |
 | Phase 12.1C.2 Import First contextual workflow | Implemented & merged | PR #48; explicit import, authoritative product-ID navigation, affiliate URL preservation, and destination readiness |
-| Phase 12.1E Accessibility & visual closeout | Deferred | Mobile connected workflow, RTL, keyboard/focus, accessibility, overflow, screenshots, and normal-length URL evidence remain required |
+| Phase 12.1E Accessibility & visual closeout | In progress | Shared shell now has skip navigation, active-page semantics, mobile-menu focus restoration, menu/dialog roles, visible focus, reduced-motion support, and responsive page-header actions; connected mobile/RTL screenshots and broader workflow evidence remain required |
 | Phase 0 live Telegram verification | Partially verified | Manual publish, image/link delivery, and scheduling verified; failure/retry pending |
 | PR #11 CI | Passed | Backend, frontend, and E2E checks completed successfully |
 | PR #12 documentation synchronization | Completed | Documentation-only roadmap synchronization |
@@ -1672,11 +1674,14 @@ do not add activation controls or duplicate Operations functionality.
 
 ## 12.1E — Accessibility and visual closeout
 
-**Status:** Deferred acceptance work. Required evidence is a mobile connected
-workflow, RTL rendering, keyboard navigation, visible focus, accessible names,
-responsive overflow checks, successful screenshots, and a separate normal-length
-affiliate URL scenario. These are validation requirements, not permission to
-change backend safety semantics.
+**Status:** In progress. The shared frontend foundation now provides skip
+navigation, visible focus styling, reduced-motion support, active navigation
+semantics, keyboard-close behavior with focus restoration for the mobile menu
+and drawers, menu/dialog semantics, and responsive page-header action layout.
+This increment changes no backend contracts or safety controls. A connected
+mobile workflow, RTL screenshots, broader keyboard traversal, responsive
+overflow checks, and a separate normal-length affiliate URL scenario remain
+required for acceptance.
 
 ## 12.2 — Product discovery and selection
 

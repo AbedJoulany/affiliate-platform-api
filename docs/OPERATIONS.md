@@ -35,9 +35,11 @@ discovery, AI generation, queueing, or publishing.
 The accepted server is the headless Ubuntu 24.04 LTS host affiliate-server.
 Application services are loopback-bound and accessed through SSH tunneling.
 
-- Current repository source baseline: `af728a17086d28ee68c2b0b35bdb6c8bf383b9cf`.
-  This is not a production deployment claim. The last accepted production
-  deployment remains `50abd93408c4ba040f2485991eab4c9eaadf49be`.
+- Current integration source baseline: `5ba5cd66692e421b20a2cf6d6bb1a5f8f2c330f1`.
+  The current development candidate is
+  `63cca7de5ef769857ebffa21af9385413451923c`. Neither is a production
+  deployment claim. The last accepted production deployment remains
+  `50abd93408c4ba040f2485991eab4c9eaadf49be`.
 - Development checkout: /home/abedallahj/projects/affiliate-platform-api-dev-v1.0.0.
 - Development reference: v1.0.0-mvp at
   e3b8bcdf36aef4d94f5446be161851a0198520c5.
