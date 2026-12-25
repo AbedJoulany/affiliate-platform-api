@@ -1,14 +1,33 @@
 # Affiliate Platform API — Project Overview & Current Status
 
 **Document version:** 1.0
-**Status date:** 2026-12-23
+**Status date:** 2026-12-25
 **Classification:** Authoritative project overview and status baseline
+
+**Current source baseline:** `af728a17086d28ee68c2b0b35bdb6c8bf383b9cf`
+(`main` and the local `origin/main` reference). This is not a production
+deployment claim. The last accepted production deployment remains
+`50abd93408c4ba040f2485991eab4c9eaadf49be`.
 
 This document is the authoritative concise status record for Product A. It
 consolidates the accepted historical deployment, monitoring, backup/recovery,
 release, and H11 records without replacing those records. Evidence dated before
 2026-12-23 is identified as historical; this document does not refresh
 production observations.
+
+## Documentation authority
+
+`README.md` provides navigation. This file is the single current status
+authority. `OPERATIONS.md` is the operational-procedure authority;
+`PROJECT_AUDIT.md` records findings and cleanup stages;
+`12-current-state-and-automation-roadmap.md` records automation dependencies;
+and `product-a-mvp-roadmap.md` records Product A feature scope and acceptance
+history. Dated reports, records, planning documents, and archives preserve
+historical evidence or proposals and do not override this status.
+
+Use these evidence labels consistently: `IMPLEMENTED`, `CI VERIFIED`,
+`CONTROLLED VERIFIED`, `PREVIOUSLY ACCEPTED`, `UNVERIFIED`, `DEVELOPMENT
+REQUIRED`, `PROPOSED`, and `DEFERRED`.
 
 > **23 December 2026 · O1.5 acceptance**
 > Owner-authenticated direct recurring preparation completed with exit code `0`.
@@ -264,11 +283,11 @@ deactivation workflow remains an open verification item.
 
 The owner has approved the following direction:
 
-- Pause feature development temporarily and preserve the existing MVP.
+- Preserve the existing MVP while completing only explicitly approved work.
 - Maintain strict production/development separation.
 - Start and stop automation manually.
-- Do not develop time-limited pilot functionality or automatic two-day or
-  seven-day expiration.
+- Do not implement the proposed two-day pilot until publication limits, slot
+  semantics, expiry, closeout, and acceptance criteria are explicitly approved.
 - Document the project before cleanup, then review and simplify the structure.
 - Remove unnecessary elements only after dependency analysis and explicit
   approval.
@@ -293,6 +312,32 @@ remains pending and is not completed.
 - Plan future product and UI/UX development collaboratively.
 
 None of these items is implemented or re-verified by this task.
+
+## L.1 Prioritized backlog
+
+The backlog is managed in GitHub under the Product A project when project
+access is available. Existing issues must be reused before creating a new one.
+Until Project access is available, the repository issue list is the canonical
+backlog fallback; no duplicate task list is maintained in `docs/`.
+
+1. **P0 — Project organization:** keep this authority map, reconcile duplicate
+   authorization issues, and maintain one approved backlog.
+2. **P0 — Development and deployment simplification:** reduce duplicated
+   deployment entry points only after dependency review; preserve explicit
+   migrations, one Worker/Beat, rollback, and fail-closed gates.
+3. **P0 — Automation pilot safety:** define publication limits, slot/run
+   semantics, expiry, closeout, and acceptance criteria before implementation.
+4. **P0 — H12 activation readiness:** close current backup, quota/billing,
+   monitoring, runtime, and privileged-control evidence gaps. Activation remains
+   owner-controlled and disabled.
+5. **P1 — UI/UX and accessibility:** complete Phase 12.1E mobile, RTL,
+   keyboard/focus, accessibility, overflow, and visual evidence.
+6. **P2 — Product discovery and content:** improve only from demonstrated user
+   evidence; preserve deterministic recommendations and shared AI/Queue paths.
+7. **P2 — Analytics and affiliate attribution:** decide Product A attribution
+   requirements before implementing any revenue or click-tracking scope.
+8. **P3 — Future integrations:** defer OAuth and additional networks until the
+   manual Product A workflow and safety evidence justify expansion.
 
 ## M. Next documentation stages
 

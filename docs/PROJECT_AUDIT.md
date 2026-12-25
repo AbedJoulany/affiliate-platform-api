@@ -474,6 +474,24 @@ this document.
 
 ## 8. Proposed documentation structure
 
+The permanent ownership map is:
+
+| Document | Permanent purpose | Authority |
+| --- | --- | --- |
+| `AGENTS.md` | Codex workflow, safety boundaries, and approval gates | Development policy |
+| `README.md` | Repository entry point and navigation | Navigation |
+| `PROJECT_STATUS.md` | Current implementation, evidence, blockers, and next task | Current status |
+| `OPERATIONS.md` | Supported operational procedures and production boundary | Operations |
+| `PROJECT_AUDIT.md` | Findings, cleanup stages, and evidence limitations | Audit/cleanup |
+| `12-current-state-and-automation-roadmap.md` | Automation dependencies and acceptance detail | Roadmap detail |
+| `product-a-mvp-roadmap.md` | Product A feature scope and historical acceptance record | Product roadmap |
+
+No other document may claim current status or production readiness without
+linking back to `PROJECT_STATUS.md` and preserving the evidence vocabulary.
+The intended GitHub Project is **Affiliate Platform — Product A**. If Project
+API access is unavailable, GitHub issues are the canonical backlog fallback;
+do not create a second project-management source inside the repository.
+
 Retain the existing files while progressively making the hierarchy clearer:
 
 1. PROJECT_STATUS.md — current authoritative overview and status.

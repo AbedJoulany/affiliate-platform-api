@@ -2,8 +2,12 @@
 
 **Status:** historical implementation tracker reconciled with the current
 project status.
-**Current source baseline:** `50abd93408c4ba040f2485991eab4c9eaadf49be` (`origin/main`)
+**Current source baseline:** `af728a17086d28ee68c2b0b35bdb6c8bf383b9cf` (`main` and local `origin/main`)
 **Current source migration head:** `027`
+
+This is roadmap detail, not current runtime authority. Use
+[`PROJECT_STATUS.md`](./PROJECT_STATUS.md) for the current status and
+[`OPERATIONS.md`](./OPERATIONS.md) for operational procedures.
 
 Completed Phase A–E and Product A milestones remain recorded in git history and
 the Product A roadmap. The active roadmap is now the three-phase automation

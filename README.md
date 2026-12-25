@@ -19,8 +19,10 @@ Product A is a single-operator Affiliate Marketing Assistant MVP with a FastAPI 
 Full project documentation lives in [`docs/`](./docs/):
 
 Start with the [current project status](./docs/PROJECT_STATUS.md). It is the
-session handoff document for the verified baseline, accepted evidence, confirmed
-blockers, and next authorized task.
+single current status authority for the verified source baseline, accepted
+evidence, confirmed blockers, and next task. The current source revision is
+always verified against `main` and `origin/main`; production identity is tracked
+separately.
 
 Use the [Server & Operations Guide](./docs/OPERATIONS.md) for routine access,
 monitoring, shutdown, recovery, and the current automation boundary. Use the
@@ -40,9 +42,26 @@ and approved cleanup stages. Historical documents are retained under
 | [08-implementation-roadmap.md](./docs/08-implementation-roadmap.md) | Feature checklist & roadmap |
 | [09-cursor-prompts.md](./docs/09-cursor-prompts.md) | AI development prompts |
 | [10-production-readiness.md](./docs/10-production-readiness.md) | Release & security runbook |
-| [PROJECT_STATUS.md](./docs/PROJECT_STATUS.md) | Current status, blockers, and next task |
+| [PROJECT_STATUS.md](./docs/PROJECT_STATUS.md) | Single current status authority |
 | [12-current-state-and-automation-roadmap.md](./docs/12-current-state-and-automation-roadmap.md) | Current state and controlled-automation dependencies |
 | [product-a-mvp-roadmap.md](./docs/product-a-mvp-roadmap.md) | Canonical Product A roadmap and acceptance gates |
+
+### Evidence and ownership
+
+`PROJECT_STATUS.md` and `OPERATIONS.md` are the only current authorities.
+Implementation, CI, controlled validation, previously accepted deployment
+evidence, and unverified production observations are kept distinct. Dated
+reports and archived/planning documents are historical evidence or proposals.
+Routine approved development may proceed on a feature branch; merging, live
+provider calls, production access, automation activation, credentials, billing,
+and new product scope remain owner-approval gates.
+
+The intended centralized board is **Affiliate Platform — Product A**. During
+this phase, GitHub Projects was not available through the operational MCP and
+the local GitHub CLI credential was not usable, so the GitHub issue backlog is
+the canonical project-management fallback. The board should reuse these issues
+when Project access is restored; do not create a parallel task list in the
+repository.
 
 ## Architecture
 
