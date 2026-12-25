@@ -47,6 +47,7 @@ class AutomationAIBudgetPlan:
     global_daily_requests: int
     workspace_daily_tokens: int
     global_daily_tokens: int
+    pilot_estimated_budget: bool = False
 
     @property
     def reservation_tokens(self) -> int:
@@ -100,6 +101,7 @@ class AutomationAIBudgetService:
             global_daily_requests=settings.automation_ai_global_daily_request_limit,
             workspace_daily_tokens=settings.automation_ai_workspace_daily_token_limit,
             global_daily_tokens=settings.automation_ai_global_daily_token_limit,
+            pilot_estimated_budget=max_total_tokens is not None,
         )
 
     async def reserve(
@@ -141,18 +143,19 @@ class AutomationAIBudgetService:
         workspace_count, workspace_tokens = await self._usage_for_workspace_day(
             workspace_id, workspace_day
         )
-        overrun_exists = await self.session.scalar(
-            select(AutomationAIUsageReservation.id)
-            .where(
-                AutomationAIUsageReservation.status != "released",
-                AutomationAIUsageReservation.actual_total_tokens
-                > AutomationAIUsageReservation.reserved_tokens,
+        if plan.pilot_estimated_budget:
+            overrun_exists = await self.session.scalar(
+                select(AutomationAIUsageReservation.id)
+                .where(
+                    AutomationAIUsageReservation.status != "released",
+                    AutomationAIUsageReservation.actual_total_tokens
+                    > AutomationAIUsageReservation.reserved_tokens,
+                )
+                .limit(1)
             )
-            .limit(1)
-        )
-        if overrun_exists is not None:
-            await self.session.rollback()
-            raise AutomationAIBudgetExhausted("ai_estimated_budget_exceeded")
+            if overrun_exists is not None:
+                await self.session.rollback()
+                raise AutomationAIBudgetExhausted("ai_estimated_budget_exceeded")
         if (
             global_count + 1 > plan.global_daily_requests
             or workspace_count + 1 > plan.workspace_daily_requests
