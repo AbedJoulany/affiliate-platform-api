@@ -19,6 +19,7 @@ import { useActiveWorkspaceId } from "@/lib/workspace";
 import {
   useAutomationAuditEvents,
   useAutomationBudgetSummary,
+  useAutomationPilot,
   useAutomationReservation,
   useAutomationRun,
   useAutomationReservations,
@@ -36,6 +37,7 @@ import type {
   AutomationRun,
   ReservationStatus,
 } from "../types/operations";
+import { PilotStatusCard } from "./PilotStatusCard";
 
 type Tab = "summary" | "runs" | "reservations" | "audit";
 
@@ -108,8 +110,10 @@ function UsageCard({ title, usage }: { title: string; usage: { requests: number;
 }
 
 function BudgetSummary({ data }: { data: AutomationBudgetSummary }) {
+  const pilot = useAutomationPilot();
   return (
     <div className="space-y-5">
+      <PilotStatusCard pilot={pilot.data} loading={pilot.isPending} error={pilot.isError} />
       <TelegramAttemptsCard />
       <Card className="border-amber-500/40 bg-amber-500/5" role="status">
         <div className="flex items-start gap-3">

@@ -17,7 +17,7 @@ from app.core.enums import (
 from app.models.product import Product
 from app.repositories.product import ProductRepository
 from app.schemas.ai_content import GenerateContentResponse
-from app.services.exceptions import NotFoundError
+from app.services.exceptions import AIProviderError, NotFoundError
 
 
 class AIContentService:
@@ -86,6 +86,7 @@ class AIContentService:
         language: ContentLanguage,
         length: ContentLength,
         max_output_tokens: int,
+        max_total_tokens: int | None = None,
     ) -> tuple[GenerateContentResponse, ProviderUsage]:
         """Internal automation-only path; public/manual schemas remain unchanged."""
         context = ProductContext.from_product(product)
@@ -98,6 +99,16 @@ class AIContentService:
             length=length,
             instruction_modifiers=[],
         )
+        if max_total_tokens is not None:
+            # Conservative pre-submission guard. Provider usage is still
+            # settled afterward, but a pilot request is never sent when the
+            # prompt estimate alone would exceed its 6,000-token envelope.
+            estimated_input_tokens = (len(prompt) + 255) // 2
+            if estimated_input_tokens + max_output_tokens > max_total_tokens:
+                raise AIProviderError(
+                    "Pilot AI input estimate exceeds the total token limit",
+                    category="ai_pilot_input_token_limit_exceeded",
+                )
         generated = await ai_provider.generate_content_with_usage(
             prompt,
             max_output_tokens=max_output_tokens,

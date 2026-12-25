@@ -53,6 +53,7 @@ const reservation = {
 
 vi.mock("../hooks/useAutomationOperations", () => ({
   useAutomationBudgetSummary: () => ({ data: budget, isPending: false, isError: false, refetch: vi.fn() }),
+  useAutomationPilot: () => ({ data: undefined, isPending: false, isError: false, refetch: vi.fn() }),
   useAutomationRuns: () => ({ data: { items: [], page: 1, page_size: 25, total: 0 }, isPending: false, isError: false, refetch: vi.fn() }),
   useAutomationRun: () => ({ data: undefined, isPending: false, isError: false }),
   useAutomationReservations: () => ({ data: { items: [reservation], page: 1, page_size: 25, total: 1 }, isPending: false, isError: false, refetch: vi.fn() }),

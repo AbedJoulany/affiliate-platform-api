@@ -1710,10 +1710,18 @@ separate maintenance items.
 ## 12.6 — Controlled automation readiness
 
 **Status:** Not activated. The dispatcher, worker tasks, AI budget admission,
-run leases, stale recovery, Queue reuse, and emergency-stop boundary exist, but
-`WORKSPACE_ACTIVATION_IMPLEMENTED = False`, the Redis latch remains closed, and
-unresolved Telegram attempts have no operator-resolution workflow. Activation
-requires a separately approved implementation and controlled rollout.
+run leases, stale recovery, Queue reuse, operator-resolution workflow, and
+emergency-stop boundary exist. Migration `028` adds the owner-approved
+two-day pilot contract with six durable slots and bounded reservations, but
+`WORKSPACE_ACTIVATION_IMPLEMENTED = False`, the Redis latch remains closed,
+and no pilot activation has occurred. Production activation requires a
+separately approved controlled rollout and evidence.
+
+The Operations page now exposes the pilot contract read-only, including its
+six slots, lifecycle, capacity reservations, expiry, and closeout reason. The
+server keeps pilot dispatch fail-closed until hard combined AI token
+enforcement is independently available; current Gemini usage metadata and
+output limits do not establish that guarantee.
 
 ---
 

@@ -14,6 +14,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -23,6 +24,7 @@ from app.core.model_mixins import TimestampMixin, UUIDPrimaryKeyMixin
 
 if TYPE_CHECKING:
     from app.models.automation_evidence import AutomationDiscoveryEvidence
+    from app.models.automation_pilot import AutomationPilotSlot
     from app.models.automation_policy import AutomationPolicy
     from app.models.queue import QueueItem
     from app.models.workspace import Workspace
@@ -33,10 +35,20 @@ class AutomationRun(Base, UUIDPrimaryKeyMixin, TimestampMixin):
 
     __tablename__ = "automation_runs"
     __table_args__ = (
+        Index(
+            "uq_automation_runs_nonpilot_workspace_policy_local_date",
+            "workspace_id",
+            "policy_id",
+            "local_date",
+            unique=True,
+            postgresql_where=text("pilot_slot_id IS NULL"),
+            sqlite_where=text("pilot_slot_id IS NULL"),
+        ),
         UniqueConstraint(
             "workspace_id",
             "policy_id",
             "local_date",
+            "pilot_slot_id",
             name="uq_automation_runs_workspace_policy_local_date",
         ),
         CheckConstraint("policy_revision > 0", name="ck_automation_runs_revision_positive"),
@@ -80,6 +92,12 @@ class AutomationRun(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     skipped_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     failed_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     bounded_mode: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    pilot_mode: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    pilot_slot_id: Mapped[UUID | None] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("automation_pilot_slots.id", ondelete="RESTRICT"),
+        nullable=True,
+    )
     discovery_request_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     error_category: Mapped[str | None] = mapped_column(String(100), nullable=True)
     error_summary: Mapped[str | None] = mapped_column(String(500), nullable=True)
@@ -90,9 +108,12 @@ class AutomationRun(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         back_populates="run", cascade="all, delete-orphan"
     )
     discovery_evidence: Mapped["AutomationDiscoveryEvidence | None"] = relationship(
-        "AutomationDiscoveryEvidence", back_populates="run", uselist=False,
-        cascade="all, delete-orphan"
+        "AutomationDiscoveryEvidence",
+        back_populates="run",
+        uselist=False,
+        cascade="all, delete-orphan",
     )
+    pilot_slot: Mapped["AutomationPilotSlot | None"] = relationship("AutomationPilotSlot")
 
 
 class AutomationRunItem(Base, UUIDPrimaryKeyMixin, TimestampMixin):
@@ -110,9 +131,7 @@ class AutomationRunItem(Base, UUIDPrimaryKeyMixin, TimestampMixin):
             "generation_state IN ('not_started', 'started', 'succeeded', 'failed', 'uncertain')",
             name="ck_automation_run_items_generation_state",
         ),
-        CheckConstraint(
-            "selection_rank > 0", name="ck_automation_run_items_rank_positive"
-        ),
+        CheckConstraint("selection_rank > 0", name="ck_automation_run_items_rank_positive"),
         Index("ix_automation_run_items_run_id", "run_id"),
     )
 
@@ -130,9 +149,7 @@ class AutomationRunItem(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     selection_metrics: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     selected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     status: Mapped[str] = mapped_column(String(24), default="selected", nullable=False)
-    generation_state: Mapped[str] = mapped_column(
-        String(16), default="not_started", nullable=False
-    )
+    generation_state: Mapped[str] = mapped_column(String(16), default="not_started", nullable=False)
     generation_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     generation_completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     generated_content: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -147,6 +164,4 @@ class AutomationRunItem(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     failure_summary: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
     run: Mapped["AutomationRun"] = relationship(back_populates="items")
-    queue_item: Mapped["QueueItem | None"] = relationship(
-        "QueueItem", foreign_keys=[queue_item_id]
-    )
+    queue_item: Mapped["QueueItem | None"] = relationship("QueueItem", foreign_keys=[queue_item_id])

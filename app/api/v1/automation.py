@@ -16,6 +16,7 @@ from app.schemas.automation_operations import (
     AutomationAuditEventListResponse,
     AutomationAuditEventQuery,
     AutomationBudgetSummary,
+    AutomationPilotRead,
     AutomationReservationActionRequest,
     AutomationReservationListResponse,
     AutomationReservationQuery,
@@ -117,6 +118,15 @@ async def list_automation_runs(
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     return await AutomationOperationsService(db).list_runs(current_user, workspace_id, query)
+
+
+@router.get("/pilot", response_model=AutomationPilotRead)
+async def get_automation_pilot(
+    current_user: CurrentUser,
+    workspace_id: HttpWorkspaceId,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> AutomationPilotRead:
+    return await AutomationOperationsService(db).get_latest_pilot(current_user, workspace_id)
 
 
 @router.get("/runs/{run_id}", response_model=AutomationRunDetailResponse)

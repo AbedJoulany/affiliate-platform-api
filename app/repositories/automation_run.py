@@ -25,6 +25,8 @@ class AutomationRunRepository:
         lease_expires_at: datetime,
         initial_status: str = "claimed",
         bounded_mode: bool = False,
+        pilot_mode: bool = False,
+        pilot_slot_id: UUID | None = None,
     ) -> AutomationRun | None:
         """Atomically reserve one logical workspace/policy/local-day run."""
         values = {
@@ -39,6 +41,8 @@ class AutomationRunRepository:
             "lease_expires_at": lease_expires_at,
             "heartbeat_at": datetime.now(UTC),
             "bounded_mode": bounded_mode,
+            "pilot_mode": pilot_mode,
+            "pilot_slot_id": pilot_slot_id,
             "discovery_request_count": 0,
         }
         dialect = self.session.get_bind().dialect.name
@@ -48,13 +52,15 @@ class AutomationRunRepository:
             statement = sqlite_insert(AutomationRun).values(**values)
         else:
             raise RuntimeError("Durable automation claims require PostgreSQL or SQLite")
-        statement = statement.on_conflict_do_nothing(
-            index_elements=[
-                AutomationRun.workspace_id,
-                AutomationRun.policy_id,
-                AutomationRun.local_date,
-            ]
-        ).returning(AutomationRun.id)
+        conflict_columns = (
+            [AutomationRun.pilot_slot_id]
+            if pilot_slot_id is not None
+            else [AutomationRun.workspace_id, AutomationRun.policy_id, AutomationRun.local_date]
+        )
+        conflict_kwargs = {"index_elements": conflict_columns}
+        if pilot_slot_id is None:
+            conflict_kwargs["index_where"] = AutomationRun.pilot_slot_id.is_(None)
+        statement = statement.on_conflict_do_nothing(**conflict_kwargs).returning(AutomationRun.id)
         claimed_id = (await self.session.execute(statement)).scalar_one_or_none()
         if claimed_id is None:
             return None
@@ -91,9 +97,7 @@ class AutomationRunRepository:
         else:
             conditions.append(AutomationRun.lease_expires_at <= now)
         result = await self.session.execute(
-            update(AutomationRun)
-            .where(*conditions)
-            .values(**values)
+            update(AutomationRun).where(*conditions).values(**values)
         )
         return result.rowcount == 1
 
@@ -135,10 +139,7 @@ class AutomationRunRepository:
                 now,
             )
         result = await self.session.execute(
-            update(AutomationRun)
-            .where(*conditions)
-            .values(**values)
-            .returning(AutomationRun.id)
+            update(AutomationRun).where(*conditions).values(**values).returning(AutomationRun.id)
         )
         started_id = result.scalar_one_or_none()
         if started_id is None:

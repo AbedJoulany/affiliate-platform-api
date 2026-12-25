@@ -7,6 +7,8 @@ from app.core.workspace import WORKSPACE_ID_HEADER
 from app.models.automation_ai_usage import AutomationAIUsageReservation
 from app.models.automation_policy import AutomationPolicy
 from app.models.automation_run import AutomationRun, AutomationRunItem
+from app.models.channel import TelegramChannel
+from app.services.automation_pilot import AutomationPilotService
 from tests.conftest import SessionLocal
 from tests.test_api_endpoints import (
     API_PREFIX,
@@ -18,6 +20,25 @@ from tests.test_api_endpoints import (
 RUNS = f"{API_PREFIX}/automation/runs"
 RESERVATIONS = f"{API_PREFIX}/automation/ai-reservations"
 SUMMARY = f"{API_PREFIX}/automation/ai-budget/summary"
+PILOT = f"{API_PREFIX}/automation/pilot"
+
+
+async def _seed_pilot(workspace_id: str) -> None:
+    async with SessionLocal() as session:
+        policy = AutomationPolicy(workspace_id=UUID(workspace_id))
+        channel = TelegramChannel(
+            workspace_id=UUID(workspace_id), telegram_channel_id=f"pilot-{uuid4().hex}"
+        )
+        session.add_all([policy, channel])
+        await session.flush()
+        await AutomationPilotService(session).create(
+            workspace_id=UUID(workspace_id),
+            policy_id=policy.id,
+            telegram_channel_id=channel.id,
+            start_date=datetime(2027, 1, 4, tzinfo=UTC).date(),
+            end_date=datetime(2027, 1, 5, tzinfo=UTC).date(),
+        )
+        await session.commit()
 
 
 async def _seed_run_and_reservation(workspace_id: str, *, count: int = 1) -> UUID:
@@ -121,7 +142,7 @@ async def _seed_all_reservation_states(workspace_id: str) -> None:
 
 @pytest.mark.asyncio
 async def test_automation_operations_require_authentication(client):
-    for path in (RUNS, RESERVATIONS, SUMMARY):
+    for path in (RUNS, RESERVATIONS, SUMMARY, PILOT):
         response = await client.get(path)
         assert response.status_code == 401
 
@@ -167,6 +188,46 @@ async def test_global_admin_must_explicitly_select_existing_workspace(client):
         },
     )
     assert response.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_pilot_endpoint_enforces_owner_admin_and_workspace_isolation(client):
+    _, owner_token = await register_and_login(client)
+    owner_headers = await workspace_auth_headers(owner_token)
+    workspace_id = owner_headers[WORKSPACE_ID_HEADER]
+    await _seed_pilot(workspace_id)
+
+    owner_response = await client.get(PILOT, headers=owner_headers)
+    assert owner_response.status_code == 200
+    assert owner_response.json()["timezone"] == "Asia/Jerusalem"
+    assert len(owner_response.json()["slots"]) == 6
+    assert owner_response.json()["accounting"]["confirmed_publications"] == 0
+
+    _, member_token = await register_and_login(client)
+    await add_workspace_member(member_token, workspace_id)
+    member_response = await client.get(
+        PILOT,
+        headers={"Authorization": f"Bearer {member_token}", WORKSPACE_ID_HEADER: workspace_id},
+    )
+    assert member_response.status_code == 403
+
+    _, admin_token = await register_and_login(client, role="admin")
+    admin_response = await client.get(
+        PILOT,
+        headers={"Authorization": f"Bearer {admin_token}", WORKSPACE_ID_HEADER: workspace_id},
+    )
+    assert admin_response.status_code == 200
+
+    _, other_token = await register_and_login(client)
+    cross_workspace = await client.get(
+        PILOT,
+        headers={
+            "Authorization": f"Bearer {other_token}",
+            WORKSPACE_ID_HEADER: workspace_id,
+        },
+    )
+    assert cross_workspace.status_code == 403
+    assert "pilot-a" not in cross_workspace.text
 
 
 @pytest.mark.asyncio

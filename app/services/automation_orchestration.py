@@ -17,6 +17,7 @@ from app.core.config import get_settings
 from app.core.enums import ProductStatus
 from app.models.automation_activation import WorkspaceAutomationActivation
 from app.models.automation_evidence import AutomationDiscoveryEvidence
+from app.models.automation_pilot import AutomationPilotSlot
 from app.models.automation_policy import AutomationPolicy
 from app.models.automation_run import AutomationRun, AutomationRunItem
 from app.repositories.automation_policy import AutomationPolicyRepository
@@ -35,6 +36,7 @@ from app.services.automation_execution_gate import (
     automation_execution_available,
     automation_execution_permitted,
 )
+from app.services.automation_pilot import AutomationPilotService
 from app.services.automation_queue import AutomationQueueService
 from app.services.automation_scheduling import SchedulingError, resolve_local_time, resolve_timezone
 from app.services.exceptions import ServiceError
@@ -96,7 +98,74 @@ class AutomationOrchestrationService:
         # This is deliberately before any repository access or transaction.
         if not await automation_execution_permitted(automation_execution_available()):
             return {"status": "disabled", "claimed": 0, "missed": 0}
-        return await self._dispatch_enabled(now_utc=now_utc or datetime.now(UTC))
+        moment = now_utc or datetime.now(UTC)
+        if getattr(get_settings(), "automation_pilot_mode_enabled", False):
+            return await self._dispatch_pilot(now_utc=moment)
+        return await self._dispatch_enabled(now_utc=moment)
+
+    async def _dispatch_pilot(self, *, now_utc: datetime) -> dict[str, int | str]:
+        settings = get_settings()
+        pilot_id = getattr(settings, "automation_pilot_id", None)
+        if pilot_id is None:
+            return {"status": "pilot_configuration_invalid", "claimed": 0, "missed": 0}
+        if not settings.automation_pilot_ai_hard_enforcement_enabled:
+            return {
+                "status": "pilot_ai_hard_enforcement_unavailable",
+                "claimed": 0,
+                "missed": 0,
+            }
+        # A pilot must fail closed unless every external path is configured for
+        # one request. This check is intentionally separate from the global
+        # execution gate and never changes it.
+        if (
+            settings.aliexpress_max_retries != 0
+            or settings.telegram_max_retries != 0
+            or settings.ai_max_attempts != 1
+        ):
+            return {"status": "pilot_retry_configuration_invalid", "claimed": 0, "missed": 0}
+        pilot_service = AutomationPilotService(self.session)
+        pilot = await pilot_service.get_active(pilot_id, for_update=True)
+        if pilot is None:
+            return {"status": "pilot_inactive", "claimed": 0, "missed": 0}
+        now_utc = now_utc.astimezone(UTC)
+        if await pilot_service.close_expired(pilot, now=now_utc):
+            await self.session.commit()
+            return {"status": "pilot_closed", "claimed": 0, "missed": 0}
+        policy = await self.policies.get_active_for_claim(pilot.workspace_id, pilot.policy_id)
+        if policy is None:
+            await self.session.rollback()
+            return {"status": "pilot_policy_not_authorized", "claimed": 0, "missed": 0}
+        owner = f"pilot-dispatcher:{uuid4()}"
+        slot = await pilot_service.claim_due_slot(
+            pilot.id,
+            now=now_utc,
+            recovery_minutes=settings.automation_bounded_recovery_window_minutes,
+        )
+        if slot is None:
+            await self.session.commit()
+            return {"status": "pilot_idle", "claimed": 0, "missed": 0}
+        run = await self.runs.claim_daily_run(
+            workspace_id=policy.workspace_id,
+            policy_id=policy.id,
+            policy_revision=policy.revision,
+            local_date=slot.local_date,
+            scheduled_for=slot.scheduled_for,
+            lease_owner=owner,
+            lease_expires_at=now_utc + self._lease_duration(),
+            initial_status="claimed",
+            bounded_mode=True,
+            pilot_mode=True,
+            pilot_slot_id=slot.id,
+        )
+        if run is None:
+            slot.status = "failed"
+            slot.closeout_reason = "duplicate_slot_run"
+            slot.completed_at = now_utc
+            await self.session.commit()
+            return {"status": "pilot_duplicate_slot", "claimed": 0, "missed": 0}
+        await self.session.commit()
+        await self.execute_claimed_run(run.id, lease_owner=owner)
+        return {"status": "pilot_dispatched", "claimed": 1, "missed": 0}
 
     async def _dispatch_enabled(self, *, now_utc: datetime) -> dict[str, int | str]:
         now_utc = now_utc.astimezone(UTC)
@@ -115,15 +184,9 @@ class AutomationOrchestrationService:
                 await self.execute_claimed_run(run_id, lease_owner=owner)
         policies = await self.policies.list_enabled(limit=100)
         if settings.automation_bounded_mode_enabled:
-            recurring_mode = getattr(
-                settings, "automation_bounded_recurring_mode_enabled", False
-            )
-            if (
-                not getattr(settings, "automation_bounded_workspace_id", None)
-                or (
-                    not recurring_mode
-                    and not getattr(settings, "automation_bounded_cycle_date", None)
-                )
+            recurring_mode = getattr(settings, "automation_bounded_recurring_mode_enabled", False)
+            if not getattr(settings, "automation_bounded_workspace_id", None) or (
+                not recurring_mode and not getattr(settings, "automation_bounded_cycle_date", None)
             ):
                 return {"status": "bounded_configuration_invalid", "claimed": 0, "missed": 0}
             policies = [
@@ -159,9 +222,7 @@ class AutomationOrchestrationService:
                 continue
             if (
                 settings.automation_bounded_mode_enabled
-                and not getattr(
-                    settings, "automation_bounded_recurring_mode_enabled", False
-                )
+                and not getattr(settings, "automation_bounded_recurring_mode_enabled", False)
                 and local_date != settings.automation_bounded_cycle_date
             ):
                 continue
@@ -225,6 +286,12 @@ class AutomationOrchestrationService:
                 return {"status": "ownership_lost"}
             return {"status": existing.status}
 
+        if run.pilot_mode and run.pilot_slot_id is not None:
+            pilot_slot = await self.session.get(AutomationPilotSlot, run.pilot_slot_id)
+            if pilot_slot is not None:
+                pilot_slot.status = "running"
+                await self.session.flush()
+
         try:
             await self._assert_execution_permitted()
             policy, destination, timezone_name = await self._preflight_for_run(
@@ -264,6 +331,12 @@ class AutomationOrchestrationService:
             current.lease_expires_at = None
             current.error_category = "execution_stopped"
             current.error_summary = str(exc)[:240]
+            if current.pilot_mode:
+                await AutomationPilotService(self.session).close_for_reason(
+                    get_settings().automation_pilot_id,
+                    now=datetime.now(UTC),
+                    reason="execution_gate_or_emergency_stop",
+                )
             await self.session.commit()
             return {"status": "cancelled"}
         except Exception:
@@ -297,6 +370,12 @@ class AutomationOrchestrationService:
                             item.failure_summary = (
                                 "AI request may have started; operator review is required"
                             )
+                if failed_run.pilot_mode:
+                    await AutomationPilotService(self.session).close_for_reason(
+                        get_settings().automation_pilot_id,
+                        now=datetime.now(UTC),
+                        reason="run_failed_or_uncertain",
+                    )
                 await self.session.commit()
                 return {"status": failed_run.status}
             await self.session.rollback()
@@ -338,10 +417,32 @@ class AutomationOrchestrationService:
                 require_enabled=True,
                 for_update=for_update,
             )
+            policy, destination, timezone_name = result
             settings = get_settings()
-            if run.bounded_mode != settings.automation_bounded_mode_enabled:
+            if not run.pilot_mode and run.bounded_mode != settings.automation_bounded_mode_enabled:
                 raise AutomationExecutionStopped("Automation mode changed")
-            if run.bounded_mode:
+            if run.pilot_mode:
+                if (
+                    not getattr(settings, "automation_pilot_mode_enabled", False)
+                    or getattr(settings, "automation_pilot_id", None) is None
+                ):
+                    raise AutomationExecutionStopped("Pilot mode is disabled")
+                pilot = await AutomationPilotService(self.session).get_active(
+                    getattr(settings, "automation_pilot_id", None), for_update=True
+                )
+                slot = None
+                if run.pilot_slot_id is not None:
+                    slot = await self.session.get(AutomationPilotSlot, run.pilot_slot_id)
+                if pilot is None or slot is None or pilot.id != slot.pilot_id:
+                    raise AutomationExecutionStopped("Pilot is inactive or slot is unauthorized")
+                if (
+                    destination.provider != "telegram"
+                    or destination.channel_id != pilot.telegram_channel_id
+                ):
+                    raise AutomationExecutionStopped("Pilot destination is unauthorized")
+                if run.local_date not in {pilot.start_date, pilot.end_date}:
+                    raise AutomationExecutionStopped("Pilot run is outside its calendar dates")
+            elif run.bounded_mode:
                 policy, destination, timezone_name = result
                 if (
                     run.workspace_id != settings.automation_bounded_workspace_id
@@ -440,6 +541,10 @@ class AutomationOrchestrationService:
             item = await self.runs.get_item(run_id, product_id)
             if item is None or item.generation_state != "not_started":
                 raise RuntimeError("Selected product checkpoint is missing")
+            if owned_run.pilot_mode:
+                await AutomationPilotService(self.session).reserve_ai(
+                    owned_run.pilot_slot_id, tokens=6000
+                )
             item.status = "generating"
             item.generation_state = "started"
             item.generation_started_at = datetime.now(UTC)
@@ -494,6 +599,8 @@ class AutomationOrchestrationService:
                 item.product_id for item in existing_items if item.product_id is not None
             ]
             if run.discovery_request_count == 0:
+                if run.pilot_mode:
+                    await AutomationPilotService(self.session).reserve_discovery(run.pilot_slot_id)
                 run.discovery_request_count = 1
                 await self.session.commit()
                 await self._assert_execution_permitted()
@@ -667,6 +774,8 @@ class AutomationOrchestrationService:
             )
             if candidate_product_ids is not None:
                 preview_kwargs["candidate_product_ids"] = candidate_product_ids
+            if run.pilot_mode:
+                preview_kwargs["pilot_token_limit"] = 6000
             content = await preview(*request_args, **preview_kwargs)
             run = await self._require_owned_run(run_id, lease_owner)
             for generated in content.results:
@@ -756,9 +865,7 @@ class AutomationOrchestrationService:
                 if run_item is None:
                     continue
                 run_item.status = (
-                    "skipped"
-                    if queue_result.status.startswith("skipped")
-                    else "failed"
+                    "skipped" if queue_result.status.startswith("skipped") else "failed"
                 )
                 run_item.failure_category = queue_result.error_category
                 run_item.failure_summary = "Queue scheduling did not complete"
@@ -766,6 +873,11 @@ class AutomationOrchestrationService:
             elif run.bounded_mode:
                 await self._assert_execution_permitted()
                 await self._require_owned_run(run_id, lease_owner)
+                if run.pilot_mode:
+                    await AutomationPilotService(self.session).reserve_publication(
+                        run.pilot_slot_id
+                    )
+                    await self.session.commit()
                 await self.queue.queue_service.publishing_service.publish_queue_item(
                     queue_result.queue_item_id,
                     mark_transport_failure_terminal=True,
@@ -792,6 +904,18 @@ class AutomationOrchestrationService:
             run.status = "completed_with_errors"
         else:
             run.status = "completed"
+        if run.pilot_mode:
+            pilot_slot_status = (
+                "uncertain"
+                if any(item.generation_state == "uncertain" for item in items)
+                else ("completed" if run.status == "completed" else "failed")
+            )
+            await AutomationPilotService(self.session).finish_slot(
+                run.pilot_slot_id,
+                status=pilot_slot_status,
+                now=datetime.now(UTC),
+                reason=None if run.status == "completed" else run.status,
+            )
         await self.session.commit()
 
     @staticmethod
@@ -845,8 +969,7 @@ class AutomationOrchestrationService:
                 run.lease_owner = None
                 run.lease_expires_at = None
             elif (
-                expired_lease_at is not None
-                and now_utc - expired_lease_at > MAX_DISPATCH_LATENESS
+                expired_lease_at is not None and now_utc - expired_lease_at > MAX_DISPATCH_LATENESS
             ):
                 run.status = "missed"
                 run.error_category = "recovery_window_expired"
