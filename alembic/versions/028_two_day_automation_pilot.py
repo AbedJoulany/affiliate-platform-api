@@ -112,6 +112,11 @@ def upgrade() -> None:
     op.drop_constraint(
         "uq_automation_runs_workspace_policy_local_date", "automation_runs", type_="unique"
     )
+    op.create_unique_constraint(
+        "uq_automation_runs_workspace_policy_local_date",
+        "automation_runs",
+        ["workspace_id", "policy_id", "local_date", "pilot_slot_id"],
+    )
     op.create_index(
         "uq_automation_runs_nonpilot_workspace_policy_local_date",
         "automation_runs",
@@ -129,6 +134,9 @@ def downgrade() -> None:
     op.drop_constraint("uq_automation_runs_pilot_slot", "automation_runs", type_="unique")
     op.drop_index(
         "uq_automation_runs_nonpilot_workspace_policy_local_date", table_name="automation_runs"
+    )
+    op.drop_constraint(
+        "uq_automation_runs_workspace_policy_local_date", "automation_runs", type_="unique"
     )
     op.create_unique_constraint(
         "uq_automation_runs_workspace_policy_local_date",

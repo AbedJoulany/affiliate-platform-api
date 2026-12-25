@@ -99,13 +99,13 @@ class AutomationOrchestrationService:
         if not await automation_execution_permitted(automation_execution_available()):
             return {"status": "disabled", "claimed": 0, "missed": 0}
         moment = now_utc or datetime.now(UTC)
-        if get_settings().automation_pilot_mode_enabled:
+        if getattr(get_settings(), "automation_pilot_mode_enabled", False):
             return await self._dispatch_pilot(now_utc=moment)
         return await self._dispatch_enabled(now_utc=moment)
 
     async def _dispatch_pilot(self, *, now_utc: datetime) -> dict[str, int | str]:
         settings = get_settings()
-        pilot_id = settings.automation_pilot_id
+        pilot_id = getattr(settings, "automation_pilot_id", None)
         if pilot_id is None:
             return {"status": "pilot_configuration_invalid", "claimed": 0, "missed": 0}
         # A pilot must fail closed unless every external path is configured for
@@ -417,12 +417,12 @@ class AutomationOrchestrationService:
                 raise AutomationExecutionStopped("Automation mode changed")
             if run.pilot_mode:
                 if (
-                    not settings.automation_pilot_mode_enabled
-                    or settings.automation_pilot_id is None
+                    not getattr(settings, "automation_pilot_mode_enabled", False)
+                    or getattr(settings, "automation_pilot_id", None) is None
                 ):
                     raise AutomationExecutionStopped("Pilot mode is disabled")
                 pilot = await AutomationPilotService(self.session).get_active(
-                    settings.automation_pilot_id, for_update=True
+                    getattr(settings, "automation_pilot_id", None), for_update=True
                 )
                 slot = None
                 if run.pilot_slot_id is not None:

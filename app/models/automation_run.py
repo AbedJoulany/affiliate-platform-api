@@ -44,6 +44,13 @@ class AutomationRun(Base, UUIDPrimaryKeyMixin, TimestampMixin):
             postgresql_where=text("pilot_slot_id IS NULL"),
             sqlite_where=text("pilot_slot_id IS NULL"),
         ),
+        UniqueConstraint(
+            "workspace_id",
+            "policy_id",
+            "local_date",
+            "pilot_slot_id",
+            name="uq_automation_runs_workspace_policy_local_date",
+        ),
         CheckConstraint("policy_revision > 0", name="ck_automation_runs_revision_positive"),
         CheckConstraint(
             "status IN ('claimed', 'running', 'completed', 'completed_with_errors', "
