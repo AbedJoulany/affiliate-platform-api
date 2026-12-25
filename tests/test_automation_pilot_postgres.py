@@ -8,11 +8,11 @@ from datetime import date, timedelta
 from uuid import uuid4
 
 import pytest
+from alembic.config import Config
 from sqlalchemy import inspect, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from alembic import command
-from alembic.config import Config
 from app.models.automation_pilot import AutomationPilot, AutomationPilotSlot
 from app.models.automation_policy import AutomationPolicy
 from app.models.channel import TelegramChannel
