@@ -368,15 +368,36 @@ State-changing; owner approval required:
     docker compose -f docker-compose.supervised.yml -f docker-compose.automation.yml stop celery-beat celery-worker
     docker compose -f docker-compose.supervised.yml stop api frontend db redis
 
-The protected deployment command prepares the accepted closed O1.5A baseline:
-bounded recurring mode and AI budget enforcement enabled, emergency stop
-enabled, execution and workspace activation disabled, and the Redis execution
-latch absent. It never opens H12 activation.
+The protected deployment command is the single release entry point. It requires
+one owner-authenticated invocation per approved release and prepares a closed
+baseline: execution and workspace activation disabled, emergency stop enabled,
+and the Redis execution latch absent. It never opens H12 activation.
 
 Owner-authenticated deployment command:
 
     sudo /usr/local/sbin/affiliate-final-deployment.sh \
-      --release <full-commit-sha> --expected-revision <alembic-revision>
+      --release <full-commit-sha> \
+      --current-revision <current-alembic-revision> \
+      --target-revision <target-alembic-revision>
+
+The command verifies the immutable root-owned release checkout and protected
+configuration, current database revision, closed gates, required API/frontend/
+PostgreSQL/Redis services, and optional stopped-or-absent Worker/Beat. It then
+creates a PostgreSQL custom-format backup, validates its manifest and isolated
+restore, preserves rollback image tags, builds the approved API and frontend
+images, applies the requested Alembic target, and verifies API/frontend
+readiness, the target revision, closed gates, and absent Redis latch.
+
+Worker and Beat are not started by default. A supervised owner decision may
+explicitly add `--start-automation-services`; the command still requires both
+containers and keeps all execution gates closed. No provider, AI, or publishing
+call is made by deployment.
+
+On failure, application images may be restored automatically while the database
+is left at its observed schema state. The command never performs a destructive
+downgrade or overwrites production data. Backup restore, migration recovery, or
+database replacement requires a separate explicit owner authorization. Logs
+contain sanitized phase/result evidence and never contain credentials.
 
 ## M. Known limitations and pending verification
 

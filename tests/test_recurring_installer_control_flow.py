@@ -100,33 +100,53 @@ class RecurringInstallerControlFlowTests(unittest.TestCase):
         text = path.read_text()
         for marker in (
             "--release",
-            "--expected-revision",
+            "--current-revision",
+            "--target-revision",
+            "--start-automation-services",
             "RELEASE_ROOT",
             "CONFIG_ROOT",
             "fsck --no-progress --strict",
             "AUTOMATION_BOUNDED_RECURRING_MODE_ENABLED: \"true\"",
             "AUTOMATION_AI_BUDGET_ENABLED: \"true\"",
+            "verify_restore",
+            "pg_restore --list",
+            "database_recovery=owner-authorization-required",
+            "deployment.lock",
         ):
             self.assertIn(marker, text)
         self.assertNotIn("50abd93408c4ba040f2485991eab4c9eaadf49be", text)
 
-    def test_protected_deployment_accepts_stopped_beat_container(self):
+    def test_protected_deployment_accepts_stopped_or_absent_automation_containers(self):
         path = Path(__file__).parents[1] / "ops" / "direct-final-deployment.sh"
         text = path.read_text()
-        self.assertIn("sid_any(){", text)
+        self.assertIn("any_id()", text)
         self.assertIn('ps -aq --no-trunc', text)
-        self.assertIn("BEAT=$(sid_any celery-beat)", text)
-        self.assertIn('if [[ "$role" = celery-beat ]]; then cid=$(sid_any "$role")', text)
-        self.assertIn('gate "$BEAT" AUTOMATION_EXECUTION_ENABLED false', text)
+        self.assertIn('WORKER=$(any_id celery-worker || true)', text)
+        self.assertIn('BEAT=$(any_id celery-beat || true)', text)
+        self.assertIn('[[ -n "$WORKER" && -n "$BEAT" ]] || die', text)
 
-    def test_protected_deployment_starts_beat_only_after_api_readiness(self):
+    def test_protected_deployment_does_not_start_automation_by_default(self):
         path = Path(__file__).parents[1] / "ops" / "direct-final-deployment.sh"
         text = path.read_text()
-        readiness = text.index('wait_http http://127.0.0.1:8000/ready')
-        beat_start = text.index(
-            'up -d --no-deps --no-build --pull never --force-recreate celery-beat'
-        )
-        self.assertLess(readiness, beat_start)
+        self.assertIn('if ((START_AUTOMATION == 1)); then', text)
+        self.assertIn("automation_services=not-started", text)
+        self.assertIn("AUTOMATION_EXECUTION_ENABLED: \"false\"", text)
+
+    def test_protected_deployment_migrates_only_after_backup_and_supports_future_targets(self):
+        path = Path(__file__).parents[1] / "ops" / "direct-final-deployment.sh"
+        text = path.read_text()
+        self.assertLess(text.index("PHASE=backup"), text.index("PHASE=migration"))
+        self.assertIn('find "$STAGE/alembic/versions"', text)
+        self.assertIn('alembic upgrade "$TARGET_REVISION"', text)
+        self.assertNotIn('alembic upgrade 028', text)
+
+    def test_protected_deployment_preserves_closed_safety_and_avoids_admin_api_calls(self):
+        path = Path(__file__).parents[1] / "ops" / "direct-final-deployment.sh"
+        text = path.read_text()
+        self.assertIn("assert_latch_absent", text)
+        self.assertIn("AUTOMATION_EMERGENCY_STOP: \"true\"", text)
+        self.assertNotIn("ADMIN_PASSWORD", text)
+        self.assertNotIn("/auth/login", text)
 
     def test_success_requires_terminal_verification_and_cleanup(self):
         x = InstallerControlFlow()
