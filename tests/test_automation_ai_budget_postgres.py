@@ -151,7 +151,15 @@ async def _additional_item(session_factory, ids):
         return ids[0], ids[1], item.id
 
 
-async def _reserve(session_factory, ids, *, timezone="UTC", settings=None, now=None):
+async def _reserve(
+    session_factory,
+    ids,
+    *,
+    timezone="UTC",
+    settings=None,
+    now=None,
+    pilot_token_limit=None,
+):
     workspace_id, run_id, item_id = ids
     async with session_factory() as session:
         service = AutomationAIBudgetService(session, settings or _settings())
@@ -160,7 +168,11 @@ async def _reserve(session_factory, ids, *, timezone="UTC", settings=None, now=N
             run_id=run_id,
             run_item_id=item_id,
             timezone_name=timezone,
-            plan=service.plan("openai", "gpt-4o-mini-2024-07-18"),
+            plan=service.plan(
+                "openai",
+                "gpt-4o-mini-2024-07-18",
+                max_total_tokens=pilot_token_limit,
+            ),
             now=now,
         )
 
@@ -264,7 +276,7 @@ async def test_incomplete_usage_keeps_conservative_token_reservation(pg_session_
 
 async def test_actual_usage_overrun_blocks_subsequent_reservations(pg_session_factory):
     first = await _run_item(pg_session_factory, "estimated-overrun-first")
-    reservation_id = await _reserve(pg_session_factory, first)
+    reservation_id = await _reserve(pg_session_factory, first, pilot_token_limit=6000)
     async with pg_session_factory() as session:
         service = AutomationAIBudgetService(session, _settings())
         await service.mark_submitted(reservation_id)
@@ -272,15 +284,15 @@ async def test_actual_usage_overrun_blocks_subsequent_reservations(pg_session_fa
             provider="openai",
             requested_model="gpt-4o-mini-2024-07-18",
             actual_model="gpt-4o-mini-2024-07-18",
-            input_tokens=128_001,
-            output_tokens=2048,
-            total_tokens=130_049,
+            input_tokens=4_977,
+            output_tokens=1_024,
+            total_tokens=6_001,
             complete=True,
         )
         assert await service.settle(reservation_id, overrun) == "ai_estimated_budget_exceeded"
     second = await _additional_item(pg_session_factory, first)
     with pytest.raises(AutomationAIBudgetExhausted) as error:
-        await _reserve(pg_session_factory, second)
+        await _reserve(pg_session_factory, second, pilot_token_limit=6000)
     assert error.value.category == "ai_estimated_budget_exceeded"
 
 
