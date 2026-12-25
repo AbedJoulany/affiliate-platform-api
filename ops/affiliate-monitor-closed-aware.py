@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import runpy
+import time
 from pathlib import Path
 
 STATE = Path("/run/affiliate-monitor-worker.status")
@@ -13,6 +14,9 @@ probe = json.loads(STATE.read_text(encoding="utf-8"))
 
 if probe.get("mode") not in {"closed", "active"}:
     print("affiliate-monitor worker_probe_invalid")
+    raise SystemExit(2)
+if time.time() - STATE.stat().st_mtime > 420:
+    print("affiliate-monitor worker_probe_stale")
     raise SystemExit(2)
 
 original_http_ok = monitor["http_ok"]

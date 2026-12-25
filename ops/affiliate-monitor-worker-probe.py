@@ -53,6 +53,7 @@ def inspect(container: str, template: str) -> str:
 
 
 def probe() -> dict[str, str]:
+    STATE.unlink(missing_ok=True)
     api = ids("api")
     redis = ids("redis")
     worker = ids("celery-worker")
