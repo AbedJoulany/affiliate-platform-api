@@ -117,7 +117,7 @@ class Maintenance:
         actual_files = {
             str(path.relative_to(self.stage)).replace(os.sep, "/")
             for path in self.stage.rglob("*")
-            if path.is_file() and path.name != ".dockerignore"
+            if path.is_file()
         }
         if expected_files != actual_files:
             result.fail("staged file inventory differs from immutable commit")

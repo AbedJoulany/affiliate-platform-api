@@ -229,6 +229,30 @@ def test_staged_inventory_mismatch_is_a_failure(tmp_path: Path) -> None:
     assert any("inventory" in failure for failure in result.failures)
 
 
+def test_staged_inventory_includes_dockerignore_when_commit_contains_it(tmp_path: Path) -> None:
+    stage = tmp_path / "stage"
+    (stage / "ops").mkdir(parents=True)
+    (stage / "ops/direct-final-deployment.sh").write_text("x", encoding="utf-8")
+    (stage / ".dockerignore").write_text(".git", encoding="utf-8")
+    operation = Maintenance(stage=stage)
+    operation.verify_parent_paths = lambda *_: None
+    operation._safe_mode = lambda *_: True
+
+    def runner(*args, **kwargs):
+        if args[0:4] == ("git", "-C", str(operation.repo), "ls-tree"):
+            return success_process(".dockerignore\nops/direct-final-deployment.sh\n")
+        return success_process("blob\n")
+
+    operation.runner = runner
+    with patch(
+        "pathlib.Path.lstat",
+        return_value=SimpleNamespace(st_mode=stat.S_IFREG | 0o444, st_uid=0, st_gid=0),
+    ):
+        result = Result()
+        operation.verify_stage(result)
+    assert not any("inventory" in failure for failure in result.failures)
+
+
 def test_cleanup_variables_are_not_needed_before_failure_cleanup(operation: Maintenance) -> None:
     operation.runner = lambda *args, **kwargs: success_process()
     with patch("ops.mp4b_maintenance.os.replace", side_effect=OSError("rename failed")):
