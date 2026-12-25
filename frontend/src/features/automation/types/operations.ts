@@ -50,6 +50,50 @@ export interface AutomationRun {
   items: AutomationRunItem[];
 }
 
+export interface AutomationPilotSlot {
+  id: string;
+  slot_key: string;
+  local_date: string;
+  local_time: string;
+  scheduled_for: string;
+  status: string;
+  claimed_at: string | null;
+  completed_at: string | null;
+  closeout_reason: string | null;
+  discovery_request_reserved: boolean;
+  ai_attempt_reserved: boolean;
+  ai_reserved_tokens: number;
+  publication_attempt_reserved: boolean;
+}
+
+export interface AutomationPilot {
+  id: string;
+  workspace_id: string;
+  policy_id: string;
+  telegram_channel_id: string;
+  start_date: string;
+  end_date: string;
+  timezone: string;
+  starts_at: string;
+  expires_at: string;
+  status: string;
+  activated_at: string | null;
+  closed_at: string | null;
+  closeout_reason: string | null;
+  max_slots: number;
+  max_daily_publications: number;
+  max_total_publications: number;
+  max_total_runs: number;
+  max_discovery_requests: number;
+  max_ai_attempts: number;
+  max_products_per_slot: number;
+  max_ai_tokens_per_attempt: number;
+  max_daily_ai_tokens: number;
+  max_total_ai_tokens: number;
+  duplicate_window_days: number;
+  slots: AutomationPilotSlot[];
+}
+
 export interface Paginated<T> {
   items: T[];
   page: number;

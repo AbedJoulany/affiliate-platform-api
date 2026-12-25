@@ -363,3 +363,15 @@ Only the first stage is completed in this task.
 - [Current state and automation roadmap](12-current-state-and-automation-roadmap.md)
 - [Product A MVP roadmap](product-a-mvp-roadmap.md)
 - [README](../README.md)
+
+## Pilot final acceptance boundary
+
+PR #76 contains the inactive two-day pilot contract, PostgreSQL-backed slot
+ledger, read-only Operations visibility, and focused acceptance coverage. The
+pilot remains fail-closed because the current Gemini REST path cannot prove a
+hard combined input/output ceiling without an additional token-count request;
+the server therefore requires `automation_pilot_ai_hard_enforcement_enabled`
+before pilot dispatch. This is not a live-provider or production-readiness
+claim. Migration 028 downgrade is schema-supported but destructive to pilot
+records; safe recovery is backup restore or a forward-compatible migration,
+not a lossless downgrade.

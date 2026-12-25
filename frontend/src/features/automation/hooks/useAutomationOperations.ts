@@ -5,6 +5,7 @@ import { useActiveWorkspaceId, workspaceScopedQueryKey } from "@/lib/workspace";
 import type { ApiError } from "@/services/api-client";
 import {
   getAutomationBudgetSummary,
+  getAutomationPilot,
   getAutomationReservation,
   getAutomationRun,
   listAutomationAuditEvents,
@@ -19,6 +20,7 @@ import type {
   AuditQuery,
   AutomationAuditEvent,
   AutomationBudgetSummary,
+  AutomationPilot,
   AutomationReservation,
   AutomationRun,
   Paginated,
@@ -37,6 +39,16 @@ export function useAutomationBudgetSummary() {
   return useQuery<AutomationBudgetSummary, ApiError>({
     queryKey: workspaceId ? automationOperationsKey(workspaceId, "budget") : ["automation", "none", "operations", "budget"],
     queryFn: () => getAutomationBudgetSummary(workspaceId as string),
+    enabled: Boolean(workspaceId),
+    retry: false,
+  });
+}
+
+export function useAutomationPilot() {
+  const workspaceId = useActiveWorkspaceId();
+  return useQuery<AutomationPilot, ApiError>({
+    queryKey: workspaceId ? automationOperationsKey(workspaceId, "pilot") : ["automation", "none", "operations", "pilot"],
+    queryFn: () => getAutomationPilot(workspaceId as string),
     enabled: Boolean(workspaceId),
     retry: false,
   });

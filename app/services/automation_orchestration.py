@@ -108,6 +108,12 @@ class AutomationOrchestrationService:
         pilot_id = getattr(settings, "automation_pilot_id", None)
         if pilot_id is None:
             return {"status": "pilot_configuration_invalid", "claimed": 0, "missed": 0}
+        if not settings.automation_pilot_ai_hard_enforcement_enabled:
+            return {
+                "status": "pilot_ai_hard_enforcement_unavailable",
+                "claimed": 0,
+                "missed": 0,
+            }
         # A pilot must fail closed unless every external path is configured for
         # one request. This check is intentionally separate from the global
         # execution gate and never changes it.

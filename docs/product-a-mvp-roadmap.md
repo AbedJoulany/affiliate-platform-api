@@ -1717,6 +1717,12 @@ two-day pilot contract with six durable slots and bounded reservations, but
 and no pilot activation has occurred. Production activation requires a
 separately approved controlled rollout and evidence.
 
+The Operations page now exposes the pilot contract read-only, including its
+six slots, lifecycle, capacity reservations, expiry, and closeout reason. The
+server keeps pilot dispatch fail-closed until hard combined AI token
+enforcement is independently available; current Gemini usage metadata and
+output limits do not establish that guarantee.
+
 ---
 
 # 13. Production readiness (proposed)

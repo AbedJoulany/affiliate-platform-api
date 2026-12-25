@@ -217,6 +217,13 @@ replaced by a proposed two-day intensive pilot with multiple daily slots.
 This proposal is unapplied and does not authorize execution. Do not reopen the
 closed safety gates.
 
+The pilot Operations view is read-only and exposes lifecycle, six slots,
+capacity reservations, expiry, and closeout information. Pilot dispatch also
+fails closed unless the server-side hard AI token enforcement eligibility flag
+is enabled. The current Gemini REST integration reports usage metadata and
+supports an output-token limit, but does not provide a verified hard combined
+input/output ceiling within the one-request-per-slot contract.
+
 Confirm the workspace, destination, provider safeguards, independent alert
 receiver, encrypted off-disk target and recovery-key owner. Conduct the
 limited owner window described in PROJECT_STATUS.md. The window excludes

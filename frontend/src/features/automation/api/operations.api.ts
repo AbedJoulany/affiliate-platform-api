@@ -3,6 +3,7 @@ import type {
   AuditQuery,
   AutomationAuditEvent,
   AutomationBudgetSummary,
+  AutomationPilot,
   AutomationReservation,
   AutomationRun,
   Paginated,
@@ -25,6 +26,11 @@ export async function getAutomationBudgetSummary(
   const { data } = await apiClient.get<AutomationBudgetSummary>("/automation/ai-budget/summary", {
     workspaceId,
   });
+  return data;
+}
+
+export async function getAutomationPilot(workspaceId: string): Promise<AutomationPilot> {
+  const { data } = await apiClient.get<AutomationPilot>("/automation/pilot", { workspaceId });
   return data;
 }
 
