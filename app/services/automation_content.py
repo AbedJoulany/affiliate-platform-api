@@ -307,10 +307,13 @@ class AutomationContentGenerationService:
                                     "ai_model_has_no_verified_token_bound"
                                 )
                             budget_service = AutomationAIBudgetService(self.session)
+                            plan_kwargs = {}
+                            if pilot_token_limit is not None:
+                                plan_kwargs["max_total_tokens"] = pilot_token_limit
                             budget_plan = budget_service.plan(
                                 preferences.provider.value,
                                 model_name,
-                                max_total_tokens=pilot_token_limit,
+                                **plan_kwargs,
                             )
                         except AutomationAIBudgetError as exc:
                             results.append(
@@ -403,16 +406,20 @@ class AutomationContentGenerationService:
                             raise
                         provider_submitted = True
                         provider_call_started = True
+                        generation_kwargs = {
+                            "provider": preferences.provider,
+                            "content_type": preferences.content_type,
+                            "tone": preferences.tone,
+                            "language": preferences.language,
+                            "length": preferences.length,
+                            "max_output_tokens": budget_plan.output_token_limit,
+                        }
+                        if pilot_token_limit is not None:
+                            generation_kwargs["max_total_tokens"] = pilot_token_limit
                         generated, usage = await asyncio.wait_for(
                             self.ai.generate_for_product_with_usage(
                                 product,
-                                provider=preferences.provider,
-                                content_type=preferences.content_type,
-                                tone=preferences.tone,
-                                language=preferences.language,
-                                length=preferences.length,
-                                max_output_tokens=budget_plan.output_token_limit,
-                                max_total_tokens=pilot_token_limit,
+                                **generation_kwargs,
                             ),
                             timeout=remaining,
                         )
