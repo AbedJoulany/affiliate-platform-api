@@ -243,10 +243,14 @@ class Maintenance:
                         if scheduler.returncode != 0:
                             result.fail("Beat scheduler inspection failed")
                         elif scheduler.stdout.strip() != "0":
-                            result.fail("Beat must have zero active schedulers while automation is closed")
+                            result.fail(
+                                "Beat must have zero active schedulers while automation is closed"
+                            )
                 elif service == "celery-beat":
                     result.values["scheduler_count"] = "0"
-        result.values["scheduler_contract"] = "exactly one stopped Beat container and zero running schedulers"
+        result.values["scheduler_contract"] = (
+            "exactly one stopped Beat container and zero running schedulers"
+        )
 
     def verify_database_and_safety(self, result: Result) -> None:
         db_ids, db_error = self._service_ids("db", all_containers=False)
