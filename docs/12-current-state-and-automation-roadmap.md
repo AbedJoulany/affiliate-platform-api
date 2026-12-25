@@ -101,7 +101,7 @@ AIContentService, QueueService, scheduler, and publisher path.
 | Multiple slots vs. multiple products per run | Six durable slots, one selected product per slot, shared orchestration path | IMPLEMENTED in source; mocked/provider evidence required |
 | Run uniqueness | Pilot runs use a unique durable slot identity; non-pilot daily uniqueness is preserved by a partial unique index | IMPLEMENTED; PostgreSQL concurrency evidence required |
 | Discovery bounds | One reserved request per slot, maximum page size 20, provider retries must be zero | IMPLEMENTED in source; provider-path evidence required |
-| AI request/token budgets | One reserved attempt per slot, 6,000-token conservative reservation, 18,000 daily and 36,000 total | IMPLEMENTED in source; provider quota/billing is unverified |
+| AI request/token budgets | One monitored estimated reservation per slot, 6,000 tokens per attempt, 18,000 daily, 36,000 total, 1,024-token output cap | IMPLEMENTED in source; provider quota/billing and actual overrun evidence remain required |
 | Publishing limits | Three daily and six total publication-attempt reservations at the pilot ledger | IMPLEMENTED in source; publisher-path evidence required |
 | Duplicate prevention | Existing seven-day product history and unresolved-attempt blocking are reused | IMPLEMENTED in shared Queue path; integration evidence required |
 | Lease/concurrency safety | Row locks, run leases, fencing, one Worker, and one Beat are implemented | Supported; no second scheduler may be introduced |
@@ -218,18 +218,15 @@ This proposal is unapplied and does not authorize execution. Do not reopen the
 closed safety gates.
 
 The pilot Operations view is read-only and exposes lifecycle, six slots,
-capacity reservations, expiry, and closeout information. Pilot dispatch also
-fails closed unless the server-side hard AI token enforcement eligibility flag
-is enabled. The current Gemini REST integration reports usage metadata and
-supports an output-token limit, but does not provide a verified hard combined
-input/output ceiling within the one-request-per-slot contract.
-
-The targeted closeout also verifies that the server-side eligibility boolean
-cannot bypass this limitation: pilot dispatch returns a fail-closed status
-before slot claim whenever hard enforcement is unavailable. A future
-documentation-approved alternative could use one Gemini `countTokens` request
-and one generation request per slot (six of each maximum), but that would add
-provider quota/accounting surface and is not implemented or authorized.
+capacity reservations, expiry, and closeout information. Pilot dispatch fails
+closed unless the monitored estimated-budget policy is enabled and explicit
+owner evidence confirms free-tier/no-paid-billing operation. A boolean budget
+setting alone is not evidence. The current Gemini REST integration reports
+provider usage metadata, including thinking tokens where available, and uses a
+1,024-token output limit for pilot generation. Estimated budgets are admission
+controls, not hard provider-side consumption guarantees. An actual overrun
+durably blocks later reservations; quota/rate-limit failure stops subsequent
+pilot execution without retries. No `countTokens` request is used.
 
 Confirm the workspace, destination, provider safeguards, independent alert
 receiver, encrypted off-disk target and recovery-key owner. Conduct the

@@ -262,6 +262,28 @@ async def test_incomplete_usage_keeps_conservative_token_reservation(pg_session_
         assert row.usage_complete is False
 
 
+async def test_actual_usage_overrun_blocks_subsequent_reservations(pg_session_factory):
+    first = await _run_item(pg_session_factory, "estimated-overrun-first")
+    reservation_id = await _reserve(pg_session_factory, first)
+    async with pg_session_factory() as session:
+        service = AutomationAIBudgetService(session, _settings())
+        await service.mark_submitted(reservation_id)
+        overrun = ProviderUsage(
+            provider="openai",
+            requested_model="gpt-4o-mini-2024-07-18",
+            actual_model="gpt-4o-mini-2024-07-18",
+            input_tokens=128_001,
+            output_tokens=2048,
+            total_tokens=130_049,
+            complete=True,
+        )
+        assert await service.settle(reservation_id, overrun) == "ai_estimated_budget_exceeded"
+    second = await _additional_item(pg_session_factory, first)
+    with pytest.raises(AutomationAIBudgetExhausted) as error:
+        await _reserve(pg_session_factory, second)
+    assert error.value.category == "ai_estimated_budget_exceeded"
+
+
 async def test_workspace_timezone_bucket_and_daily_rollover(pg_session_factory):
     first = await _run_item(pg_session_factory, "dst-before")
     second = await _run_item(pg_session_factory, "dst-after")

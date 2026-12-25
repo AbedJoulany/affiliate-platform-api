@@ -108,9 +108,18 @@ class AutomationOrchestrationService:
         pilot_id = getattr(settings, "automation_pilot_id", None)
         if pilot_id is None:
             return {"status": "pilot_configuration_invalid", "claimed": 0, "missed": 0}
-        if not settings.automation_pilot_ai_hard_enforcement_enabled:
+        if not settings.automation_pilot_ai_monitored_budget_enabled:
             return {
-                "status": "pilot_ai_hard_enforcement_unavailable",
+                "status": "pilot_ai_monitored_budget_unavailable",
+                "claimed": 0,
+                "missed": 0,
+            }
+        if (
+            not settings.automation_pilot_ai_free_tier_verified
+            or not str(settings.automation_pilot_ai_free_tier_evidence_ref or "").strip()
+        ):
+            return {
+                "status": "pilot_ai_free_tier_evidence_unavailable",
                 "claimed": 0,
                 "missed": 0,
             }
@@ -778,6 +787,29 @@ class AutomationOrchestrationService:
                 preview_kwargs["pilot_token_limit"] = 6000
             content = await preview(*request_args, **preview_kwargs)
             run = await self._require_owned_run(run_id, lease_owner)
+            quota_stopped = run.pilot_mode and any(
+                result.error_category in {"provider_rate_limited", "provider_quota_exhausted"}
+                for result in content.results
+            )
+            estimated_overrun = run.pilot_mode and any(
+                "estimated budget exceeded" in warning.lower() for warning in content.warnings
+            )
+            if quota_stopped or estimated_overrun:
+                close_reason = (
+                    "provider_quota_exhausted"
+                    if quota_stopped
+                    else "ai_estimated_budget_exceeded"
+                )
+                await AutomationPilotService(self.session).close_for_reason(
+                    get_settings().automation_pilot_id,
+                    now=datetime.now(UTC),
+                    reason=close_reason,
+                )
+                run.error_category = close_reason
+                run.error_summary = (
+                    "Pilot AI stopped safely; subsequent requests are blocked"
+                )
+                await self.session.commit()
             for generated in content.results:
                 item = await self.runs.get_item(run_id, generated.product_id)
                 if item is None:

@@ -108,13 +108,15 @@ async def test_dispatcher_returns_without_database_or_provider_work(monkeypatch)
     }
 
 
-async def test_pilot_flag_cannot_bypass_missing_hard_token_enforcement(monkeypatch):
+async def test_pilot_flag_requires_monitored_budget_and_free_tier_evidence(monkeypatch):
     settings = Settings(
         automation_execution_enabled=True,
         automation_emergency_stop=False,
         automation_pilot_mode_enabled=True,
         automation_pilot_id=uuid4(),
-        automation_pilot_ai_hard_enforcement_enabled=False,
+        automation_pilot_ai_monitored_budget_enabled=True,
+        automation_pilot_ai_free_tier_verified=False,
+        automation_pilot_ai_free_tier_evidence_ref=None,
     )
     _enable_orchestration_for_test(monkeypatch)
     monkeypatch.setattr("app.services.automation_orchestration.get_settings", lambda: settings)
@@ -122,7 +124,7 @@ async def test_pilot_flag_cannot_bypass_missing_hard_token_enforcement(monkeypat
         now_utc=datetime.now(UTC)
     )
     assert result == {
-        "status": "pilot_ai_hard_enforcement_unavailable",
+        "status": "pilot_ai_free_tier_evidence_unavailable",
         "claimed": 0,
         "missed": 0,
     }

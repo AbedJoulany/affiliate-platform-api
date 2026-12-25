@@ -34,6 +34,7 @@ describe("PilotStatusCard", () => {
     expect(screen.getByRole("status")).toHaveTextContent("inactive");
     expect(screen.getByRole("table", { name: "Pilot slots" })).toBeInTheDocument();
     expect(screen.getAllByText("scheduled")).toHaveLength(6);
+    expect(screen.getByText(/monitored estimated budget/i)).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
