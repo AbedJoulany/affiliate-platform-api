@@ -228,6 +228,8 @@ async def test_accounted_provider_submission_is_single_attempt(
         await provider.generate_content_with_usage("prompt", max_output_tokens=64)
     assert calls == 1
     assert error.value.__suppress_context__ is True
+    if failure_kind == "rate_limit":
+        assert error.value.category == "provider_rate_limited"
 
 
 def test_budget_configuration_and_model_bounds_fail_closed():
@@ -252,6 +254,13 @@ def test_budget_configuration_and_model_bounds_fail_closed():
     assert current_gemini_plan.token_bounds.max_input_tokens == 1_048_576
     assert current_gemini_plan.token_bounds.max_output_tokens == 65_536
     assert current_gemini_plan.reservation_tokens == 1_049_600
+
+    pilot_plan = AutomationAIBudgetService(
+        None,
+        _settings(automation_ai_max_output_tokens=2048),
+    ).plan("gemini", "gemini-3.5-flash-lite", max_total_tokens=6000)
+    assert pilot_plan.output_token_limit == 1024
+    assert pilot_plan.reservation_tokens == 6000
 
     insufficient_ceiling = 8192
     assert insufficient_ceiling < current_gemini_plan.reservation_tokens

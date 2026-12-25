@@ -377,18 +377,19 @@ Only the first stage is completed in this task.
 
 PR #76 contains the inactive two-day pilot contract, PostgreSQL-backed slot
 ledger, read-only Operations visibility, and focused acceptance coverage. The
-pilot remains fail-closed because the current Gemini REST path cannot prove a
-hard combined input/output ceiling without an additional token-count request;
-the server therefore requires `automation_pilot_ai_hard_enforcement_enabled`
-before pilot dispatch. This is not a live-provider or production-readiness
-claim. Migration 028 downgrade is schema-supported but destructive to pilot
-records; safe recovery is backup restore or a forward-compatible migration,
-not a lossless downgrade.
+pilot now uses a monitored estimated budget: 6,000 tokens per attempt, 18,000
+daily, 36,000 total, and a 1,024-token output limit. Dispatch remains
+fail-closed until monitored-budget policy and owner evidence for free-tier/no-
+paid-billing operation are both present. Estimated budgets are not provider-
+side consumption guarantees. Migration 028 downgrade is schema-supported but
+destructive to pilot records; safe recovery is backup restore or a
+forward-compatible migration, not a lossless downgrade.
 
 The final targeted closeout adds pilot-specific recovery, authorization,
 accounting, and disposable backup/restore evidence. The Operations endpoint
 now distinguishes publication attempts from confirmed provider successes and
 keeps unavailable AI settlement/uncertain values explicit. Gemini's documented
-`countTokens` alternative would add one quota-bearing request before each of
-the six generation requests; it may improve conservative input accounting but
-does not change the approved ceilings or establish live quota/billing safety.
+No `countTokens` requests are added. The existing generation response usage is
+recorded, including thinking tokens where supplied. A provider-reported
+overrun durably blocks subsequent estimated-budget reservations and emits a
+sanitized warning; quota/rate-limit failures stop the pilot without retries.

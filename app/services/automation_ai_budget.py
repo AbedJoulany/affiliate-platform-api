@@ -34,6 +34,9 @@ class DuplicateAutomationAISubmission(AutomationAIBudgetError):
     pass
 
 
+PILOT_MAX_OUTPUT_TOKENS = 1024
+
+
 @dataclass(frozen=True, slots=True)
 class AutomationAIBudgetPlan:
     provider: str
@@ -44,6 +47,7 @@ class AutomationAIBudgetPlan:
     global_daily_requests: int
     workspace_daily_tokens: int
     global_daily_tokens: int
+    pilot_estimated_budget: bool = False
 
     @property
     def reservation_tokens(self) -> int:
@@ -80,6 +84,8 @@ class AutomationAIBudgetService:
         if bounds is None:
             raise AutomationAIBudgetUnavailable("ai_model_has_no_verified_token_bound")
         output_limit = settings.automation_ai_max_output_tokens
+        if max_total_tokens is not None:
+            output_limit = min(output_limit or 0, PILOT_MAX_OUTPUT_TOKENS)
         if output_limit is None or output_limit > bounds.max_output_tokens:
             raise AutomationAIBudgetUnavailable("ai_output_limit_is_unsupported")
         if max_total_tokens is not None:
@@ -95,6 +101,7 @@ class AutomationAIBudgetService:
             global_daily_requests=settings.automation_ai_global_daily_request_limit,
             workspace_daily_tokens=settings.automation_ai_workspace_daily_token_limit,
             global_daily_tokens=settings.automation_ai_global_daily_token_limit,
+            pilot_estimated_budget=max_total_tokens is not None,
         )
 
     async def reserve(
@@ -136,6 +143,19 @@ class AutomationAIBudgetService:
         workspace_count, workspace_tokens = await self._usage_for_workspace_day(
             workspace_id, workspace_day
         )
+        if plan.pilot_estimated_budget:
+            overrun_exists = await self.session.scalar(
+                select(AutomationAIUsageReservation.id)
+                .where(
+                    AutomationAIUsageReservation.status != "released",
+                    AutomationAIUsageReservation.actual_total_tokens
+                    > AutomationAIUsageReservation.reserved_tokens,
+                )
+                .limit(1)
+            )
+            if overrun_exists is not None:
+                await self.session.rollback()
+                raise AutomationAIBudgetExhausted("ai_estimated_budget_exceeded")
         if (
             global_count + 1 > plan.global_daily_requests
             or workspace_count + 1 > plan.workspace_daily_requests
@@ -238,6 +258,10 @@ class AutomationAIBudgetService:
         reservation.actual_input_tokens = usage.input_tokens
         reservation.actual_output_tokens = usage.output_tokens
         reservation.actual_total_tokens = usage.total_tokens
+        overrun = (
+            usage.total_tokens is not None
+            and usage.total_tokens > reservation.reserved_tokens
+        )
         trusted = (
             reservation.status == "submitted"
             and usage.complete
@@ -251,7 +275,7 @@ class AutomationAIBudgetService:
         reservation.status = "settled" if trusted else "uncertain"
         reservation.settled_at = datetime.now(UTC) if trusted else None
         await self.session.commit()
-        return reservation.status
+        return "ai_estimated_budget_exceeded" if overrun else reservation.status
 
     async def mark_uncertain(self, reservation_id: UUID) -> None:
         await self.session.execute(

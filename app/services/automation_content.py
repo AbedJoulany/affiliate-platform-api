@@ -255,6 +255,11 @@ class AutomationContentGenerationService:
                 "This preview may incur AI provider charges.",
                 "Generated product claims require human review and are not independently verified.",
             ]
+            if pilot_token_limit is not None:
+                warnings.append(
+                    "Pilot AI uses a monitored estimated budget; provider-side "
+                    "consumption is not a hard guarantee."
+                )
             warnings.extend(discovery.warnings)
             provider_failure = False
             global_skip_category = "provider_unavailable"
@@ -432,7 +437,16 @@ class AutomationContentGenerationService:
                             # The full conservative reservation remains charged;
                             # do not make another paid call in this batch.
                             provider_failure = True
-                            global_skip_category = "ai_usage_accounting_uncertain"
+                            global_skip_category = (
+                                accounting_status
+                                if accounting_status == "ai_estimated_budget_exceeded"
+                                else "ai_usage_accounting_uncertain"
+                            )
+                            if accounting_status == "ai_estimated_budget_exceeded":
+                                warnings.append(
+                                    "AI estimated budget exceeded; subsequent pilot AI "
+                                    "requests are blocked."
+                                )
                     else:
                         # Explicit previews retain their existing manual retry
                         # semantics and public response contract.
@@ -485,6 +499,8 @@ class AutomationContentGenerationService:
                         "provider_rate_limited",
                         "provider_unavailable",
                     }
+                    if provider_failure:
+                        global_skip_category = category
                     continue
                 except (AutomationExecutionStopped, AutomationRunOwnershipLost):
                     raise

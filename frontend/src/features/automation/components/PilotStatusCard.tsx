@@ -17,6 +17,9 @@ export function PilotStatusCard({ pilot, loading, error }: PilotStatusCardProps)
           <p className="mt-1 text-sm text-muted-foreground">
             Read-only contract visibility. Activation remains disabled.
           </p>
+          <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">
+            AI uses a monitored estimated budget, not a provider-side hard token guarantee. Free-tier and no-paid-billing evidence are required before activation.
+          </p>
         </div>
         <span className="rounded-md border border-border px-2 py-1 text-xs font-medium" role="status">
           {status}
@@ -45,7 +48,7 @@ export function PilotStatusCard({ pilot, loading, error }: PilotStatusCardProps)
             <div><span className="text-muted-foreground">AI tokens settled</span><br />{pilot.accounting.settled_ai_tokens ?? "unavailable"}</div>
             <div><span className="text-muted-foreground">AI tokens uncertain</span><br />{pilot.accounting.uncertain_ai_tokens ?? "unavailable"}</div>
             <div><span className="text-muted-foreground">AI capacity</span><br />{pilot.accounting.remaining_total_ai_tokens} total remaining</div>
-            <div><span className="text-muted-foreground">Eligibility</span><br />Inactive by default; owner approval required</div>
+            <div><span className="text-muted-foreground">AI eligibility</span><br />Monitored budget plus free-tier evidence required</div>
           </div>
         </>
       ) : <p className="mt-4 text-sm text-muted-foreground">No pilot contract is configured for this workspace.</p>}

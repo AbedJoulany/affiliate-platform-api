@@ -98,9 +98,11 @@ class Settings(BaseSettings):
     # latch; all of those remain mandatory.
     automation_pilot_mode_enabled: bool = False
     automation_pilot_id: UUID | None = None
-    # Remains false until the provider path can prove a hard combined token
-    # ceiling without an extra provider request that would consume pilot quota.
-    automation_pilot_ai_hard_enforcement_enabled: bool = False
+    # Monitored estimated-budget policy. This is not a provider-side hard
+    # consumption guarantee and remains closed until owner evidence is supplied.
+    automation_pilot_ai_monitored_budget_enabled: bool = False
+    automation_pilot_ai_free_tier_verified: bool = False
+    automation_pilot_ai_free_tier_evidence_ref: str | None = None
 
     # Internal automation AI admission remains disabled until every explicit
     # limit is configured. These are limits, not default spending thresholds.
