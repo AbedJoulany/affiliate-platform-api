@@ -79,6 +79,7 @@ class Installer:
     previous_metadata: bytes | None = None
     metadata_existed: bool = False
     metadata_temp: Path | None = None
+    metadata_touched: bool = False
 
     def run(self, args: Sequence[str]) -> subprocess.CompletedProcess[str]:
         if self.runner is not None:
@@ -244,6 +245,7 @@ class Installer:
         os.chown(temporary, 0, 0)
         os.chmod(temporary, 0o600)
         self.secure_parent(temporary)
+        self.metadata_touched = True
         os.replace(temporary, ROLLBACK_METADATA)
         self.metadata_temp = None
 
@@ -288,7 +290,7 @@ class Installer:
                 pass
         for tag in self.created_tags:
             self.run(("docker", "image", "rm", "-f", tag))
-        if self.previous_metadata is not None:
+        if self.metadata_touched and self.previous_metadata is not None:
             temporary = ROLLBACK_METADATA.with_name(
                 f".{ROLLBACK_METADATA.name}.{os.getpid()}.restore"
             )
@@ -296,15 +298,15 @@ class Installer:
             os.chown(temporary, 0, 0)
             os.chmod(temporary, 0o600)
             os.replace(temporary, ROLLBACK_METADATA)
-        elif not self.metadata_existed and ROLLBACK_METADATA.exists():
+        elif self.metadata_touched and not self.metadata_existed and ROLLBACK_METADATA.exists():
             ROLLBACK_METADATA.unlink()
         self.run(("systemctl", "daemon-reload"))
 
     def execute(self) -> None:
         self.preflight()
-        staged = self.stage_inputs()
-        self.approve()
         try:
+            staged = self.stage_inputs()
+            self.approve()
             self.update_rollback_metadata()
             self.install_monitor(staged)
             subprocess.run(

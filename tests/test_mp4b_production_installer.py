@@ -156,6 +156,16 @@ def test_metadata_failure_does_not_report_success(tmp_path: Path):
         installer.update_rollback_metadata()
 
 
+def test_early_failure_does_not_delete_existing_metadata(tmp_path: Path):
+    metadata = tmp_path / "rollback-images.tsv"
+    metadata.write_text("api old-image old-id\n")
+    installer = make_installer(tmp_path)
+    installer.metadata_existed = False
+    installer.metadata_touched = False
+    installer.rollback()
+    assert metadata.read_text() == "api old-image old-id\n"
+
+
 def test_repeated_execution_rejects_existing_new_destination(tmp_path: Path):
     destination = tmp_path / "already-installed"
     destination.write_text("installed")
