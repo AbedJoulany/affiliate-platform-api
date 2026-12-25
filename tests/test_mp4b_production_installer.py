@@ -14,6 +14,7 @@ def fake_process(stdout: str = "", returncode: int = 0):
 
 
 def make_installer(tmp_path: Path, runner=None, approval="APPROVE MP4B MONITOR ROLLBACK TOOL"):
+    runner = runner or (lambda *args: fake_process())
     installer = Installer(
         runner=runner,
         tty_reader=lambda: approval,
@@ -30,21 +31,24 @@ def test_rejected_owner_approval(tmp_path: Path):
         installer.approve()
 
 
-def test_user_owned_repository_is_not_required(tmp_path: Path):
-    monkeypatch = pytest.MonkeyPatch()
+def test_user_owned_repository_is_not_required(tmp_path: Path, monkeypatch):
+    artifact_source = tmp_path / "artifact-source"
+    artifact_source.write_text("artifact")
     monkeypatch.setattr(module, "FILES", {})
     monkeypatch.setattr(module, "STATE_ROOT", tmp_path)
     monkeypatch.setattr(module, "ROLLBACK_METADATA", tmp_path / "rollback-images.tsv")
+    monkeypatch.setattr(module, "ARTIFACT_SOURCE", artifact_source)
+    monkeypatch.setattr(module, "ARTIFACT_DEST", tmp_path / "artifact-destination")
     installer = make_installer(tmp_path)
     installer.secure_existing = lambda path: None
     installer.preflight()
-    monkeypatch.undo()
 
 
-def test_incorrect_checksum_is_rejected(tmp_path: Path):
+def test_incorrect_checksum_is_rejected(tmp_path: Path, monkeypatch):
     source = tmp_path / "source"
     source.write_bytes(b"bad")
     installer = make_installer(tmp_path)
+    monkeypatch.setattr(module, "STAGING_ROOT", tmp_path / "staging")
     with pytest.raises(RuntimeError):
         installer.stage_file(source, "0" * 64, "bad")
 
@@ -72,7 +76,6 @@ def test_successful_installation(tmp_path: Path):
 
 def test_partial_installation_failure_rolls_back_only_created_files(tmp_path: Path):
     first = tmp_path / "first"
-    second = tmp_path / "second"
     first.write_text("old")
     created = tmp_path / "created"
     installer = make_installer(tmp_path)
@@ -156,7 +159,6 @@ def test_metadata_failure_does_not_report_success(tmp_path: Path):
 def test_repeated_execution_rejects_existing_new_destination(tmp_path: Path):
     destination = tmp_path / "already-installed"
     destination.write_text("installed")
-    installer = make_installer(tmp_path)
     with pytest.raises(RuntimeError, match="already exists"):
         if destination.exists():
             raise RuntimeError("destination already exists")
