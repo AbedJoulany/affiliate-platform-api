@@ -4,8 +4,10 @@ This document is the Product A feature roadmap and acceptance-history reference;
 it is not the current runtime-status authority. Use
 [`PROJECT_STATUS.md`](PROJECT_STATUS.md) for current status and
 [`OPERATIONS.md`](OPERATIONS.md) for operational procedures. Current repository
-source baseline: `af728a17086d28ee68c2b0b35bdb6c8bf383b9cf`; last accepted
-production deployment: `50abd93408c4ba040f2485991eab4c9eaadf49be`.
+integration source baseline: `5ba5cd66692e421b20a2cf6d6bb1a5f8f2c330f1`; current
+development candidate: `e2814b4aa88efe27d0ed504cb9275d2c1045839c`; source
+Alembic head `028`; last accepted production deployment:
+`50abd93408c4ba040f2485991eab4c9eaadf49be`.
 
 > **19 December 2026 · [Closed deployment evidence](2026-12-19-closed-deployment.md)**
 > All six services passed on affiliate-server. The deployed backend is

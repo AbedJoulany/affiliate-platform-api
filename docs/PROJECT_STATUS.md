@@ -4,9 +4,11 @@
 **Status date:** 2026-12-25
 **Classification:** Authoritative project overview and status baseline
 
-**Current source baseline:** `37c961f67543bbcdbf4b15b96073de131fff48fa`
-(`main` and the local `origin/main` reference). This is not a production
-deployment claim. The last accepted production deployment remains
+**Current integration baseline:** `5ba5cd66692e421b20a2cf6d6bb1a5f8f2c330f1`
+(`main` and the local `origin/main` reference). The current development
+candidate is `e2814b4aa88efe27d0ed504cb9275d2c1045839c` on
+`ui-ux-closeout-increment`. Neither is a production deployment claim. The last
+accepted production deployment remains
 `50abd93408c4ba040f2485991eab4c9eaadf49be`.
 
 This document is the authoritative concise status record for Product A. It
@@ -80,6 +82,13 @@ business objectives such as additional publishing platforms, advanced
 > application rollback images, and fails closed with owner-authorized database
 > recovery. This is implementation/CI evidence only; no production deployment
 > or migration was performed.
+
+> **MP.2 development checkpoint:** the candidate frontend passes TypeScript,
+> lint, 59 Vitest files / 272 tests, and the production build. Playwright was
+> attempted locally but cannot launch because the required Chromium executable
+> is not installed. Backend tests remain unexecuted in this Windows checkout
+> because the project virtual environment lacks `pytest` and `ruff`; no
+> dependency installation was performed under the zero-cost constraint.
 
 ## B. Technical architecture
 

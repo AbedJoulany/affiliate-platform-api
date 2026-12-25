@@ -1,9 +1,15 @@
 # Production Readiness and Release Runbook
 
 **Document Version:** 4.0
-**Last Updated:** 2026-12-19
+**Last Updated:** 2026-12-25
 
-> **Current baseline:** PR #62 is merged at `6fd1bb9248214ec98066ffebf397683264132abf`; source migration head is `027`. Draft PR #63 contains the final-development corrections and passed the accepted backend, PostgreSQL scheduled integration, frontend, E2E, and operations-integrated CI jobs. Phase 4C deployment evidence is PREVIOUSLY ACCEPTED, but the current Ubuntu host is UNVERIFIED because SSH host-key verification failed during the Step 4D audit. Unattended execution and public production remain unavailable. See [PROJECT_STATUS.md](./PROJECT_STATUS.md) and [12-current-state-and-automation-roadmap.md](./12-current-state-and-automation-roadmap.md).
+> **Current source note:** the current integration baseline is
+> `5ba5cd66692e421b20a2cf6d6bb1a5f8f2c330f1`; the development candidate is
+> `e2814b4aa88efe27d0ed504cb9275d2c1045839c`; and the source Alembic head is
+> `028`. The production and historical references below are retained as
+> historical evidence unless explicitly marked otherwise.
+
+> **Historical runbook baseline:** PR #62 is merged at `6fd1bb9248214ec98066ffebf397683264132abf`; that record used source migration head `027`. Draft PR #63 contains historical final-development corrections and passed the then-accepted backend, PostgreSQL scheduled integration, frontend, E2E, and operations-integrated CI jobs. Phase 4C deployment evidence is PREVIOUSLY ACCEPTED, but the current Ubuntu host is UNVERIFIED. See [PROJECT_STATUS.md](./PROJECT_STATUS.md) and [12-current-state-and-automation-roadmap.md](./12-current-state-and-automation-roadmap.md) for current authority.
 
 > **Superseding 19 December status:** The current repository baseline is
 > `50abd93408c4ba040f2485991eab4c9eaadf49be` (`origin/main`). H11 operational acceptance and closed deployment
@@ -95,7 +101,7 @@ Release gate supplement to documents 01–09. Defines security boundaries, envir
 
 ### Migrations
 
-Run the migration as an explicit operator step before API promotion; do not rely on API startup to migrate automatically. Current source head is migration **024**, which preserves long affiliate URLs. Migrations `001`–`023` are protected history; no provider tokens are stored in plaintext database columns. Back up first and do not downgrade a database containing long affiliate URLs.
+Run the migration as an explicit operator step before API promotion; do not rely on API startup to migrate automatically. The current source head is migration **028**; the historical long-affiliate-URL change is migration **024**, and migrations `001`–`027` remain protected history. No provider tokens are stored in plaintext database columns. Back up first and do not downgrade a database containing long affiliate URLs or pilot records.
 
 See `.env.example` for the baseline variable list. The Facebook encryption key is
 documented above and must be supplied separately in the server-only environment;

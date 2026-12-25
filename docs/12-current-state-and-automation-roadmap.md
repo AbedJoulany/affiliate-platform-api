@@ -7,7 +7,8 @@
 > has been approved. The 18 December handoff below is historical.
 
 **Status:** H11 accepted; two-day intensive pilot contract implemented and inactive
-**Current repository source:** `37c961f67543bbcdbf4b15b96073de131fff48fa`
+**Current integration source:** `5ba5cd66692e421b20a2cf6d6bb1a5f8f2c330f1`
+**Current development candidate:** `e2814b4aa88efe27d0ed504cb9275d2c1045839c`
 **Accepted production deployment:** `50abd93408c4ba040f2485991eab4c9eaadf49be`
 **Alembic source head:** `028` (development branch; production remains `027`)
 
