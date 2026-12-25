@@ -91,6 +91,50 @@ class AutomationRunListResponse(BaseModel):
     total: int
 
 
+class AutomationPilotSlotRead(BaseModel):
+    id: UUID
+    slot_key: str
+    local_date: date
+    local_time: str
+    scheduled_for: datetime
+    status: str
+    claimed_at: datetime | None
+    completed_at: datetime | None
+    closeout_reason: str | None
+    discovery_request_reserved: bool
+    ai_attempt_reserved: bool
+    ai_reserved_tokens: int
+    publication_attempt_reserved: bool
+
+
+class AutomationPilotRead(BaseModel):
+    id: UUID
+    workspace_id: UUID
+    policy_id: UUID
+    telegram_channel_id: UUID
+    start_date: date
+    end_date: date
+    timezone: str
+    starts_at: datetime
+    expires_at: datetime
+    status: str
+    activated_at: datetime | None
+    closed_at: datetime | None
+    closeout_reason: str | None
+    max_slots: int
+    max_daily_publications: int
+    max_total_publications: int
+    max_total_runs: int
+    max_discovery_requests: int
+    max_ai_attempts: int
+    max_products_per_slot: int
+    max_ai_tokens_per_attempt: int
+    max_daily_ai_tokens: int
+    max_total_ai_tokens: int
+    duplicate_window_days: int
+    slots: list[AutomationPilotSlotRead] = Field(default_factory=list)
+
+
 class AutomationReservationRead(BaseModel):
     id: UUID
     workspace_id: UUID

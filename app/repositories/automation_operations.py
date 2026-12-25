@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models.automation_ai_usage import AutomationAIUsageReservation
+from app.models.automation_pilot import AutomationPilot
 from app.models.automation_operations import AutomationOperatorAuditEvent
 from app.models.automation_run import AutomationRun, AutomationRunItem
 from app.models.workspace_settings import WorkspaceSettings
@@ -37,6 +38,16 @@ class AutomationOperationsRepository:
             .limit(query.page_size)
         )
         return list(result.scalars().all()), total
+
+    async def get_latest_pilot(self, workspace_id: UUID) -> AutomationPilot | None:
+        result = await self.session.execute(
+            select(AutomationPilot)
+            .options(selectinload(AutomationPilot.slots))
+            .where(AutomationPilot.workspace_id == workspace_id)
+            .order_by(AutomationPilot.created_at.desc(), AutomationPilot.id.desc())
+            .limit(1)
+        )
+        return result.scalar_one_or_none()
 
     async def get_run(self, workspace_id: UUID, run_id: UUID) -> AutomationRun | None:
         return await self.session.scalar(

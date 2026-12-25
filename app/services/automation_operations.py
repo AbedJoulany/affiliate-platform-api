@@ -21,6 +21,8 @@ from app.schemas.automation_operations import (
     AutomationReservationQuery,
     AutomationReservationRead,
     AutomationReservationReviewRequest,
+    AutomationPilotRead,
+    AutomationPilotSlotRead,
     AutomationRunDetailResponse,
     AutomationRunListResponse,
     AutomationRunQuery,
@@ -53,6 +55,56 @@ class AutomationOperationsService:
             page=query.page,
             page_size=query.page_size,
             total=total,
+        )
+
+    async def get_latest_pilot(self, user: User, workspace_id: UUID) -> AutomationPilotRead:
+        await self._authorize(user, workspace_id)
+        pilot = await self.repository.get_latest_pilot(workspace_id)
+        if pilot is None:
+            raise NotFoundError("Automation pilot not found")
+        return AutomationPilotRead(
+            id=pilot.id,
+            workspace_id=pilot.workspace_id,
+            policy_id=pilot.policy_id,
+            telegram_channel_id=pilot.telegram_channel_id,
+            start_date=pilot.start_date,
+            end_date=pilot.end_date,
+            timezone=pilot.timezone,
+            starts_at=pilot.starts_at,
+            expires_at=pilot.expires_at,
+            status=pilot.status,
+            activated_at=pilot.activated_at,
+            closed_at=pilot.closed_at,
+            closeout_reason=pilot.closeout_reason,
+            max_slots=pilot.max_slots,
+            max_daily_publications=pilot.max_daily_publications,
+            max_total_publications=pilot.max_total_publications,
+            max_total_runs=pilot.max_total_runs,
+            max_discovery_requests=pilot.max_discovery_requests,
+            max_ai_attempts=pilot.max_ai_attempts,
+            max_products_per_slot=pilot.max_products_per_slot,
+            max_ai_tokens_per_attempt=pilot.max_ai_tokens_per_attempt,
+            max_daily_ai_tokens=pilot.max_daily_ai_tokens,
+            max_total_ai_tokens=pilot.max_total_ai_tokens,
+            duplicate_window_days=pilot.duplicate_window_days,
+            slots=[
+                AutomationPilotSlotRead(
+                    id=slot.id,
+                    slot_key=slot.slot_key,
+                    local_date=slot.local_date,
+                    local_time=slot.local_time.isoformat(),
+                    scheduled_for=slot.scheduled_for,
+                    status=slot.status,
+                    claimed_at=slot.claimed_at,
+                    completed_at=slot.completed_at,
+                    closeout_reason=slot.closeout_reason,
+                    discovery_request_reserved=slot.discovery_request_reserved,
+                    ai_attempt_reserved=slot.ai_attempt_reserved,
+                    ai_reserved_tokens=slot.ai_reserved_tokens,
+                    publication_attempt_reserved=slot.publication_attempt_reserved,
+                )
+                for slot in sorted(pilot.slots, key=lambda item: (item.scheduled_for, item.id))
+            ],
         )
 
     async def get_run(
