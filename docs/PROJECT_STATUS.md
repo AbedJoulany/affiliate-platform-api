@@ -72,6 +72,15 @@ business objectives such as additional publishing platforms, advanced
   contract is implemented as an inactive development capability; it is not a
   production activation or H12 completion.
 
+> **25 December 2026 · Issue #72 deployment simplification**
+> The protected deployment entry point is being consolidated around explicit
+> immutable release, current-revision, and target-revision arguments. The
+> default path keeps Worker/Beat stopped, verifies a PostgreSQL backup with an
+> isolated restore, applies only the requested migration target, preserves
+> application rollback images, and fails closed with owner-authorized database
+> recovery. This is implementation/CI evidence only; no production deployment
+> or migration was performed.
+
 ## B. Technical architecture
 
 The system is composed of:
