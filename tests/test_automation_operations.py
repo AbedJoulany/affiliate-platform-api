@@ -5,7 +5,6 @@ import pytest
 
 from app.core.workspace import WORKSPACE_ID_HEADER
 from app.models.automation_ai_usage import AutomationAIUsageReservation
-from app.models.automation_pilot import AutomationPilot
 from app.models.automation_policy import AutomationPolicy
 from app.models.automation_run import AutomationRun, AutomationRunItem
 from app.models.channel import TelegramChannel

@@ -94,13 +94,23 @@ class AutomationOperationsRepository:
         usage = await self.session.execute(
             select(
                 AutomationAIUsageReservation.status,
-                func.coalesce(func.sum(
-                    case(
-                        (AutomationAIUsageReservation.status == "settled", AutomationAIUsageReservation.actual_total_tokens),
-                        (AutomationAIUsageReservation.actual_total_tokens > AutomationAIUsageReservation.reserved_tokens, AutomationAIUsageReservation.actual_total_tokens),
-                        else_=AutomationAIUsageReservation.reserved_tokens,
-                    )
-                ), 0),
+                func.coalesce(
+                    func.sum(
+                        case(
+                            (
+                                AutomationAIUsageReservation.status == "settled",
+                                AutomationAIUsageReservation.actual_total_tokens,
+                            ),
+                            (
+                                AutomationAIUsageReservation.actual_total_tokens
+                                > AutomationAIUsageReservation.reserved_tokens,
+                                AutomationAIUsageReservation.actual_total_tokens,
+                            ),
+                            else_=AutomationAIUsageReservation.reserved_tokens,
+                        )
+                    ),
+                    0,
+                ),
             )
             .join(AutomationRun, AutomationRun.id == AutomationAIUsageReservation.run_id)
             .where(

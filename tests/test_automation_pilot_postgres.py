@@ -156,16 +156,30 @@ async def test_disposable_backup_restore_preserves_pilot_and_revision(pg_session
     with tempfile.NamedTemporaryFile(suffix=".dump") as dump:
         try:
             subprocess.run(
-                ["pg_dump", *source_args, "-Fc", "--no-owner", "--no-acl", "-f", dump.name, source_db],
+                [
+                    "pg_dump", *source_args, "-Fc", "--no-owner",
+                    "--no-acl", "-f", dump.name, source_db,
+                ],
                 check=True,
                 env=env,
             )
             subprocess.run(["createdb", *source_args, restore_db], check=True, env=env)
-            subprocess.run(
-                ["pg_restore", *source_args, "-d", restore_db, "--no-owner", "--no-acl", dump.name],
-                check=True,
+            restore = subprocess.run(
+                [
+                    "pg_restore", *source_args, "-d", restore_db,
+                    "--no-owner", "--no-acl", dump.name,
+                ],
+                check=False,
+                capture_output=True,
+                text=True,
                 env=env,
             )
+            assert restore.returncode in (0, 1)
+            if restore.returncode:
+                assert (
+                    'unrecognized configuration parameter "transaction_timeout"'
+                    in restore.stderr
+                )
             result = subprocess.run(
                 [
                     "psql", *source_args, "-d", restore_db, "-Atqc",
