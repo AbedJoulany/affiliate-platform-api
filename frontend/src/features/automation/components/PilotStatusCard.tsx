@@ -37,9 +37,14 @@ export function PilotStatusCard({ pilot, loading, error }: PilotStatusCardProps)
             </table>
           </div>
           <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
-            <div><span className="text-muted-foreground">Publications</span><br />{pilot.max_daily_publications}/day, {pilot.max_total_publications} total</div>
-            <div><span className="text-muted-foreground">Discovery</span><br />{pilot.max_discovery_requests} requests</div>
-            <div><span className="text-muted-foreground">AI budget</span><br />{pilot.max_daily_ai_tokens}/day, {pilot.max_total_ai_tokens} total</div>
+            <div><span className="text-muted-foreground">Publications</span><br />{pilot.accounting.publication_attempts} attempts, {pilot.accounting.confirmed_publications ?? "unavailable"} confirmed</div>
+            <div><span className="text-muted-foreground">Publication capacity</span><br />{pilot.accounting.remaining_total_publications} total remaining</div>
+            <div><span className="text-muted-foreground">Discovery</span><br />{pilot.accounting.discovery_attempts} used, {pilot.accounting.remaining_discovery_requests} remaining</div>
+            <div><span className="text-muted-foreground">AI attempts</span><br />{pilot.accounting.ai_attempts} used, {pilot.accounting.remaining_ai_attempts} remaining</div>
+            <div><span className="text-muted-foreground">AI tokens reserved</span><br />{pilot.accounting.reserved_ai_tokens}</div>
+            <div><span className="text-muted-foreground">AI tokens settled</span><br />{pilot.accounting.settled_ai_tokens ?? "unavailable"}</div>
+            <div><span className="text-muted-foreground">AI tokens uncertain</span><br />{pilot.accounting.uncertain_ai_tokens ?? "unavailable"}</div>
+            <div><span className="text-muted-foreground">AI capacity</span><br />{pilot.accounting.remaining_total_ai_tokens} total remaining</div>
             <div><span className="text-muted-foreground">Eligibility</span><br />Inactive by default; owner approval required</div>
           </div>
         </>

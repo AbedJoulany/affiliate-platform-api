@@ -224,6 +224,13 @@ is enabled. The current Gemini REST integration reports usage metadata and
 supports an output-token limit, but does not provide a verified hard combined
 input/output ceiling within the one-request-per-slot contract.
 
+The targeted closeout also verifies that the server-side eligibility boolean
+cannot bypass this limitation: pilot dispatch returns a fail-closed status
+before slot claim whenever hard enforcement is unavailable. A future
+documentation-approved alternative could use one Gemini `countTokens` request
+and one generation request per slot (six of each maximum), but that would add
+provider quota/accounting surface and is not implemented or authorized.
+
 Confirm the workspace, destination, provider safeguards, independent alert
 receiver, encrypted off-disk target and recovery-key owner. Conduct the
 limited owner window described in PROJECT_STATUS.md. The window excludes

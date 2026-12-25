@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import os
+import subprocess
+import tempfile
 from datetime import date, timedelta
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 import pytest
@@ -97,6 +100,93 @@ async def test_concurrent_claims_create_one_run_slot_ledger_entry(pg_session_fac
 
     results = await asyncio.gather(claim(), claim())
     assert [value for value in results if value is not None] == [slot.id]
+
+
+async def test_restart_after_claim_does_not_reclaim_or_reopen_slot(pg_session_factory):
+    _, pilot_id = await _create_active_pilot(pg_session_factory, "restart-claim")
+    slot = (await _slots(pg_session_factory, pilot_id))[0]
+    now = slot.scheduled_for + timedelta(minutes=1)
+    async with pg_session_factory() as session:
+        claimed = await AutomationPilotService(session).claim_due_slot(pilot_id, now=now)
+        await session.commit()
+        assert claimed is not None
+    async with pg_session_factory() as session:
+        assert await AutomationPilotService(session).claim_due_slot(pilot_id, now=now) is None
+
+
+async def test_uncertain_closeout_retains_consumed_capacity(pg_session_factory):
+    _, pilot_id = await _create_active_pilot(pg_session_factory, "uncertain")
+    slot = (await _slots(pg_session_factory, pilot_id))[0]
+    async with pg_session_factory() as session:
+        await session.execute(
+            AutomationPilotSlot.__table__.update()
+            .where(AutomationPilotSlot.id == slot.id)
+            .values(status="claimed")
+        )
+        await session.commit()
+        service = AutomationPilotService(session)
+        await service.reserve_publication(slot.id)
+        await service.reserve_ai(slot.id)
+        await service.finish_slot(
+            slot.id,
+            status="uncertain",
+            now=slot.scheduled_for + timedelta(minutes=1),
+            reason="ambiguous_external_submission",
+        )
+        await session.commit()
+    async with pg_session_factory() as session:
+        refreshed = await session.get(AutomationPilotSlot, slot.id)
+        assert refreshed is not None
+        assert refreshed.status == "uncertain"
+        assert refreshed.publication_attempt_reserved is True
+        assert refreshed.ai_attempt_reserved is True
+
+
+async def test_disposable_backup_restore_preserves_pilot_and_revision(pg_session_factory):
+    _, pilot_id = await _create_active_pilot(pg_session_factory, "backup")
+    parsed = urlsplit(POSTGRES_URL.replace("postgresql+asyncpg://", "postgresql://"))
+    user = parsed.username or ""
+    password = parsed.password or ""
+    host = parsed.hostname or "127.0.0.1"
+    port = str(parsed.port or 5432)
+    source_db = parsed.path.lstrip("/")
+    restore_db = f"pilot_restore_{uuid4().hex[:12]}"
+    env = {**os.environ, "PGPASSWORD": password}
+    source_args = ["-h", host, "-p", port, "-U", user]
+    with tempfile.NamedTemporaryFile(suffix=".dump") as dump:
+        try:
+            subprocess.run(
+                ["pg_dump", *source_args, "-Fc", "--no-owner", "--no-acl", "-f", dump.name, source_db],
+                check=True,
+                env=env,
+            )
+            subprocess.run(["createdb", *source_args, restore_db], check=True, env=env)
+            subprocess.run(
+                ["pg_restore", *source_args, "-d", restore_db, "--no-owner", "--no-acl", dump.name],
+                check=True,
+                env=env,
+            )
+            result = subprocess.run(
+                [
+                    "psql", *source_args, "-d", restore_db, "-Atqc",
+                    "select (select version_num from alembic_version), "
+                    "(select count(*) from automation_pilots), "
+                    "(select count(*) from automation_pilot_slots), "
+                    "(select count(*) from automation_runs)",
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+            revision, pilots, slots, runs = result.stdout.strip().split("|")
+            assert revision == "028"
+            assert int(pilots) >= 1
+            assert int(slots) >= 6
+            assert int(runs) >= 0
+            assert pilot_id
+        finally:
+            subprocess.run(["dropdb", *source_args, "--if-exists", restore_db], check=True, env=env)
 
 
 async def test_concurrent_publication_and_ai_reservations_respect_pilot_caps(pg_session_factory):

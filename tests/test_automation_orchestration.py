@@ -108,6 +108,26 @@ async def test_dispatcher_returns_without_database_or_provider_work(monkeypatch)
     }
 
 
+async def test_pilot_flag_cannot_bypass_missing_hard_token_enforcement(monkeypatch):
+    settings = Settings(
+        automation_execution_enabled=True,
+        automation_emergency_stop=False,
+        automation_pilot_mode_enabled=True,
+        automation_pilot_id=uuid4(),
+        automation_pilot_ai_hard_enforcement_enabled=False,
+    )
+    _enable_orchestration_for_test(monkeypatch)
+    monkeypatch.setattr("app.services.automation_orchestration.get_settings", lambda: settings)
+    result = await AutomationOrchestrationService(None).dispatch_due(
+        now_utc=datetime.now(UTC)
+    )
+    assert result == {
+        "status": "pilot_ai_hard_enforcement_unavailable",
+        "claimed": 0,
+        "missed": 0,
+    }
+
+
 async def test_daily_slot_uses_workspace_local_date_and_dst_resolution():
     spring_day = datetime(2026, 3, 8, 12, tzinfo=UTC)
     local_date, spring_slot = daily_slot(spring_day, "America/New_York", time(2, 30))

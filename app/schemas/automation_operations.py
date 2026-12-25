@@ -107,6 +107,23 @@ class AutomationPilotSlotRead(BaseModel):
     publication_attempt_reserved: bool
 
 
+class AutomationPilotAccountingRead(BaseModel):
+    publication_attempts: int
+    confirmed_publications: int | None
+    daily_publication_attempts: dict[str, int]
+    remaining_daily_publications: dict[str, int]
+    remaining_total_publications: int
+    discovery_attempts: int
+    remaining_discovery_requests: int
+    ai_attempts: int
+    remaining_ai_attempts: int
+    reserved_ai_tokens: int
+    settled_ai_tokens: int | None
+    uncertain_ai_tokens: int | None
+    remaining_daily_ai_tokens: dict[str, int]
+    remaining_total_ai_tokens: int
+
+
 class AutomationPilotRead(BaseModel):
     id: UUID
     workspace_id: UUID
@@ -133,6 +150,7 @@ class AutomationPilotRead(BaseModel):
     max_total_ai_tokens: int
     duplicate_window_days: int
     slots: list[AutomationPilotSlotRead] = Field(default_factory=list)
+    accounting: AutomationPilotAccountingRead
 
 
 class AutomationReservationRead(BaseModel):

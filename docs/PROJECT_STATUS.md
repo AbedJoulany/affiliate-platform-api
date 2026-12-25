@@ -375,3 +375,11 @@ before pilot dispatch. This is not a live-provider or production-readiness
 claim. Migration 028 downgrade is schema-supported but destructive to pilot
 records; safe recovery is backup restore or a forward-compatible migration,
 not a lossless downgrade.
+
+The final targeted closeout adds pilot-specific recovery, authorization,
+accounting, and disposable backup/restore evidence. The Operations endpoint
+now distinguishes publication attempts from confirmed provider successes and
+keeps unavailable AI settlement/uncertain values explicit. Gemini's documented
+`countTokens` alternative would add one quota-bearing request before each of
+the six generation requests; it may improve conservative input accounting but
+does not change the approved ceilings or establish live quota/billing safety.

@@ -92,6 +92,22 @@ export interface AutomationPilot {
   max_total_ai_tokens: number;
   duplicate_window_days: number;
   slots: AutomationPilotSlot[];
+  accounting: {
+    publication_attempts: number;
+    confirmed_publications: number | null;
+    daily_publication_attempts: Record<string, number>;
+    remaining_daily_publications: Record<string, number>;
+    remaining_total_publications: number;
+    discovery_attempts: number;
+    remaining_discovery_requests: number;
+    ai_attempts: number;
+    remaining_ai_attempts: number;
+    reserved_ai_tokens: number;
+    settled_ai_tokens: number | null;
+    uncertain_ai_tokens: number | null;
+    remaining_daily_ai_tokens: Record<string, number>;
+    remaining_total_ai_tokens: number;
+  };
 }
 
 export interface Paginated<T> {

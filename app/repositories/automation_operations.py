@@ -7,8 +7,9 @@ from sqlalchemy.orm import selectinload
 
 from app.models.automation_ai_usage import AutomationAIUsageReservation
 from app.models.automation_operations import AutomationOperatorAuditEvent
-from app.models.automation_pilot import AutomationPilot
+from app.models.automation_pilot import AutomationPilot, AutomationPilotSlot
 from app.models.automation_run import AutomationRun, AutomationRunItem
+from app.models.queue import QueueItem, QueuePublishAttempt
 from app.models.workspace_settings import WorkspaceSettings
 
 
@@ -48,6 +49,101 @@ class AutomationOperationsRepository:
             .limit(1)
         )
         return result.scalar_one_or_none()
+
+    async def pilot_accounting(self, workspace_id: UUID, pilot_id: UUID) -> dict:
+        slot_rows = await self.session.execute(
+            select(
+                AutomationPilotSlot.local_date,
+                func.count(AutomationPilotSlot.id).filter(
+                    AutomationPilotSlot.publication_attempt_reserved.is_(True)
+                ),
+                func.count(AutomationPilotSlot.id).filter(
+                    AutomationPilotSlot.discovery_request_reserved.is_(True)
+                ),
+                func.count(AutomationPilotSlot.id).filter(
+                    AutomationPilotSlot.ai_attempt_reserved.is_(True)
+                ),
+                func.coalesce(func.sum(AutomationPilotSlot.ai_reserved_tokens), 0),
+                func.coalesce(
+                    func.sum(AutomationPilotSlot.ai_reserved_tokens).filter(
+                        AutomationPilotSlot.ai_attempt_reserved.is_(True)
+                    ),
+                    0,
+                ),
+            )
+            .where(AutomationPilotSlot.pilot_id == pilot_id)
+            .group_by(AutomationPilotSlot.local_date)
+        )
+        grouped_slots = slot_rows.all()
+        daily = {row[0].isoformat(): int(row[1]) for row in grouped_slots}
+        totals = await self.session.execute(
+            select(
+                func.count(AutomationPilotSlot.id).filter(
+                    AutomationPilotSlot.publication_attempt_reserved.is_(True)
+                ),
+                func.count(AutomationPilotSlot.id).filter(
+                    AutomationPilotSlot.discovery_request_reserved.is_(True)
+                ),
+                func.count(AutomationPilotSlot.id).filter(
+                    AutomationPilotSlot.ai_attempt_reserved.is_(True)
+                ),
+                func.coalesce(func.sum(AutomationPilotSlot.ai_reserved_tokens), 0),
+            ).where(AutomationPilotSlot.pilot_id == pilot_id)
+        )
+        publication_attempts, discovery_attempts, ai_attempts, reserved_tokens = totals.one()
+        usage = await self.session.execute(
+            select(
+                AutomationAIUsageReservation.status,
+                func.coalesce(func.sum(
+                    case(
+                        (AutomationAIUsageReservation.status == "settled", AutomationAIUsageReservation.actual_total_tokens),
+                        (AutomationAIUsageReservation.actual_total_tokens > AutomationAIUsageReservation.reserved_tokens, AutomationAIUsageReservation.actual_total_tokens),
+                        else_=AutomationAIUsageReservation.reserved_tokens,
+                    )
+                ), 0),
+            )
+            .join(AutomationRun, AutomationRun.id == AutomationAIUsageReservation.run_id)
+            .where(
+                AutomationRun.pilot_mode.is_(True),
+                AutomationRun.pilot_slot_id.in_(
+                    select(AutomationPilotSlot.id).where(AutomationPilotSlot.pilot_id == pilot_id)
+                ),
+                AutomationAIUsageReservation.workspace_id == workspace_id,
+            )
+            .group_by(AutomationAIUsageReservation.status)
+        )
+        usage_by_status = {str(status): int(tokens) for status, tokens in usage.all()}
+        confirmed = await self.session.scalar(
+            select(func.count(QueuePublishAttempt.id))
+            .join(QueueItem, QueueItem.id == QueuePublishAttempt.queue_id)
+            .join(AutomationRunItem, AutomationRunItem.id == QueueItem.automation_run_item_id)
+            .join(AutomationRun, AutomationRun.id == AutomationRunItem.run_id)
+            .where(
+                QueuePublishAttempt.status == "succeeded",
+                AutomationRun.pilot_mode.is_(True),
+                AutomationRun.pilot_slot_id.in_(
+                    select(AutomationPilotSlot.id).where(AutomationPilotSlot.pilot_id == pilot_id)
+                ),
+                QueueItem.workspace_id == workspace_id,
+            )
+        )
+        return {
+            "publication_attempts": int(publication_attempts or 0),
+            "confirmed_publications": int(confirmed) if confirmed is not None else None,
+            "daily_publication_attempts": daily,
+            "daily_ai_tokens": {
+                row[0].isoformat(): int(row[5]) for row in grouped_slots
+            },
+            "discovery_attempts": int(discovery_attempts or 0),
+            "remaining_discovery_requests": 0,
+            "ai_attempts": int(ai_attempts or 0),
+            "remaining_ai_attempts": 0,
+            "reserved_ai_tokens": int(reserved_tokens or 0),
+            "settled_ai_tokens": usage_by_status.get("settled"),
+            "uncertain_ai_tokens": usage_by_status.get("uncertain"),
+            "remaining_daily_ai_tokens": {},
+            "remaining_total_ai_tokens": 0,
+        }
 
     async def get_run(self, workspace_id: UUID, run_id: UUID) -> AutomationRun | None:
         return await self.session.scalar(
