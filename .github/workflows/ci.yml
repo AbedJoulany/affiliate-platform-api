@@ -113,7 +113,11 @@ jobs:
       - name: Validate protected deployment shell syntax
         run: |
           bash -n ops/direct-final-deployment.sh ops/affiliate-recurring-preparation.sh
-          python -m py_compile ops/mp4b_maintenance.py
+          python -m py_compile \
+            ops/mp4b_maintenance.py \
+            ops/affiliate_monitor_contract.py \
+            ops/affiliate-monitor-worker-probe.py \
+            ops/affiliate-monitor-closed-aware.py
       - name: Run Linux-only H12/O15 and automation safety tests
         run: >-
           python -m pytest -q
@@ -125,6 +129,7 @@ jobs:
           tests/test_protected_live_workflow_contract.py
           tests/test_protected_live_redis.py
           tests/test_mp4b_maintenance.py
+          tests/test_affiliate_monitor_contract.py
       - name: Lint H12/O15 and safety tests
         run: >-
           python -m ruff check
@@ -136,6 +141,10 @@ jobs:
           tests/test_protected_live_workflow_contract.py
           tests/test_protected_live_redis.py
           tests/test_mp4b_maintenance.py
+          ops/affiliate_monitor_contract.py
+          ops/affiliate-monitor-worker-probe.py
+          ops/affiliate-monitor-closed-aware.py
+          tests/test_affiliate_monitor_contract.py
 
   frontend:
     runs-on: ubuntu-latest
