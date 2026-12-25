@@ -6,14 +6,19 @@
 > is saved disabled. Emergency stop remains on. No pilot or live activation
 > has been approved. The 18 December handoff below is historical.
 
-**Status:** H11 accepted; two-day intensive pilot assessment, 19 December 2026
-**Accepted deployment and local source:** `c2ec3e1ad98051730db260efba3c176b9fe207be`
+**Status:** H11 accepted; two-day intensive pilot remains proposed and inactive
+**Current repository source:** `af728a17086d28ee68c2b0b35bdb6c8bf383b9cf`
+**Accepted production deployment:** `50abd93408c4ba040f2485991eab4c9eaadf49be`
 **Alembic source head:** `027`
 
 Use [PROJECT_STATUS.md](./PROJECT_STATUS.md) for the concise session handoff.
 This document records the evidence and dependency detail behind that status.
 Historical phase reports remain historical records and are not rewritten as
 current verification.
+
+The pilot contract is not approved for implementation. Do not add publication
+limits, slot semantics, expiry, closeout, or activation behavior until the
+owner explicitly approves those acceptance criteria.
 
 ## Evidence vocabulary
 

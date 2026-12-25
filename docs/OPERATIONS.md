@@ -1,7 +1,7 @@
 # Affiliate Platform API — Server & Operations Guide
 
-Document version: 1.0
-Date: 2026-12-23
+Document version: 1.1
+Date: 2026-12-25
 Scope: Product A MVP operations
 
 This guide is the operational reference for the existing MVP. It records only
@@ -10,6 +10,11 @@ Where a procedure is not established, it is explicitly marked unverified or
 blocked.
 
 Related status: [Project Overview & Current Status](PROJECT_STATUS.md).
+
+Evidence boundary: this guide describes supported procedures and accepted
+historical evidence. It does not establish current Ubuntu health. Production
+access, deployment, migrations, live provider calls, and automation activation
+remain explicit owner-approval actions.
 
 ## A. Operational overview
 
@@ -30,9 +35,9 @@ discovery, AI generation, queueing, or publishing.
 The accepted server is the headless Ubuntu 24.04 LTS host affiliate-server.
 Application services are loopback-bound and accessed through SSH tunneling.
 
-- Approved release for the next owner-authenticated deployment:
-  `7df55c191b6d00c945257cbfeeba58f4d8a8a11b`. The parameterized deployment
-  procedure is reusable for later full commit identities.
+- Current repository source baseline: `af728a17086d28ee68c2b0b35bdb6c8bf383b9cf`.
+  This is not a production deployment claim. The last accepted production
+  deployment remains `50abd93408c4ba040f2485991eab4c9eaadf49be`.
 - Development checkout: /home/abedallahj/projects/affiliate-platform-api-dev-v1.0.0.
 - Development reference: v1.0.0-mvp at
   e3b8bcdf36aef4d94f5446be161851a0198520c5.

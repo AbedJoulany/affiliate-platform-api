@@ -13,6 +13,7 @@ Later automation reuses existing services: `Discovery → Recommendation → AIC
 - Read [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) and the relevant roadmap before making current-state claims.
 - Use [`docs/OPERATIONS.md`](docs/OPERATIONS.md) for current operational procedures and [`docs/PROJECT_AUDIT.md`](docs/PROJECT_AUDIT.md) for repository audit findings. Documents under `docs/archive/` and historical planning records are evidence, not current operational authority.
 - Accepted production deployment baseline: `50abd93408c4ba040f2485991eab4c9eaadf49be`; this isolated development checkout references `v1.0.0-mvp` at `e3b8bcdf36aef4d94f5446be161851a0198520c5`; Alembic source head is `027`.
+- Current repository source baseline: verify `main` and `origin/main` before each task. At the Phase 2 organization change, both resolve to `af728a17086d28ee68c2b0b35bdb6c8bf383b9cf`; this is a source baseline, not production evidence.
 - Closed Ubuntu deployment evidence and H11 operational acceptance are preserved in `docs/2026-12-19-closed-deployment.md` and `docs/2026-12-19-h11-activation-readiness.md`. Do not treat them as evidence that a future pilot is active.
 - **Phase 0 is partially verified:** manual Telegram publishing, image/affiliate-link delivery, and scheduling were operator-verified; controlled live failure/retry verification remains pending.
 - Phase 3A Page connection, Phase 3B Facebook publishing backend, Phase 3C.1 frontend destination selection, Phase 3C.2 Queue Display & Safe Ambiguous Retry, Phase 3C.3 publishing safety/live validation, Phase 4 Operational Dashboard, Phase 5B/5C Automation Configuration, Phase 6B discovery, Phase 7B content preview, Phase 8B Queue preparation, Phase 8C.3 disabled orchestration, Phase 9B.4 AI usage accounting, Phase 9B.5.1 read APIs, Phase 9B.5.2 safe operator actions/audit, Phase 9B.5.3 operations frontend, Phase 9B.5.4 integrated validation/closeout, Phase 9C.2 Telegram duplicate-submission protection, Phase 10 observability, Phase 11 controlled validation, Phase 11.4 supervised deployment hardening, and Phase 12.1B/12.1C.2 frontend workflow work are implemented and merged. Phase 12.1E accessibility closeout and Phase 12.4 revenue attribution remain deferred.
@@ -23,6 +24,20 @@ Later automation reuses existing services: `Discovery → Recommendation → AIC
 - Main Alembic source head is `027`; historical migrations `001–026` are protected.
 - Phase 9B.5.2 operator actions use PostgreSQL row locks and composite workspace/reservation foreign keys; release is only valid before durable submission, review preserves uncertain accounting, and the MVP audit table records successful actions only. `RESTRICT` relationships preserve referenced operational history.
 - Before beginning work, check the actual branch, HEAD, working tree, migrations, and tests. Do not assume this status note is forever current.
+
+### Documentation authority
+
+- `README.md` is the repository entry point and navigation map.
+- `docs/PROJECT_STATUS.md` is the single current status authority.
+- `docs/OPERATIONS.md` is the current operational-procedure authority.
+- `docs/PROJECT_AUDIT.md` records findings, cleanup stages, and evidence limits.
+- `docs/12-current-state-and-automation-roadmap.md` contains automation dependency detail.
+- `docs/product-a-mvp-roadmap.md` contains the Product A feature roadmap and acceptance history.
+- Dated reports, `docs/records/`, `docs/planning/`, and `docs/archive/` preserve evidence or historical proposals; they do not override current status.
+
+Use the evidence vocabulary `IMPLEMENTED`, `CI VERIFIED`, `CONTROLLED VERIFIED`,
+`PREVIOUSLY ACCEPTED`, `UNVERIFIED`, `DEVELOPMENT REQUIRED`, `PROPOSED`, and
+`DEFERRED`. Do not convert a roadmap statement into a production claim.
 
 ## Non-negotiable scope
 
@@ -49,13 +64,22 @@ Later automation reuses existing services: `Discovery → Recommendation → AIC
 
 ## Workflow for every task
 
-1. **Inspect**: read relevant code, `AGENTS.md`, roadmap, docs, and tests; check Git status and current branch.
+1. **Inspect**: read relevant code, `AGENTS.md`, roadmap, docs, and tests; check Git status, current branch, `HEAD`, and `origin/main`.
 2. **Plan**: state scope, affected files, API/DB impacts, edge cases, and test plan. Flag ambiguities and deviations from the roadmap.
-3. **Wait for approval** before implementation when the user requests an inspection/plan or has not authorized code changes.
-4. **Implement narrowly**: avoid unrelated changes and new dependencies unless justified.
+3. **Proceed autonomously** when the user has explicitly authorized the implementation scope. Do not request approval for routine intermediate steps within that scope.
+4. **Implement narrowly**: avoid unrelated changes and new dependencies unless justified. Preserve untracked user files, including local tooling metadata such as `.serena/`.
 5. **Verify**: run focused tests and broader relevant suites where environment permits. Report exact commands and results; explicitly identify tests that could not run.
-6. **Report**: summarize behavior, changed files, regressions, limitations, migrations, and remaining live checks.
-7. **Git safety**: do **not** commit, push, open PRs, merge, rebase, reset, force-push, or alter `main` without explicit authorization for that action. Prefer a fresh feature branch from updated `main` after approval. Never overwrite user changes.
+6. **Update evidence**: synchronize the authoritative status and relevant roadmap documents when the accepted evidence changes. Preserve historical reports.
+7. **Git workflow**: for an authorized change, create a dedicated feature branch from the verified baseline, commit the scoped changes, push the feature branch, and create a draft PR when requested. Never merge into `main`, rebase shared branches, force-push, reset user work, or alter production without explicit owner approval.
+
+### Explicit owner-approval gates
+
+Owner approval remains mandatory for merging into `main`, production deployment or
+SSH access, production migrations, live provider/AI/publishing calls, automation
+activation or safety-gate changes, credentials/secrets, billing or permissions,
+and new product scope. Project backlog maintenance, documentation, branches,
+commits, feature-branch pushes, draft PRs, CI monitoring, and fixes within an
+approved task may be handled autonomously.
 
 ## Phase 0: live Telegram verification gate
 
