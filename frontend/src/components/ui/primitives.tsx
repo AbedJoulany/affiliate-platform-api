@@ -7,44 +7,51 @@ type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
   loading?: boolean;
 };
 
-export function Button({
-  className,
-  variant = "primary",
-  loading,
-  children,
-  disabled,
-  ...props
-}: ButtonProps) {
-  const variants = {
-    primary: "bg-primary text-primary-foreground hover:opacity-90",
-    secondary: "bg-secondary text-secondary-foreground hover:opacity-80",
-    outline: "border border-border bg-surface hover:bg-muted",
-    ghost: "hover:bg-muted",
-    danger: "bg-destructive text-white hover:opacity-90",
-  };
-  return (
-    <button
-      className={cn(
-        "inline-flex h-10 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium outline-none transition focus-visible:ring-2 focus-visible:ring-primary disabled:pointer-events-none disabled:opacity-50",
-        variants[variant],
-        className,
-      )}
-      disabled={disabled || loading}
-      aria-busy={loading || undefined}
-      {...props}
-    >
-      {loading && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
-      {children}
-    </button>
-  );
-}
+export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
+  function Button(
+    {
+      className,
+      variant = "primary",
+      loading,
+      children,
+      disabled,
+      ...props
+    },
+    ref,
+  ) {
+    const variants = {
+      primary: "bg-primary text-primary-foreground hover:opacity-90",
+      secondary: "bg-secondary text-secondary-foreground hover:opacity-80",
+      outline: "border border-border bg-surface hover:bg-muted",
+      ghost: "hover:bg-muted",
+      danger: "bg-destructive text-white hover:opacity-90",
+    };
+    return (
+      <button
+        ref={ref}
+        className={cn(
+          "inline-flex h-10 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium outline-none transition focus-visible:ring-2 focus-visible:ring-primary disabled:pointer-events-none disabled:opacity-50",
+          variants[variant],
+          className,
+        )}
+        disabled={disabled || loading}
+        aria-busy={loading || undefined}
+        {...props}
+      >
+        {loading && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
+        {children}
+      </button>
+    );
+  },
+);
+Button.displayName = "Button";
 
 export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
   ({ className, ...props }, ref) => (
     <input
       ref={ref}
       className={cn(
-        "h-10 w-full rounded-md border border-border bg-background px-3 text-sm outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-primary disabled:opacity-50",
+        "h-10 w-full rounded-md border border-border bg-background px-3 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50",
         className,
       )}
       {...props}
@@ -60,7 +67,7 @@ export const Select = React.forwardRef<
   <select
     ref={ref}
     className={cn(
-      "h-10 w-full rounded-md border border-border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-primary",
+      "h-10 w-full rounded-md border border-border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary",
       className,
     )}
     {...props}
@@ -75,7 +82,7 @@ export const Textarea = React.forwardRef<
   <textarea
     ref={ref}
     className={cn(
-      "min-h-32 w-full resize-y rounded-md border border-border bg-background p-3 text-sm outline-none focus:ring-2 focus:ring-primary",
+      "min-h-32 w-full resize-y rounded-md border border-border bg-background p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary",
       className,
     )}
     {...props}
@@ -186,13 +193,21 @@ export function Drawer({
   className,
   "aria-label": ariaLabel,
 }: DrawerProps) {
+  const closeButtonRef = React.useRef<HTMLButtonElement>(null);
+  const previouslyFocusedRef = React.useRef<HTMLElement | null>(null);
+
   React.useEffect(() => {
     if (!open) return;
+    previouslyFocusedRef.current = document.activeElement as HTMLElement | null;
+    closeButtonRef.current?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      previouslyFocusedRef.current?.focus();
+    };
   }, [open, onClose]);
 
   if (!open) return null;
@@ -221,7 +236,7 @@ export function Drawer({
       >
         <div className="flex items-center justify-between border-b border-border p-4">
           <h2 className="font-semibold">{title}</h2>
-          <Button variant="ghost" className="px-2" aria-label="إغلاق" onClick={onClose}>
+          <Button ref={closeButtonRef} variant="ghost" className="px-2" aria-label="إغلاق" onClick={onClose}>
             <X className="size-4" />
           </Button>
         </div>

@@ -347,8 +347,9 @@ backlog fallback; no duplicate task list is maintained in `docs/`.
 4. **P0 — H12 activation readiness:** close current backup, quota/billing,
    monitoring, runtime, and privileged-control evidence gaps. Activation remains
    owner-controlled and disabled.
-5. **P1 — UI/UX and accessibility:** complete Phase 12.1E mobile, RTL,
-   keyboard/focus, accessibility, overflow, and visual evidence.
+5. **P1 — UI/UX and accessibility:** continue Phase 12.1E validation across
+   connected mobile/RTL workflows and visual evidence. The shared shell
+   accessibility foundation is implemented on the current feature branch.
 6. **P2 — Product discovery and content:** improve only from demonstrated user
    evidence; preserve deterministic recommendations and shared AI/Queue paths.
 7. **P2 — Analytics and affiliate attribution:** decide Product A attribution

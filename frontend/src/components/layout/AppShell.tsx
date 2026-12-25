@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
@@ -64,6 +64,7 @@ function Navigation({
             href={href}
             key={href}
             onClick={onNavigate}
+            aria-current={active ? "page" : undefined}
             title={collapsed ? label : undefined}
           >
             <Icon className="size-4 shrink-0" aria-hidden />
@@ -79,12 +80,43 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [userOpen, setUserOpen] = useState(false);
+  const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
+  const mobileCloseButtonRef = useRef<HTMLButtonElement>(null);
+  const userMenuButtonRef = useRef<HTMLButtonElement>(null);
+  const wasMobileOpenRef = useRef(false);
   const { resolvedTheme, setTheme } = useTheme();
   const { data: user } = useCurrentUser();
   const logout = useLogout();
 
+  useEffect(() => {
+    if (mobileOpen) {
+      mobileCloseButtonRef.current?.focus();
+    } else if (wasMobileOpenRef.current) {
+      mobileMenuButtonRef.current?.focus();
+    }
+    wasMobileOpenRef.current = mobileOpen;
+  }, [mobileOpen]);
+
+  useEffect(() => {
+    if (!mobileOpen && !userOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (mobileOpen) {
+        setMobileOpen(false);
+      } else {
+        setUserOpen(false);
+        userMenuButtonRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileOpen, userOpen]);
+
   return (
     <div className="min-h-screen overflow-x-hidden bg-background text-foreground">
+      <a className="skip-link" href="#main-content">
+        الانتقال إلى المحتوى الرئيسي
+      </a>
       <aside
         className={cn(
           "fixed inset-y-0 right-0 z-40 hidden border-l border-border bg-surface p-3 transition-[width] lg:block",
@@ -121,8 +153,14 @@ export function AppShell({ children }: { children: ReactNode }) {
             onClick={() => setMobileOpen(false)}
             aria-label="إغلاق القائمة"
           />
-          <aside className="absolute inset-y-0 right-0 w-72 bg-surface p-4 shadow-xl">
+          <aside
+            className="absolute inset-y-0 right-0 w-[min(84vw,18rem)] bg-surface p-4 shadow-xl"
+            role="dialog"
+            aria-modal="true"
+            aria-label="التنقل الرئيسي"
+          >
             <Button
+              ref={mobileCloseButtonRef}
               className="mb-5 px-2"
               variant="ghost"
               onClick={() => setMobileOpen(false)}
@@ -146,6 +184,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border bg-background/90 px-4 backdrop-blur sm:px-6">
           <Button
+            ref={mobileMenuButtonRef}
             className="px-2 lg:hidden"
             variant="ghost"
             onClick={() => setMobileOpen(true)}
@@ -153,7 +192,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           >
             <Menu className="size-5" />
           </Button>
-          <div className="hidden text-sm text-muted-foreground sm:block">
+          <div className="hidden text-sm text-muted-foreground sm:block" aria-live="polite">
             مساحة أتمتة التسويق بالعمولة
           </div>
           <div className="relative flex items-center gap-1">
@@ -172,9 +211,12 @@ export function AppShell({ children }: { children: ReactNode }) {
               )}
             </Button>
             <Button
+              ref={userMenuButtonRef}
               variant="ghost"
               onClick={() => setUserOpen((value) => !value)}
               aria-expanded={userOpen}
+              aria-haspopup="menu"
+              aria-controls="account-menu"
             >
               <span className="grid size-7 place-items-center rounded-full bg-primary text-xs text-primary-foreground">
                 {user?.full_name?.slice(0, 1) ?? "م"}
@@ -184,17 +226,23 @@ export function AppShell({ children }: { children: ReactNode }) {
               </span>
             </Button>
             {userOpen && (
-              <div className="absolute left-0 top-12 w-52 rounded-lg border border-border bg-surface p-1 shadow-md">
+              <div
+                id="account-menu"
+                className="absolute left-0 top-12 w-52 rounded-lg border border-border bg-surface p-1 shadow-md"
+                role="menu"
+              >
                 <Link
                   className="flex items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-muted"
                   href="/profile"
                   onClick={() => setUserOpen(false)}
+                  role="menuitem"
                 >
                   <User className="size-4" /> الملف الشخصي
                 </Link>
                 <button
                   className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-muted"
                   onClick={logout}
+                  role="menuitem"
                 >
                   <LogOut className="size-4" /> تسجيل الخروج
                 </button>
