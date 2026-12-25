@@ -36,6 +36,7 @@ from app.facebook.crypto import FacebookTokenCipher
 from app.facebook.publisher import FacebookPublisher, FacebookPublishResult
 from app.models.automation_activation import WorkspaceAutomationActivation
 from app.models.automation_run import AutomationRun, AutomationRunItem
+from app.models.automation_pilot import AutomationPilot, AutomationPilotSlot
 from app.models.channel import TelegramChannel
 from app.models.facebook_page import FacebookPage
 from app.models.product import Product
@@ -424,18 +425,35 @@ class TelegramPublishingService:
         if evidence is None:
             raise ConflictError("Automation run evidence is missing")
         run, checkpoint = evidence
-        if not run.bounded_mode and not settings.automation_bounded_mode_enabled:
+        if not run.bounded_mode and not run.pilot_mode and not settings.automation_bounded_mode_enabled:
             return
+        pilot_channel_id = None
+        if run.pilot_mode:
+            pilot_channel_id = await self.session.scalar(
+                select(AutomationPilot.telegram_channel_id)
+                .join(AutomationPilotSlot, AutomationPilotSlot.pilot_id == AutomationPilot.id)
+                .where(
+                    AutomationPilotSlot.id == run.pilot_slot_id,
+                    AutomationPilot.status == "active",
+                )
+            )
         if (
-            not run.bounded_mode
-            or not settings.automation_bounded_mode_enabled
+            (not run.pilot_mode and (
+                not run.bounded_mode
+                or not settings.automation_bounded_mode_enabled
+                or item.workspace_id != settings.automation_bounded_workspace_id
+                or item.channel_id != settings.automation_bounded_destination_id
+            ))
+            or (run.pilot_mode and (
+                not settings.automation_pilot_mode_enabled
+                or pilot_channel_id is None
+                or item.channel_id != pilot_channel_id
+            ))
             or not settings.automation_workspace_activation_enabled
             or run.status != "running"
             or run.local_date != datetime.now(resolve_timezone("Asia/Jerusalem")).date()
-            or item.workspace_id != settings.automation_bounded_workspace_id
             or item.provider != "telegram"
             or not item.channel_id
-            or item.channel_id != settings.automation_bounded_destination_id
             or checkpoint.queue_item_id != item.id
             or checkpoint.product_id != item.product_id
             or checkpoint.selection_rank != 1

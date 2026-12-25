@@ -4,7 +4,7 @@
 **Status date:** 2026-12-25
 **Classification:** Authoritative project overview and status baseline
 
-**Current source baseline:** `af728a17086d28ee68c2b0b35bdb6c8bf383b9cf`
+**Current source baseline:** `37c961f67543bbcdbf4b15b96073de131fff48fa`
 (`main` and the local `origin/main` reference). This is not a production
 deployment claim. The last accepted production deployment remains
 `50abd93408c4ba040f2485991eab4c9eaadf49be`.
@@ -68,8 +68,9 @@ Manual discovery, selection, editing, queueing, scheduling, and publishing are
 implemented. Bounded automation reuses the existing discovery,
 recommendation, AI content, queue, scheduler, and publisher services. Long-term
 business objectives such as additional publishing platforms, advanced
-analytics, billing, and multi-slot pilot operation remain future or deferred
-work and are not represented as completed MVP capabilities.
+  analytics and billing remain future or deferred work. The two-day pilot
+  contract is implemented as an inactive development capability; it is not a
+  production activation or H12 completion.
 
 ## B. Technical architecture
 
@@ -121,9 +122,15 @@ this document:
 - Failure handling and retention of uncertain outcomes. Uncertain Telegram
   attempts require explicit operator inspection and are not automatically
   replayed, released, or retried.
+- Two-day pilot contract implementation: migration `028`, six durable slots,
+  per-slot run uniqueness, locked request/token/publication reservations,
+  expiry/capacity closeout, and focused contract tests. This is `IMPLEMENTED`
+  at source level only; provider, production, and activation evidence remain
+  `UNVERIFIED`.
 
-Advanced analytics, additional publishing platforms, and multi-slot automation
-are not completed capabilities in this baseline.
+Advanced analytics and additional publishing platforms are not completed
+capabilities in this baseline. The two-day pilot ledger is implemented but
+inactive and unverified against live providers.
 
 ## D. Permanent production server
 
@@ -286,8 +293,9 @@ The owner has approved the following direction:
 - Preserve the existing MVP while completing only explicitly approved work.
 - Maintain strict production/development separation.
 - Start and stop automation manually.
-- Do not implement the proposed two-day pilot until publication limits, slot
-  semantics, expiry, closeout, and acceptance criteria are explicitly approved.
+- Do not activate the implemented two-day pilot until PostgreSQL/concurrency,
+  provider quota, production, and owner-controlled acceptance evidence is
+  complete.
 - Document the project before cleanup, then review and simplify the structure.
 - Remove unnecessary elements only after dependency analysis and explicit
   approval.
@@ -325,8 +333,8 @@ backlog fallback; no duplicate task list is maintained in `docs/`.
 2. **P0 — Development and deployment simplification:** reduce duplicated
    deployment entry points only after dependency review; preserve explicit
    migrations, one Worker/Beat, rollback, and fail-closed gates.
-3. **P0 — Automation pilot safety:** define publication limits, slot/run
-   semantics, expiry, closeout, and acceptance criteria before implementation.
+3. **P0 — Automation pilot safety:** validate the implemented slot/run,
+   reservation, retry, and closeout contract; do not activate it.
 4. **P0 — H12 activation readiness:** close current backup, quota/billing,
    monitoring, runtime, and privileged-control evidence gaps. Activation remains
    owner-controlled and disabled.

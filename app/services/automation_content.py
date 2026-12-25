@@ -153,6 +153,7 @@ class AutomationContentGenerationService:
         on_generation_succeeded: Callable[[AutomationContentProductResult], Awaitable[None]],
         run_lease_owner: str | None = None,
         candidate_product_ids: list[UUID] | None = None,
+        pilot_token_limit: int | None = None,
     ) -> AutomationContentPreviewResponse:
         """Internal path for a validated durable run; no synthetic user is used."""
         return await self._preview(
@@ -167,6 +168,7 @@ class AutomationContentGenerationService:
             on_generation_succeeded=on_generation_succeeded,
             run_lease_owner=run_lease_owner,
             candidate_product_ids=candidate_product_ids,
+            pilot_token_limit=pilot_token_limit,
         )
 
     async def _preview(
@@ -182,6 +184,7 @@ class AutomationContentGenerationService:
         on_before_provider_submission: Callable[[UUID], Awaitable[None]] | None = None,
         run_lease_owner: str | None = None,
         candidate_product_ids: list[UUID] | None = None,
+        pilot_token_limit: int | None = None,
         on_generation_succeeded: (
             Callable[[AutomationContentProductResult], Awaitable[None]] | None
         ) = None,
@@ -307,6 +310,7 @@ class AutomationContentGenerationService:
                             budget_plan = budget_service.plan(
                                 preferences.provider.value,
                                 model_name,
+                                max_total_tokens=pilot_token_limit,
                             )
                         except AutomationAIBudgetError as exc:
                             results.append(
@@ -408,6 +412,7 @@ class AutomationContentGenerationService:
                                 language=preferences.language,
                                 length=preferences.length,
                                 max_output_tokens=budget_plan.output_token_limit,
+                                max_total_tokens=pilot_token_limit,
                             ),
                             timeout=remaining,
                         )

@@ -13,6 +13,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    text,
     UniqueConstraint,
 )
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
@@ -24,6 +25,7 @@ from app.core.model_mixins import TimestampMixin, UUIDPrimaryKeyMixin
 if TYPE_CHECKING:
     from app.models.automation_evidence import AutomationDiscoveryEvidence
     from app.models.automation_policy import AutomationPolicy
+    from app.models.automation_pilot import AutomationPilotSlot
     from app.models.queue import QueueItem
     from app.models.workspace import Workspace
 
@@ -33,11 +35,14 @@ class AutomationRun(Base, UUIDPrimaryKeyMixin, TimestampMixin):
 
     __tablename__ = "automation_runs"
     __table_args__ = (
-        UniqueConstraint(
+        Index(
+            "uq_automation_runs_nonpilot_workspace_policy_local_date",
             "workspace_id",
             "policy_id",
             "local_date",
-            name="uq_automation_runs_workspace_policy_local_date",
+            unique=True,
+            postgresql_where=text("pilot_slot_id IS NULL"),
+            sqlite_where=text("pilot_slot_id IS NULL"),
         ),
         CheckConstraint("policy_revision > 0", name="ck_automation_runs_revision_positive"),
         CheckConstraint(
@@ -80,6 +85,10 @@ class AutomationRun(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     skipped_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     failed_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     bounded_mode: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    pilot_mode: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    pilot_slot_id: Mapped[UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("automation_pilot_slots.id", ondelete="RESTRICT"), nullable=True
+    )
     discovery_request_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     error_category: Mapped[str | None] = mapped_column(String(100), nullable=True)
     error_summary: Mapped[str | None] = mapped_column(String(500), nullable=True)
@@ -93,6 +102,7 @@ class AutomationRun(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         "AutomationDiscoveryEvidence", back_populates="run", uselist=False,
         cascade="all, delete-orphan"
     )
+    pilot_slot: Mapped["AutomationPilotSlot | None"] = relationship("AutomationPilotSlot")
 
 
 class AutomationRunItem(Base, UUIDPrimaryKeyMixin, TimestampMixin):

@@ -6,19 +6,20 @@
 > is saved disabled. Emergency stop remains on. No pilot or live activation
 > has been approved. The 18 December handoff below is historical.
 
-**Status:** H11 accepted; two-day intensive pilot remains proposed and inactive
-**Current repository source:** `af728a17086d28ee68c2b0b35bdb6c8bf383b9cf`
+**Status:** H11 accepted; two-day intensive pilot contract implemented and inactive
+**Current repository source:** `37c961f67543bbcdbf4b15b96073de131fff48fa`
 **Accepted production deployment:** `50abd93408c4ba040f2485991eab4c9eaadf49be`
-**Alembic source head:** `027`
+**Alembic source head:** `028` (development branch; production remains `027`)
 
 Use [PROJECT_STATUS.md](./PROJECT_STATUS.md) for the concise session handoff.
 This document records the evidence and dependency detail behind that status.
 Historical phase reports remain historical records and are not rewritten as
 current verification.
 
-The pilot contract is not approved for implementation. Do not add publication
-limits, slot semantics, expiry, closeout, or activation behavior until the
-owner explicitly approves those acceptance criteria.
+The owner-approved pilot contract is implemented in migration `028` and remains
+inactive by default. This implementation does not authorize production
+deployment, provider calls, Redis latch creation, workspace activation, or H12
+activation.
 
 ## Evidence vocabulary
 
@@ -81,7 +82,7 @@ Recurring mode derives the cycle date in the configured workspace timezone.
 Fixed-date mode is retained. A daily slot more than 120 minutes late must be
 recorded as missed. The approved window is distinct from the per-run timeout.
 
-### D. H11 closeout and proposed intensive pilot
+### D. H11 closeout and implemented pilot contract
 
 H11 passed as a closed operational exercise. The accepted evidence is retained
 in [the H11 record](2026-12-19-h11-activation-readiness.md) and [closed
@@ -89,39 +90,36 @@ deployment evidence](2026-12-19-closed-deployment.md). Execution remains
 disabled: the policy is saved disabled, the emergency stop is on, and the Redis
 latch is absent.
 
-The owner has proposed a two-day intensive pilot with multiple daily
-publications. This replaces the former seven-day pilot proposal but is not an
-activation decision. Current source assessment:
+The owner-approved two-day intensive pilot replaces the former seven-day
+proposal. It is implemented as a durable, server-controlled contract but is not
+an activation decision. The implementation uses the existing Discovery,
+AIContentService, QueueService, scheduler, and publisher path.
 
 | Concern | Assessment | Status |
 | --- | --- | --- |
-| Two/three/five publications per day | Slot generator and policy allow up to 10; destination occupancy lock prevents conflicting slots | Supported by existing scheduling primitives; end-to-end bounded evidence required |
-| Multiple slots vs. multiple products per run | Slots are supported; bounded orchestration claims one daily run and one selected product | DEVELOPMENT REQUIRED for the pilot contract |
-| Run uniqueness | Durable claim is unique per workspace/policy/local date, not per slot | DEVELOPMENT REQUIRED if each publication is a distinct run |
-| Discovery bounds | Bounded configuration is one request, page size 20 | Supported at configuration level; test effective client call count |
-| AI request/token budgets | PostgreSQL reservations enforce configured daily workspace/global request and token limits | Supported; provider quota/billing is unverified and limits must be sized for the selected publication count |
-| Publishing limits | Queue scheduling and destination capacity locks exist; current bounded policy is one post/day | DEVELOPMENT REQUIRED to make 2/3/5 enforceable and observable |
-| Duplicate prevention | Product seven-day history, queue ownership, submission guards, and unresolved-attempt blocking exist | Supported, but multi-slot integration tests are required |
+| Two/three/five publications per day | The approved pilot is fixed at three daily publication attempts and six total; durable slot reservations enforce the limits | IMPLEMENTED in source; end-to-end evidence required |
+| Multiple slots vs. multiple products per run | Six durable slots, one selected product per slot, shared orchestration path | IMPLEMENTED in source; mocked/provider evidence required |
+| Run uniqueness | Pilot runs use a unique durable slot identity; non-pilot daily uniqueness is preserved by a partial unique index | IMPLEMENTED; PostgreSQL concurrency evidence required |
+| Discovery bounds | One reserved request per slot, maximum page size 20, provider retries must be zero | IMPLEMENTED in source; provider-path evidence required |
+| AI request/token budgets | One reserved attempt per slot, 6,000-token conservative reservation, 18,000 daily and 36,000 total | IMPLEMENTED in source; provider quota/billing is unverified |
+| Publishing limits | Three daily and six total publication-attempt reservations at the pilot ledger | IMPLEMENTED in source; publisher-path evidence required |
+| Duplicate prevention | Existing seven-day product history and unresolved-attempt blocking are reused | IMPLEMENTED in shared Queue path; integration evidence required |
 | Lease/concurrency safety | Row locks, run leases, fencing, one Worker, and one Beat are implemented | Supported; no second scheduler may be introduced |
 | Missed-run recovery | Missed slots close after the recovery window; safe generated-content recovery avoids new AI calls | Supported for current daily path; multi-slot recovery needs explicit tests |
-| Two-day expiration/closeout | No pilot-specific durable expiry or automatic closeout exists | DEVELOPMENT REQUIRED |
-| Provider quotas/cost | Internal budgets are not USD caps; AliExpress/Gemini/Telegram account safeguards remain unverified | DEVELOPMENT REQUIRED before activation |
+| Two-day expiration/closeout | Durable expiry, missed-slot closure, capacity closeout, and gate/error closeout are implemented without changing global gates | IMPLEMENTED in source; recovery evidence required |
+| Provider quotas/cost | Internal budgets are not USD caps; AliExpress/Gemini/Telegram account safeguards remain unverified | REQUIRED before activation |
 
-Recommended smallest safe path: retain the existing single Worker/Beat and
-shared services; add a pilot-scoped, server-controlled end timestamp and
-publication-count policy; model each daily slot as a uniquely claimed slot (or
-explicitly prove one run can own several slots); enforce the count at the
-destination lock and publisher boundary; close the pilot automatically at the
-end timestamp by turning off execution eligibility and keeping the emergency
-stop on; then add mocked PostgreSQL integration tests for 2, 3, and 5 slots,
-duplicate races, missed slots, lease expiry, uncertain submissions, and
-closeout. Do not increase production limits, change the Redis latch, or make
-provider calls until owner approval and account-quota evidence exist.
+Next implementation scope is focused mocked/PostgreSQL validation of the
+implemented contract: concurrency, DST slot materialization, reservation
+limits, no-retry configuration, duplicate races, missed slots, uncertain
+submissions, emergency-stop behavior, and closeout. Do not increase limits,
+change the Redis latch, deploy migration `028`, or make provider calls until
+the separate owner-controlled activation decision and quota evidence exist.
 
 ### E. Approved limits and actual enforcement
 
-The [approved policy](PROJECT_STATUS.md#owner-approved-operating-policy--not-yet-applied)
-is pending application. Verify ALIEXPRESS_MAX_RETRIES=0, AI_MAX_ATTEMPTS=1 and
+The approved pilot contract is implemented but unapplied. Verify
+ALIEXPRESS_MAX_RETRIES=0, AI_MAX_ATTEMPTS=1 and
 TELEGRAM_MAX_RETRIES=0 on the actual path. Defaults are 3, 2 and 3 respectively.
 The Celery publishing decorator still specifies three retries for escaped
 TelegramPublishError. The bounded handler catches ordinary per-item failures.
@@ -196,7 +194,8 @@ Acceptance:
 ### Phase 3 — Final Activation
 
 Scope: one supervised Ubuntu cycle, followed by an owner-approved two-day
-intensive pilot and stability review. The pilot remains proposed and disabled.
+  intensive pilot and stability review. The pilot implementation remains inactive
+  and disabled.
 
 Acceptance:
 

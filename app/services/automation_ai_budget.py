@@ -57,7 +57,13 @@ class AutomationAIBudgetService:
         self.session = session
         self.settings = settings or get_settings()
 
-    def plan(self, provider: str, model: str) -> AutomationAIBudgetPlan:
+    def plan(
+        self,
+        provider: str,
+        model: str,
+        *,
+        max_total_tokens: int | None = None,
+    ) -> AutomationAIBudgetPlan:
         settings = self.settings
         values = (
             settings.automation_ai_workspace_daily_request_limit,
@@ -76,6 +82,10 @@ class AutomationAIBudgetService:
         output_limit = settings.automation_ai_max_output_tokens
         if output_limit is None or output_limit > bounds.max_output_tokens:
             raise AutomationAIBudgetUnavailable("ai_output_limit_is_unsupported")
+        if max_total_tokens is not None:
+            if max_total_tokens <= 0 or output_limit > max_total_tokens:
+                raise AutomationAIBudgetUnavailable("ai_pilot_token_limit_is_unsupported")
+            bounds = ModelTokenBounds(max_total_tokens - output_limit, output_limit)
         return AutomationAIBudgetPlan(
             provider=provider,
             model=model,
