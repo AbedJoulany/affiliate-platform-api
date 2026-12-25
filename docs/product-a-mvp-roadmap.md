@@ -5,7 +5,7 @@ it is not the current runtime-status authority. Use
 [`PROJECT_STATUS.md`](PROJECT_STATUS.md) for current status and
 [`OPERATIONS.md`](OPERATIONS.md) for operational procedures. Current repository
 integration source baseline: `5ba5cd66692e421b20a2cf6d6bb1a5f8f2c330f1`; current
-development candidate: `e2814b4aa88efe27d0ed504cb9275d2c1045839c`; source
+development candidate: `63cca7de5ef769857ebffa21af9385413451923c`; source
 Alembic head `028`; last accepted production deployment:
 `50abd93408c4ba040f2485991eab4c9eaadf49be`.
 

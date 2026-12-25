@@ -6,7 +6,7 @@
 
 **Current integration baseline:** `5ba5cd66692e421b20a2cf6d6bb1a5f8f2c330f1`
 (`main` and the local `origin/main` reference). The current development
-candidate is `e2814b4aa88efe27d0ed504cb9275d2c1045839c` on
+candidate is `63cca7de5ef769857ebffa21af9385413451923c` on
 `ui-ux-closeout-increment`. Neither is a production deployment claim. The last
 accepted production deployment remains
 `50abd93408c4ba040f2485991eab4c9eaadf49be`.

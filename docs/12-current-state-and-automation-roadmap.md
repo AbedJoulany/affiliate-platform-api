@@ -8,7 +8,7 @@
 
 **Status:** H11 accepted; two-day intensive pilot contract implemented and inactive
 **Current integration source:** `5ba5cd66692e421b20a2cf6d6bb1a5f8f2c330f1`
-**Current development candidate:** `e2814b4aa88efe27d0ed504cb9275d2c1045839c`
+**Current development candidate:** `63cca7de5ef769857ebffa21af9385413451923c`
 **Accepted production deployment:** `50abd93408c4ba040f2485991eab4c9eaadf49be`
 **Alembic source head:** `028` (development branch; production remains `027`)
 

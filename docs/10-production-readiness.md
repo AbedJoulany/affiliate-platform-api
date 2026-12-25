@@ -5,7 +5,7 @@
 
 > **Current source note:** the current integration baseline is
 > `5ba5cd66692e421b20a2cf6d6bb1a5f8f2c330f1`; the development candidate is
-> `e2814b4aa88efe27d0ed504cb9275d2c1045839c`; and the source Alembic head is
+> `63cca7de5ef769857ebffa21af9385413451923c`; and the source Alembic head is
 > `028`. The production and historical references below are retained as
 > historical evidence unless explicitly marked otherwise.
 
