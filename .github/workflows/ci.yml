@@ -117,7 +117,8 @@ jobs:
             ops/mp4b_maintenance.py \
             ops/affiliate_monitor_contract.py \
             ops/affiliate-monitor-worker-probe.py \
-            ops/affiliate-monitor-closed-aware.py
+            ops/affiliate-monitor-closed-aware.py \
+            ops/mp4b_production_installer.py
       - name: Run Linux-only H12/O15 and automation safety tests
         run: >-
           python -m pytest -q
@@ -130,6 +131,7 @@ jobs:
           tests/test_protected_live_redis.py
           tests/test_mp4b_maintenance.py
           tests/test_affiliate_monitor_contract.py
+          tests/test_mp4b_production_installer.py
       - name: Lint H12/O15 and safety tests
         run: >-
           python -m ruff check
@@ -145,6 +147,8 @@ jobs:
           ops/affiliate-monitor-worker-probe.py
           ops/affiliate-monitor-closed-aware.py
           tests/test_affiliate_monitor_contract.py
+          ops/mp4b_production_installer.py
+          tests/test_mp4b_production_installer.py
 
   frontend:
     runs-on: ubuntu-latest
