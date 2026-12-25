@@ -103,7 +103,7 @@ class RecurringInstallerControlFlowTests(unittest.TestCase):
             "--expected-revision",
             "RELEASE_ROOT",
             "CONFIG_ROOT",
-            "git fsck --no-progress --strict",
+            "fsck --no-progress --strict",
             "AUTOMATION_BOUNDED_RECURRING_MODE_ENABLED: \"true\"",
             "AUTOMATION_AI_BUDGET_ENABLED: \"true\"",
         ):
