@@ -656,9 +656,7 @@ class AutomationContentGenerationService:
     ) -> EffectiveContentPreferences:
         try:
             return EffectiveContentPreferences(
-                provider=AIProviderType(
-                    policy.ai_provider or settings.default_ai_provider.value
-                ),
+                provider=AIProviderType(policy.ai_provider or settings.default_ai_provider.value),
                 language=ContentLanguage(
                     policy.content_language or settings.default_content_language.value
                 ),
@@ -768,9 +766,7 @@ class AutomationContentGenerationService:
                     idempotency_key,
                     idempotency_record,
                 )
-                raise ConflictError(
-                    "Equivalent content generation request is already protected"
-                )
+                raise ConflictError("Equivalent content generation request is already protected")
             return _GuardClaim(
                 client,
                 idempotency_key,

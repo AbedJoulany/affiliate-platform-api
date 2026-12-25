@@ -315,9 +315,7 @@ class AutomationAIBudgetService:
         )
 
     async def _usage_for_global_day(self, usage_day) -> tuple[int, int]:
-        return await self._usage(
-            AutomationAIUsageReservation.global_usage_date == usage_day
-        )
+        return await self._usage(AutomationAIUsageReservation.global_usage_date == usage_day)
 
     async def _usage_for_workspace_day(self, workspace_id: UUID, usage_day) -> tuple[int, int]:
         return await self._usage(

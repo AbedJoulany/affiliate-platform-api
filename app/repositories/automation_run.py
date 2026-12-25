@@ -97,9 +97,7 @@ class AutomationRunRepository:
         else:
             conditions.append(AutomationRun.lease_expires_at <= now)
         result = await self.session.execute(
-            update(AutomationRun)
-            .where(*conditions)
-            .values(**values)
+            update(AutomationRun).where(*conditions).values(**values)
         )
         return result.rowcount == 1
 
@@ -141,10 +139,7 @@ class AutomationRunRepository:
                 now,
             )
         result = await self.session.execute(
-            update(AutomationRun)
-            .where(*conditions)
-            .values(**values)
-            .returning(AutomationRun.id)
+            update(AutomationRun).where(*conditions).values(**values).returning(AutomationRun.id)
         )
         started_id = result.scalar_one_or_none()
         if started_id is None:

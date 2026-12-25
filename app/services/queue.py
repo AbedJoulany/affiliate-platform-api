@@ -35,8 +35,8 @@ from app.events.schemas import (
 from app.facebook.crypto import FacebookTokenCipher
 from app.facebook.publisher import FacebookPublisher, FacebookPublishResult
 from app.models.automation_activation import WorkspaceAutomationActivation
-from app.models.automation_run import AutomationRun, AutomationRunItem
 from app.models.automation_pilot import AutomationPilot, AutomationPilotSlot
+from app.models.automation_run import AutomationRun, AutomationRunItem
 from app.models.channel import TelegramChannel
 from app.models.facebook_page import FacebookPage
 from app.models.product import Product
@@ -87,9 +87,7 @@ IDEMPOTENCY_WINDOW = timedelta(hours=24)
 # Terminal failure category after all retry paths are exhausted (or the error is
 # not Celery-retryable). The matching QueueItem is then moved to QueueStatus.FAILED.
 DEAD_LETTER_ERROR_CODE = "dead_letter"
-PUBLISHABLE_STATUSES = frozenset(
-    {QueueStatus.QUEUED, QueueStatus.SCHEDULED, QueueStatus.PUBLISHED}
-)
+PUBLISHABLE_STATUSES = frozenset({QueueStatus.QUEUED, QueueStatus.SCHEDULED, QueueStatus.PUBLISHED})
 DEFAULT_AFFILIATE_BUTTON_TEXT = "اشتري الآن"
 
 
@@ -328,8 +326,12 @@ class TelegramPublishingService:
             # failed attempts forever.
             if isinstance(exc, FacebookPublishError) and exc.ambiguous:
                 await self._mark_attempt_failed(
-                    attempt, exc, terminal=True, ambiguous=True,
-                    workspace_id=item.workspace_id, queue_id=item.id,
+                    attempt,
+                    exc,
+                    terminal=True,
+                    ambiguous=True,
+                    workspace_id=item.workspace_id,
+                    queue_id=item.id,
                 )
                 await self._mark_item_failed(item, previous_status)
                 raise
@@ -425,7 +427,11 @@ class TelegramPublishingService:
         if evidence is None:
             raise ConflictError("Automation run evidence is missing")
         run, checkpoint = evidence
-        if not run.bounded_mode and not run.pilot_mode and not settings.automation_bounded_mode_enabled:
+        if (
+            not run.bounded_mode
+            and not run.pilot_mode
+            and not settings.automation_bounded_mode_enabled
+        ):
             return
         pilot_channel_id = None
         if run.pilot_mode:
@@ -438,17 +444,23 @@ class TelegramPublishingService:
                 )
             )
         if (
-            (not run.pilot_mode and (
-                not run.bounded_mode
-                or not settings.automation_bounded_mode_enabled
-                or item.workspace_id != settings.automation_bounded_workspace_id
-                or item.channel_id != settings.automation_bounded_destination_id
-            ))
-            or (run.pilot_mode and (
-                not settings.automation_pilot_mode_enabled
-                or pilot_channel_id is None
-                or item.channel_id != pilot_channel_id
-            ))
+            (
+                not run.pilot_mode
+                and (
+                    not run.bounded_mode
+                    or not settings.automation_bounded_mode_enabled
+                    or item.workspace_id != settings.automation_bounded_workspace_id
+                    or item.channel_id != settings.automation_bounded_destination_id
+                )
+            )
+            or (
+                run.pilot_mode
+                and (
+                    not settings.automation_pilot_mode_enabled
+                    or pilot_channel_id is None
+                    or item.channel_id != pilot_channel_id
+                )
+            )
             or not settings.automation_workspace_activation_enabled
             or run.status != "running"
             or run.local_date != datetime.now(resolve_timezone("Asia/Jerusalem")).date()
@@ -464,7 +476,8 @@ class TelegramPublishingService:
             raise ConflictError("Bounded publication is outside the approved run")
         # Reject before the durable claim. Never split, truncate or detach the CTA.
         limit = (
-            TELEGRAM_MAX_CAPTION_LENGTH if self._resolve_image_url(item)
+            TELEGRAM_MAX_CAPTION_LENGTH
+            if self._resolve_image_url(item)
             else TELEGRAM_MAX_MESSAGE_LENGTH
         )
         if not item.content.strip() or len(item.content) > limit:
@@ -636,7 +649,9 @@ class TelegramPublishingService:
         destination_id = (
             chat_id
             if provider == "telegram"
-            else item.facebook_page.facebook_page_id if item.facebook_page else None
+            else item.facebook_page.facebook_page_id
+            if item.facebook_page
+            else None
         )
         message_type = "photo" if image_url else "text"
         parse_mode = None
@@ -676,9 +691,7 @@ class TelegramPublishingService:
         UPDATE keeps the FK stable.
         """
         await self.session.execute(
-            update(QueuePublishAttempt)
-            .where(QueuePublishAttempt.id == attempt.id)
-            .values(**values)
+            update(QueuePublishAttempt).where(QueuePublishAttempt.id == attempt.id).values(**values)
         )
         await self.session.flush()
         await self.session.refresh(attempt)
@@ -829,6 +842,7 @@ class TelegramPublishingService:
     def _facebook_token(page: FacebookPage) -> str:
         from app.core.config import get_settings
         from app.services.exceptions import ServiceError
+
         try:
             return FacebookTokenCipher(get_settings().facebook_token_encryption_key).decrypt(
                 page.encrypted_access_token
@@ -1103,9 +1117,7 @@ class QueueService:
 
         item = QueueItem(
             title=(
-                payload.title
-                if payload.title is not None
-                else (product.title if product else None)
+                payload.title if payload.title is not None else (product.title if product else None)
             ),
             content=payload.content,
             status=payload.status,

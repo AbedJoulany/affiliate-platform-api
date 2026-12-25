@@ -52,7 +52,9 @@ class AutomationPilotService:
         if overlapping is not None:
             raise AutomationPilotError("An overlapping pilot already exists for this workspace")
 
-        starts_at = resolve_local_time(datetime.combine(start_date, time.min), timezone).astimezone(UTC)
+        starts_at = resolve_local_time(datetime.combine(start_date, time.min), timezone).astimezone(
+            UTC
+        )
         expires_at = resolve_local_time(
             datetime.combine(end_date + timedelta(days=1), time.min), timezone
         ).astimezone(UTC)
@@ -100,7 +102,9 @@ class AutomationPilotService:
         await self.session.flush()
         return pilot
 
-    async def get_active(self, pilot_id: UUID, *, for_update: bool = False) -> AutomationPilot | None:
+    async def get_active(
+        self, pilot_id: UUID, *, for_update: bool = False
+    ) -> AutomationPilot | None:
         statement = select(AutomationPilot).where(
             AutomationPilot.id == pilot_id,
             AutomationPilot.status == "active",
@@ -125,7 +129,9 @@ class AutomationPilotService:
         )
         return True
 
-    async def claim_due_slot(self, pilot_id: UUID, *, now: datetime, recovery_minutes: int = 120) -> AutomationPilotSlot | None:
+    async def claim_due_slot(
+        self, pilot_id: UUID, *, now: datetime, recovery_minutes: int = 120
+    ) -> AutomationPilotSlot | None:
         pilot = await self.get_active(pilot_id, for_update=True)
         if pilot is None:
             return None
@@ -133,17 +139,21 @@ class AutomationPilotService:
             await self.session.flush()
             return None
         slots = (
-            await self.session.execute(
-                select(AutomationPilotSlot)
-                .where(
-                    AutomationPilotSlot.pilot_id == pilot.id,
-                    AutomationPilotSlot.status == "scheduled",
-                    AutomationPilotSlot.scheduled_for <= now,
+            (
+                await self.session.execute(
+                    select(AutomationPilotSlot)
+                    .where(
+                        AutomationPilotSlot.pilot_id == pilot.id,
+                        AutomationPilotSlot.status == "scheduled",
+                        AutomationPilotSlot.scheduled_for <= now,
+                    )
+                    .order_by(AutomationPilotSlot.scheduled_for, AutomationPilotSlot.id)
+                    .with_for_update()
                 )
-                .order_by(AutomationPilotSlot.scheduled_for, AutomationPilotSlot.id)
-                .with_for_update()
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         for slot in slots:
             if now - slot.scheduled_for > timedelta(minutes=recovery_minutes):
                 slot.status = "missed"
@@ -167,7 +177,9 @@ class AutomationPilotService:
         ).scalar_one()
         slot = (
             await self.session.execute(
-                select(AutomationPilotSlot).where(AutomationPilotSlot.id == slot_id).with_for_update()
+                select(AutomationPilotSlot)
+                .where(AutomationPilotSlot.id == slot_id)
+                .with_for_update()
             )
         ).scalar_one()
         if pilot.status != "active" or slot.status not in {"claimed", "running"}:
@@ -210,7 +222,11 @@ class AutomationPilotService:
                 AutomationPilotSlot.ai_attempt_reserved.is_(True),
             )
         )
-        if int(attempts or 0) >= pilot.max_ai_attempts or int(total or 0) + tokens > pilot.max_total_ai_tokens or int(daily or 0) + tokens > pilot.max_daily_ai_tokens:
+        if (
+            int(attempts or 0) >= pilot.max_ai_attempts
+            or int(total or 0) + tokens > pilot.max_total_ai_tokens
+            or int(daily or 0) + tokens > pilot.max_daily_ai_tokens
+        ):
             raise AutomationPilotError("Pilot AI budget exhausted")
         slot.ai_attempt_reserved = True
         slot.ai_reserved_tokens = tokens
@@ -233,24 +249,33 @@ class AutomationPilotService:
                 AutomationPilotSlot.publication_attempt_reserved.is_(True),
             )
         )
-        if int(total or 0) >= pilot.max_total_publications or int(daily or 0) >= pilot.max_daily_publications:
+        if (
+            int(total or 0) >= pilot.max_total_publications
+            or int(daily or 0) >= pilot.max_daily_publications
+        ):
             raise AutomationPilotError("Pilot publication limit reached")
         slot.publication_attempt_reserved = True
         await self.session.flush()
 
-    async def finish_slot(self, slot_id: UUID, *, status: str, now: datetime, reason: str | None = None) -> None:
+    async def finish_slot(
+        self, slot_id: UUID, *, status: str, now: datetime, reason: str | None = None
+    ) -> None:
         if status not in {"completed", "failed", "uncertain", "cancelled"}:
             raise AutomationPilotError("Invalid pilot slot terminal status")
         slot = await self.session.get(AutomationPilotSlot, slot_id)
         if slot is not None:
             pilot = (
                 await self.session.execute(
-                    select(AutomationPilot).where(AutomationPilot.id == slot.pilot_id).with_for_update()
+                    select(AutomationPilot)
+                    .where(AutomationPilot.id == slot.pilot_id)
+                    .with_for_update()
                 )
             ).scalar_one()
             slot = (
                 await self.session.execute(
-                    select(AutomationPilotSlot).where(AutomationPilotSlot.id == slot_id).with_for_update()
+                    select(AutomationPilotSlot)
+                    .where(AutomationPilotSlot.id == slot_id)
+                    .with_for_update()
                 )
             ).scalar_one()
             slot.status = status
@@ -268,17 +293,26 @@ class AutomationPilotService:
                     AutomationPilotSlot.status == "scheduled",
                 )
             )
-            if int(publication_count or 0) >= pilot.max_total_publications or int(remaining or 0) == 0:
+            if (
+                int(publication_count or 0) >= pilot.max_total_publications
+                or int(remaining or 0) == 0
+            ):
                 pilot.status = "closed"
                 pilot.closed_at = now
-                pilot.closeout_reason = "capacity_reached" if int(publication_count or 0) >= pilot.max_total_publications else "slots_exhausted"
+                pilot.closeout_reason = (
+                    "capacity_reached"
+                    if int(publication_count or 0) >= pilot.max_total_publications
+                    else "slots_exhausted"
+                )
                 await self.session.execute(
                     update(AutomationPilotSlot)
                     .where(
                         AutomationPilotSlot.pilot_id == pilot.id,
                         AutomationPilotSlot.status == "scheduled",
                     )
-                    .values(status="cancelled", closeout_reason=pilot.closeout_reason, completed_at=now)
+                    .values(
+                        status="cancelled", closeout_reason=pilot.closeout_reason, completed_at=now
+                    )
                 )
             await self.session.flush()
 
@@ -293,7 +327,9 @@ class AutomationPilotService:
         pilot.closeout_reason = reason
         await self.session.execute(
             update(AutomationPilotSlot)
-            .where(AutomationPilotSlot.pilot_id == pilot_id, AutomationPilotSlot.status == "scheduled")
+            .where(
+                AutomationPilotSlot.pilot_id == pilot_id, AutomationPilotSlot.status == "scheduled"
+            )
             .values(status="cancelled", closeout_reason=reason, completed_at=now)
         )
         await self.session.flush()

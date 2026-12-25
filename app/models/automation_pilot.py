@@ -2,7 +2,17 @@ from datetime import date, datetime, time
 from typing import TYPE_CHECKING
 from uuid import UUID
 
-from sqlalchemy import Boolean, CheckConstraint, Date, DateTime, ForeignKey, Integer, String, Time, UniqueConstraint
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Time,
+    UniqueConstraint,
+)
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -26,16 +36,35 @@ class AutomationPilot(Base, UUIDPrimaryKeyMixin, TimestampMixin):
             name="ck_automation_pilots_status",
         ),
         CheckConstraint("max_slots = 6", name="ck_automation_pilots_max_slots"),
-        CheckConstraint("max_daily_publications = 3", name="ck_automation_pilots_daily_publications"),
-        CheckConstraint("max_total_publications = 6", name="ck_automation_pilots_total_publications"),
+        CheckConstraint(
+            "max_daily_publications = 3", name="ck_automation_pilots_daily_publications"
+        ),
+        CheckConstraint(
+            "max_total_publications = 6", name="ck_automation_pilots_total_publications"
+        ),
         CheckConstraint("max_total_ai_tokens = 36000", name="ck_automation_pilots_total_ai_tokens"),
         CheckConstraint("max_daily_ai_tokens = 18000", name="ck_automation_pilots_daily_ai_tokens"),
-        UniqueConstraint("workspace_id", "start_date", "end_date", name="uq_automation_pilots_workspace_dates"),
+        UniqueConstraint(
+            "workspace_id", "start_date", "end_date", name="uq_automation_pilots_workspace_dates"
+        ),
     )
 
-    workspace_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("workspaces.id", ondelete="RESTRICT"), nullable=False, index=True)
-    policy_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("automation_policies.id", ondelete="RESTRICT"), nullable=False)
-    telegram_channel_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("telegram_channels.id", ondelete="RESTRICT"), nullable=False)
+    workspace_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("workspaces.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    policy_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("automation_policies.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    telegram_channel_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("telegram_channels.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
     start_date: Mapped[date] = mapped_column(Date, nullable=False)
     end_date: Mapped[date] = mapped_column(Date, nullable=False)
     timezone: Mapped[str] = mapped_column(String(64), nullable=False, default="Asia/Jerusalem")
@@ -73,14 +102,25 @@ class AutomationPilotSlot(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __table_args__ = (
         UniqueConstraint("pilot_id", "slot_key", name="uq_automation_pilot_slots_key"),
         UniqueConstraint("pilot_id", "scheduled_for", name="uq_automation_pilot_slots_time"),
-        CheckConstraint("status IN ('scheduled', 'claimed', 'running', 'completed', 'missed', 'failed', 'uncertain', 'cancelled')", name="ck_automation_pilot_slots_status"),
+        CheckConstraint(
+            "status IN ('scheduled', 'claimed', 'running', 'completed', 'missed', "
+            "'failed', 'uncertain', 'cancelled')",
+            name="ck_automation_pilot_slots_status",
+        ),
     )
 
-    pilot_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("automation_pilots.id", ondelete="CASCADE"), nullable=False, index=True)
+    pilot_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("automation_pilots.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     slot_key: Mapped[str] = mapped_column(String(32), nullable=False)
     local_date: Mapped[date] = mapped_column(Date, nullable=False)
     local_time: Mapped[time] = mapped_column(Time, nullable=False)
-    scheduled_for: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    scheduled_for: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
+    )
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="scheduled")
     claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -88,6 +128,8 @@ class AutomationPilotSlot(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     discovery_request_reserved: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     ai_attempt_reserved: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     ai_reserved_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    publication_attempt_reserved: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    publication_attempt_reserved: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False
+    )
 
     pilot: Mapped["AutomationPilot"] = relationship(back_populates="slots")
