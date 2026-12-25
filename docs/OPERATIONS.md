@@ -30,18 +30,21 @@ discovery, AI generation, queueing, or publishing.
 The accepted server is the headless Ubuntu 24.04 LTS host affiliate-server.
 Application services are loopback-bound and accessed through SSH tunneling.
 
-- Accepted production deployment: 50abd93408c4ba040f2485991eab4c9eaadf49be.
+- Approved release for the next owner-authenticated deployment:
+  `7df55c191b6d00c945257cbfeeba58f4d8a8a11b`. The parameterized deployment
+  procedure is reusable for later full commit identities.
 - Development checkout: /home/abedallahj/projects/affiliate-platform-api-dev-v1.0.0.
 - Development reference: v1.0.0-mvp at
   e3b8bcdf36aef4d94f5446be161851a0198520c5.
 - Production Compose project: affiliate-home.
 - Database baseline: Alembic revision 027.
 
-The accepted records do not establish a persistent production checkout path.
-The deployment script stages immutable source under
-/var/lib/affiliate-direct-deployment/source-<candidate> and temporary release
-material under /tmp/affiliate-release-<candidate>. Do not treat either as an
-editable checkout.
+The deployment procedure requires a root-owned clean release checkout under
+`/var/lib/affiliate-releases/<full-commit-sha>` and a root-owned `0600`
+environment file under `/var/lib/affiliate-release-config/<full-commit-sha>.env`.
+It archives the exact commit into an immutable deployment stage under
+`/var/lib/affiliate-direct-deployment/source-<candidate>`. Do not treat any
+stage as an editable checkout.
 
 Compose configurations:
 
@@ -360,16 +363,22 @@ State-changing; owner approval required:
     docker compose -f docker-compose.supervised.yml -f docker-compose.automation.yml stop celery-beat celery-worker
     docker compose -f docker-compose.supervised.yml stop api frontend db redis
 
-There is no verified website or shell command in the repository for opening the
-global execution gate, enabling bounded recurring mode, setting the emergency
-stop, or writing the Redis latch. Those remain server-side procedures pending
-owner-approved operational evidence.
+The protected deployment command prepares the accepted closed O1.5A baseline:
+bounded recurring mode and AI budget enforcement enabled, emergency stop
+enabled, execution and workspace activation disabled, and the Redis execution
+latch absent. It never opens H12 activation.
+
+Owner-authenticated deployment command:
+
+    sudo /usr/local/sbin/affiliate-final-deployment.sh \
+      --release <full-commit-sha> --expected-revision <alembic-revision>
 
 ## M. Known limitations and pending verification
 
 - Website-only activation: PARTIAL.
 - Website-only deactivation: PARTIAL.
-- Exact server-side environment/latch/recreation procedure: UNVERIFIED.
+- Exact server-side H12 activation remains owner-controlled and is not part of
+  deployment preparation.
 - In-flight execution cancellation: unsupported; stop boundaries affect later
   checks and cannot reverse submitted Telegram publications.
 - Recurring execution: source/configuration exists, but live operation is not

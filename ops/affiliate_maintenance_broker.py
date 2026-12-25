@@ -25,6 +25,7 @@ import threading
 import time
 import uuid
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 MAX_LIFETIME = 3600
@@ -41,10 +42,11 @@ SCRIPT = "/usr/local/sbin/affiliate-final-maintenance.sh"
 SCRIPT_SHA = "2a9088505b33fc7501f21884100d82a006f36582371bbe7c266a527bf0ad9a5f"
 RECURRING_SCRIPT = "/usr/local/sbin/affiliate-recurring-preparation.sh"
 RECURRING_SCRIPT_SHA = "60ef26e55fd2b29180fe8ea6985cde04eefa5b3de298df4b61eb159e2fcdf7ea"
-DEPLOY_ROOT = "/var/lib/affiliate-direct-deployment/source-50abd93408c4ba040f2485991eab4c9eaadf49be"
+DEPLOY_ROOT = "/var/lib/affiliate-direct-deployment"
+RELEASE_ROOT = "/var/lib/affiliate-releases"
+CURRENT_RELEASE = "/var/lib/affiliate-direct-deployment/release"
 CLOSED_OVERRIDE = "/var/lib/affiliate-direct-deployment/closed.override.yml"
 REVIEW = "/home/abedallahj/affiliate-readiness"
-RELEASE = "/tmp/affiliate-release-50abd93408c4ba040f2485991eab4c9eaadf49be"
 PROJECT = "affiliate-home"
 WORKSPACE = "Affiliate Platform ubunto"
 DOCKER = "/usr/bin/docker"
@@ -138,6 +140,21 @@ def _hash_file(path: str, root: bool = False) -> str:
             h.update(chunk)
     return h.hexdigest()
 
+def _release_state() -> tuple[str, str, str] | None:
+    """Return the protected release, staged source, and expected schema."""
+    try:
+        candidate = Path(CURRENT_RELEASE).read_text(encoding="ascii").strip()
+        expected = Path(f"{DEPLOY_ROOT}/expected-revision").read_text(encoding="ascii").strip()
+    except (OSError, UnicodeError):
+        return None
+    if not re.fullmatch(r"[0-9a-f]{40}", candidate) or not re.fullmatch(r"[0-9]+", expected):
+        return None
+    return (
+        f"{RELEASE_ROOT}/{candidate}",
+        f"{DEPLOY_ROOT}/source-{candidate}",
+        expected,
+    )
+
 
 def _path_check(path: str, root_file: bool = False) -> dict[str, Any]:
     issue = None
@@ -230,15 +247,21 @@ def verify_artifacts() -> dict[str, Any]:
                 os.close(fd)
         except OSError:
             issues.append(f"{label}_open")
-    for label, path in (
-        ("deploy_env", f"{DEPLOY_ROOT}/.env"),
-        ("compose_supervised", f"{DEPLOY_ROOT}/docker-compose.supervised.yml"),
-        ("compose_automation", f"{DEPLOY_ROOT}/docker-compose.automation.yml"),
-        ("closed_override", CLOSED_OVERRIDE),
-    ):
-        checked = _path_check(path, True)
-        if not checked["ok"]:
-            issues.append(label)
+    release_state = _release_state()
+    if release_state is None:
+        issues.append("release_state")
+    else:
+        release, deploy, _ = release_state
+        for label, path in (
+            ("release", release),
+            ("deploy_env", f"{deploy}/.env"),
+            ("compose_supervised", f"{deploy}/docker-compose.supervised.yml"),
+            ("compose_automation", f"{deploy}/docker-compose.automation.yml"),
+            ("closed_override", CLOSED_OVERRIDE),
+        ):
+            checked = _path_check(path, True)
+            if not checked["ok"]:
+                issues.append(label)
     if any(not item["ok"] for item in _deps()):
         issues.append("host_dependencies")
     return {"operation": "verify_artifacts", "ok": not issues, "issues": issues}
@@ -311,6 +334,9 @@ def authorize_token(token: str) -> None:
 
 def diagnostics() -> dict[str, Any]:
     blockers = []
+    release_state = _release_state()
+    release = release_state[0] if release_state else f"{RELEASE_ROOT}/missing"
+    deploy = release_state[1] if release_state else f"{DEPLOY_ROOT}/missing"
     paths = [
         _path_check(p, root)
         for p, root in (
@@ -321,7 +347,9 @@ def diagnostics() -> dict[str, Any]:
             (f"{REVIEW}/check.py", False),
             (f"{REVIEW}/affiliate-monitor.service", False),
             (f"{REVIEW}/affiliate-monitor.timer", False),
-            (f"{RELEASE}/Dockerfile", False),
+            (f"{release}/Dockerfile", True),
+            (f"{deploy}/docker-compose.supervised.yml", True),
+            (f"{deploy}/docker-compose.automation.yml", True),
         )
     ]
     protected_paths = {SOCKET_DIR, STATE, TOKEN, SCRIPT}
@@ -400,10 +428,25 @@ def diagnostics() -> dict[str, Any]:
             }
             if not volumes[name]["ok"]:
                 blockers.append(f"identity:{name}")
-    candidate = _docker(
-        "image", "inspect", "affiliate-platform-backend:50abd93408c4ba040f2485991eab4c9eaadf49be"
-    )
-    images["candidate"] = candidate.returncode == 0
+    candidate_ok = False
+    if release_state is not None:
+        candidate = release_state[0].rsplit("/", 1)[-1]
+        try:
+            image_id = Path(f"{DEPLOY_ROOT}/image-id").read_text(encoding="ascii").strip()
+        except (OSError, UnicodeError):
+            image_id = ""
+        if re.fullmatch(r"sha256:[0-9a-f]{64}", image_id):
+            image = _docker(
+                "image",
+                "inspect",
+                "--format",
+                "{{.Id}}",
+                f"affiliate-platform-backend:{candidate}",
+            )
+            candidate_ok = image.returncode == 0 and _lines(image) == [image_id]
+    images["candidate"] = candidate_ok
+    if not candidate_ok:
+        blockers.append("candidate_image")
     rollback_services = {"api": "api", "worker": "celery-worker", "beat": "celery-beat"}
     for role, service in rollback_services.items():
         ids = [
@@ -485,7 +528,8 @@ def diagnostics() -> dict[str, Any]:
         )
         if r.returncode == 0 and _lines(r):
             revision = _lines(r)[0]
-    if revision != "027":
+    expected_revision = release_state[2] if release_state is not None else ""
+    if not expected_revision or revision != expected_revision:
         blockers.append("database_revision")
     gates = {}
     for name in ("api", "celery-worker", "celery-beat"):

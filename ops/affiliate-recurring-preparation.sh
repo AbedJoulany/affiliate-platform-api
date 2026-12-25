@@ -3,12 +3,10 @@ set -Eeuo pipefail
 umask 077
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C HOME=/nonexistent
 
-readonly IMAGE='affiliate-platform-backend:50abd93408c4ba040f2485991eab4c9eaadf49be'
-readonly IMAGE_ID='sha256:64ae1712ac50d37a06b745b91403ccdf3ee831304f54b162ab9498b91fec8a92'
 readonly PROJECT='affiliate-home'
-readonly DEPLOY='/var/lib/affiliate-direct-deployment/source-50abd93408c4ba040f2485991eab4c9eaadf49be'
 readonly CLOSED='/var/lib/affiliate-direct-deployment/closed.override.yml'
 readonly STATE='/var/lib/affiliate-recurring-preparation'
+readonly DEPLOY_STATE='/var/lib/affiliate-direct-deployment'
 readonly TOKEN='/var/lib/affiliate-final-deployment/automation-owner-token'
 readonly WORKSPACE='e6b163f0-6ebc-47a7-88d6-1a210d082001'
 readonly DESTINATION='4d9eba7b-a846-42fd-a595-1a9d3dde2a0e'
@@ -17,6 +15,17 @@ readonly RUN_ID="$(date -u +%Y%m%dT%H%M%SZ)-$$"
 readonly LOG="$STATE/recurring-$RUN_ID.log"
 readonly PREP="$STATE/recurring-preparation.override.yml"
 readonly RB="$STATE/rollback.override.yml"
+
+test -r "$DEPLOY_STATE/release" && test -r "$DEPLOY_STATE/image-id" && test -r "$DEPLOY_STATE/expected-revision" || {
+  printf '%s\n' 'deployment state is missing; run the protected deployment first' >&2
+  exit 1
+}
+readonly CANDIDATE="$(cat "$DEPLOY_STATE/release")"
+readonly IMAGE="affiliate-platform-backend:$CANDIDATE"
+readonly IMAGE_ID="$(cat "$DEPLOY_STATE/image-id")"
+readonly EXPECTED_REVISION="$(cat "$DEPLOY_STATE/expected-revision")"
+readonly DEPLOY="/var/lib/affiliate-direct-deployment/source-$CANDIDATE"
+[[ "$CANDIDATE" =~ ^[0-9a-f]{40}$ ]] && [[ "$IMAGE_ID" =~ ^sha256:[0-9a-f]{64}$ ]] && [[ "$EXPECTED_REVISION" =~ ^[0-9]+$ ]] || exit 1
 
 DOCKER=(/usr/bin/docker --host=unix:///run/docker.sock)
 COMPOSE=()
@@ -35,7 +44,7 @@ setup_recurring_compose(){ setup_compose; COMPOSE+=( -f "$PREP" ); }
 require_paths(){ test -d "$DEPLOY" && test -f "$DEPLOY/.env" && test -f "$DEPLOY/docker-compose.supervised.yml" && test -f "$DEPLOY/docker-compose.automation.yml" && test -f "$CLOSED"; test ! -L "$CLOSED"; }
 assert_closed(){ local c k v; for c in "$API" "$WORKER" "$BEAT"; do for k in AUTOMATION_EXECUTION_ENABLED AUTOMATION_WORKSPACE_ACTIVATION_ENABLED AUTOMATION_EMERGENCY_STOP; do v=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$c" | awk -F= -v k="$k" '$1==k{print $2}'); case "$k:$v" in AUTOMATION_EXECUTION_ENABLED:false|AUTOMATION_WORKSPACE_ACTIVATION_ENABLED:false|AUTOMATION_EMERGENCY_STOP:true);; *) die "closed gate mismatch";; esac; done; done; }
 assert_latch(){ test "$(docker exec "$REDIS" redis-cli --raw -n 0 EXISTS "$LATCH" | tr -d '[:space:]')" = 0; }
-assert_revision(){ test "$(docker exec "$DB" sh -ceu 'psql -At -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select version_num from public.alembic_version"' | tr -d '[:space:]')" = 027; }
+assert_revision(){ test "$(docker exec "$DB" sh -ceu 'psql -At -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select version_num from public.alembic_version"' | tr -d '[:space:]')" = "$EXPECTED_REVISION"; }
 assert_images(){ for c in "$API" "$WORKER" "$BEAT"; do test "$(docker inspect -f '{{.Config.Image}}' "$c")" = "$IMAGE"; test "$(docker inspect -f '{{.Image}}' "$c")" = "$IMAGE_ID"; done; }
 assert_topology(){ local names; names=$(docker ps --filter "label=com.docker.compose.project=$PROJECT" --format '{{.Names}}' | sort); test "$names" = "$(printf '%s\n' "$PROJECT-api-1" "$PROJECT-celery-beat-1" "$PROJECT-celery-worker-1" "$PROJECT-db-1" "$PROJECT-frontend-1" "$PROJECT-redis-1" | sort)"; test "$(docker ps -q --filter "label=com.docker.compose.service=celery-worker" --filter status=running | wc -l | tr -d ' ')" = 1; test "$(docker ps -q --filter "label=com.docker.compose.service=celery-beat" --filter status=running | wc -l | tr -d ' ')" = 1; docker inspect "$WORKER" --format '{{json .Config.Cmd}}' | grep -F -- '--concurrency=1' >/dev/null; }
 assert_storage(){ local now; now=$(for c in "$DB" "$REDIS"; do docker inspect -f '{{range .Mounts}}{{.Type}}|{{.Name}}|{{.Destination}}{{"\n"}}{{end}}' "$c"; done | sort); test -n "$now"; test -z "$STORAGE" || test "$now" = "$STORAGE"; STORAGE="$now"; }
@@ -92,7 +101,7 @@ services:
   celery-beat: {image: $IMAGE, build: !reset null, environment: *recurring}
 YAML
 }
-assert_recurring(){ local r; r=$(compose config --format json); RENDERED="$r" /usr/bin/python3 - <<'PY'
+assert_recurring(){ local r; r=$(compose config --format json); RENDERED="$r" IMAGE="$IMAGE" /usr/bin/python3 - <<'PY'
 import json, os
     x=json.loads(os.environ['RENDERED']); s=x['services']
     def require(condition, name):
@@ -100,7 +109,7 @@ import json, os
             raise SystemExit('COMPOSE_VALIDATION_FAIL: ' + name)
 e={'AUTOMATION_EXECUTION_ENABLED':'false','AUTOMATION_WORKSPACE_ACTIVATION_ENABLED':'false','AUTOMATION_EMERGENCY_STOP':'true','AUTOMATION_BOUNDED_MODE_ENABLED':'true','AUTOMATION_BOUNDED_RECURRING_MODE_ENABLED':'true','AUTOMATION_BOUNDED_WORKSPACE_ID':'e6b163f0-6ebc-47a7-88d6-1a210d082001','AUTOMATION_BOUNDED_DESTINATION_ID':'4d9eba7b-a846-42fd-a595-1a9d3dde2a0e','AUTOMATION_BOUNDED_RECOVERY_WINDOW_MINUTES':'120','AUTOMATION_BOUNDED_EXECUTION_TIMEOUT_SECONDS':'900','AUTOMATION_BOUNDED_DISCOVERY_MAX_REQUESTS':'1','AUTOMATION_BOUNDED_DISCOVERY_PAGE_SIZE':'20','AUTOMATION_AI_BUDGET_ENABLED':'true','AUTOMATION_AI_WORKSPACE_DAILY_REQUEST_LIMIT':'1','AUTOMATION_AI_GLOBAL_DAILY_REQUEST_LIMIT':'1','AUTOMATION_AI_WORKSPACE_DAILY_TOKEN_LIMIT':'1049088','AUTOMATION_AI_GLOBAL_DAILY_TOKEN_LIMIT':'1049088','AI_MAX_ATTEMPTS':'1','ALIEXPRESS_MAX_RETRIES':'0','TELEGRAM_MAX_RETRIES':'0'}
     for n in ('api','celery-worker','celery-beat'):
-        require(s[n].get('image') == 'affiliate-platform-backend:50abd93408c4ba040f2485991eab4c9eaadf49be', n + '_image_mismatch')
+        require(s[n].get('image') == os.environ['IMAGE'], n + '_image_mismatch')
         require(not s[n].get('build'), n + '_build_present')
         for k, v in e.items():
             require(s[n].get('environment',{}).get(k) == v, n + '_setting_' + k)
@@ -131,7 +140,7 @@ PY
 capture_rollback(){ : > "$STATE/rollback-images.tsv"; for pair in "api:$API" "celery-worker:$WORKER" "celery-beat:$BEAT"; do role=${pair%%:*}; cid=${pair#*:}; old=$(docker inspect -f '{{.Image}}' "$cid"); docker image inspect "$old" >/dev/null; tag="affiliate-recurring-rollback:$role-$RUN_ID"; docker tag "$old" "$tag"; printf '%s %s %s\n' "$role" "$tag" "$old" >> "$STATE/rollback-images.tsv"; done; chmod 0600 "$STATE/rollback-images.tsv"; checkpoint rollback-captured; }
 rollback(){ test -s "$STATE/rollback-images.tsv"; local a b c; a=$(awk '$1=="api"{print $2}' "$STATE/rollback-images.tsv"); b=$(awk '$1=="celery-worker"{print $2}' "$STATE/rollback-images.tsv"); c=$(awk '$1=="celery-beat"{print $2}' "$STATE/rollback-images.tsv"); install -o root -g root -m 0600 /dev/stdin "$RB" <<YAML
 services:
-  api: {image: $a, build: !reset null, environment: &closed {AUTOMATION_EXECUTION_ENABLED: "false", AUTOMATION_WORKSPACE_ACTIVATION_ENABLED: "false", AUTOMATION_EMERGENCY_STOP: "true", AUTOMATION_BOUNDED_RECURRING_MODE_ENABLED: "false", AUTOMATION_AI_BUDGET_ENABLED: "false"}}
+  api: {image: $a, build: !reset null, environment: &closed {AUTOMATION_EXECUTION_ENABLED: "false", AUTOMATION_WORKSPACE_ACTIVATION_ENABLED: "false", AUTOMATION_EMERGENCY_STOP: "true", AUTOMATION_BOUNDED_RECURRING_MODE_ENABLED: "true", AUTOMATION_AI_BUDGET_ENABLED: "true"}}
   celery-worker: {image: $b, build: !reset null, environment: *closed}
   celery-beat: {image: $c, build: !reset null, environment: *closed}
 YAML
