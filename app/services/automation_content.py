@@ -257,7 +257,8 @@ class AutomationContentGenerationService:
             ]
             if pilot_token_limit is not None:
                 warnings.append(
-                    "Pilot AI uses a monitored estimated budget; provider-side consumption is not a hard guarantee."
+                    "Pilot AI uses a monitored estimated budget; provider-side "
+                    "consumption is not a hard guarantee."
                 )
             warnings.extend(discovery.warnings)
             provider_failure = False
@@ -443,7 +444,8 @@ class AutomationContentGenerationService:
                             )
                             if accounting_status == "ai_estimated_budget_exceeded":
                                 warnings.append(
-                                    "AI estimated budget exceeded; subsequent pilot AI requests are blocked."
+                                    "AI estimated budget exceeded; subsequent pilot AI "
+                                    "requests are blocked."
                                 )
                     else:
                         # Explicit previews retain their existing manual retry
