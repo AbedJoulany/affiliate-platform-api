@@ -6,8 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models.automation_ai_usage import AutomationAIUsageReservation
-from app.models.automation_pilot import AutomationPilot
 from app.models.automation_operations import AutomationOperatorAuditEvent
+from app.models.automation_pilot import AutomationPilot
 from app.models.automation_run import AutomationRun, AutomationRunItem
 from app.models.workspace_settings import WorkspaceSettings
 
