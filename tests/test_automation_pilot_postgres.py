@@ -8,11 +8,11 @@ from datetime import date, timedelta
 from uuid import uuid4
 
 import pytest
-from alembic import command
-from alembic.config import Config
 from sqlalchemy import inspect, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from alembic import command
+from alembic.config import Config
 from app.models.automation_pilot import AutomationPilot, AutomationPilotSlot
 from app.models.automation_policy import AutomationPolicy
 from app.models.channel import TelegramChannel
@@ -155,7 +155,10 @@ async def test_migration_028_constraints_and_supported_downgrade(pg_session_fact
             details = await connection.run_sync(
                 lambda conn: (
                     set(inspect(conn).get_table_names()),
-                    {item["name"] for item in inspect(conn).get_check_constraints("automation_pilots")},
+                    {
+                        item["name"]
+                        for item in inspect(conn).get_check_constraints("automation_pilots")
+                    },
                 )
             )
         tables, checks = details

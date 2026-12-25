@@ -66,8 +66,12 @@ def upgrade() -> None:
         sa.CheckConstraint(
             "max_total_publications = 6", name="ck_automation_pilots_total_publications"
         ),
-        sa.CheckConstraint("max_total_ai_tokens = 36000", name="ck_automation_pilots_total_ai_tokens"),
-        sa.CheckConstraint("max_daily_ai_tokens = 18000", name="ck_automation_pilots_daily_ai_tokens"),
+        sa.CheckConstraint(
+            "max_total_ai_tokens = 36000", name="ck_automation_pilots_total_ai_tokens"
+        ),
+        sa.CheckConstraint(
+            "max_daily_ai_tokens = 18000", name="ck_automation_pilots_daily_ai_tokens"
+        ),
     )
     op.create_table(
         "automation_pilot_slots",

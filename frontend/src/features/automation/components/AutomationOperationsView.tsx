@@ -110,6 +110,7 @@ function UsageCard({ title, usage }: { title: string; usage: { requests: number;
 }
 
 function BudgetSummary({ data }: { data: AutomationBudgetSummary }) {
+  const pilot = useAutomationPilot();
   return (
     <div className="space-y-5">
       <PilotStatusCard pilot={pilot.data} loading={pilot.isPending} error={pilot.isError} />
