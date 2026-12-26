@@ -207,7 +207,7 @@ class Installer:
                 part.strip() for part in (result.stdout, result.stderr) if part.strip()
             )
             raise RuntimeError(f"rollback tag enumeration failed: {reference}: {detail[:400]}")
-        image_ids: list[str] = []
+        listed_ids: list[str] = []
         for line in result.stdout.splitlines():
             fields = line.split()
             if fields[:2] == ["REPOSITORY", "TAG"]:
@@ -219,12 +219,16 @@ class Installer:
                 continue
             if not image_id:
                 raise RuntimeError(f"malformed rollback image ID: {reference}")
-            inspected = self.run(("docker", "image", "inspect", "-f", "{{.Id}}", reference))
-            full_id = inspected.stdout.strip()
-            if inspected.returncode or not full_id.startswith("sha256:") or len(full_id) != 71:
-                raise RuntimeError(f"rollback image identity verification failed: {reference}")
-            image_ids.append(full_id)
-        return image_ids
+            listed_ids.append(image_id)
+        if len(listed_ids) > 1:
+            raise RuntimeError(f"ambiguous rollback tag enumeration: {reference}")
+        if not listed_ids:
+            return []
+        inspected = self.run(("docker", "image", "inspect", "-f", "{{.Id}}", reference))
+        full_id = inspected.stdout.strip()
+        if inspected.returncode or not full_id.startswith("sha256:") or len(full_id) != 71:
+            raise RuntimeError(f"rollback image identity verification failed: {reference}")
+        return [full_id]
 
     def preserve_image(self, image_id: str, role: str) -> str:
         tag = f"affiliate-platform-rollback:{role}-mp4b-{image_id.removeprefix('sha256:')[:16]}"

@@ -48,7 +48,7 @@ def docker_images():
 
 
 def real_runner(*args):
-    return docker(*args)
+    return docker(*args[1:])
 
 
 def test_real_docker_create_reuse_collision_and_missing_tag(docker_images):
