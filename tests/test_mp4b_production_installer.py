@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -11,6 +12,11 @@ from ops.mp4b_production_installer import Installer
 
 def fake_process(stdout: str = "", returncode: int = 0, stderr: str = ""):
     return SimpleNamespace(stdout=stdout, stderr=stderr, returncode=returncode)
+
+
+def image_listing(reference: str, image_id: str) -> str:
+    repository, tag = reference.rsplit(":", 1)
+    return json.dumps({"Repository": repository, "Tag": tag, "ID": image_id}) + "\n"
 
 
 def make_installer(tmp_path: Path, runner=None, approval="APPROVE MP4B MONITOR ROLLBACK TOOL"):
@@ -119,8 +125,10 @@ def test_rollback_removes_only_created_files(tmp_path: Path):
 
 def test_rollback_tag_collision_fails(tmp_path: Path):
     def runner(*args):
-        if args[:4] == ("docker", "image", "inspect", "-f"):
-            return fake_process("sha256:different\n")
+        if args[:3] == ("docker", "image", "ls"):
+            return fake_process(
+                image_listing(args[-1].removeprefix("reference="), "sha256:" + "d" * 64)
+            )
         return fake_process()
 
     installer = make_installer(tmp_path, runner=runner)
@@ -128,16 +136,30 @@ def test_rollback_tag_collision_fails(tmp_path: Path):
         installer.preserve_image("sha256:actual", "api")
 
 
-def test_no_such_image_is_treated_as_absent_tag(tmp_path: Path):
+def test_failed_image_enumeration_is_rejected(tmp_path: Path):
     installer = make_installer(tmp_path)
     installer.run = lambda args: fake_process(
-        returncode=1,
-        stderr="Error response from daemon: No such image: x",
-    ) if args[:3] == ("docker", "image", "inspect") else fake_process(
-        returncode=1,
-        stderr="tag failure",
+        returncode=1, stderr="Docker daemon unavailable"
     )
-    with pytest.raises(RuntimeError, match="cannot create rollback tag"):
+    with pytest.raises(RuntimeError, match="enumeration failed"):
+        installer.preserve_image("sha256:actual", "api")
+
+
+def test_malformed_image_enumeration_is_rejected(tmp_path: Path):
+    installer = make_installer(tmp_path)
+    installer.run = lambda args: fake_process("not-json\n")
+    with pytest.raises(RuntimeError, match="malformed"):
+        installer.preserve_image("sha256:actual", "api")
+
+
+def test_ambiguous_image_enumeration_is_rejected(tmp_path: Path):
+    tag = "affiliate-platform-rollback:api-mp4b-actual"
+    listing = image_listing(tag, "sha256:" + "a" * 64) + image_listing(
+        tag, "sha256:" + "b" * 64
+    )
+    installer = make_installer(tmp_path)
+    installer.run = lambda args: fake_process(listing)
+    with pytest.raises(RuntimeError, match="ambiguous"):
         installer.preserve_image("sha256:actual", "api")
 
 
@@ -146,7 +168,7 @@ def test_genuine_docker_inspection_failure_is_rejected(tmp_path: Path):
     installer.run = lambda args: fake_process(
         returncode=1, stderr="permission denied while connecting to Docker"
     )
-    with pytest.raises(RuntimeError, match="inspection failed"):
+    with pytest.raises(RuntimeError, match="enumeration failed"):
         installer.preserve_image("sha256:actual", "api")
 
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
 import shutil
 import stat
@@ -195,22 +196,56 @@ class Installer:
             raise RuntimeError("container image inspection failed")
         return result.stdout.strip()
 
+    def enumerate_image_reference(self, reference: str) -> list[str]:
+        result = self.run(
+            (
+                "docker",
+                "image",
+                "ls",
+                "--no-trunc",
+                "--format",
+                "{{json .}}",
+                "--filter",
+                f"reference={reference}",
+            )
+        )
+        if result.returncode:
+            raise RuntimeError(f"rollback tag enumeration failed: {reference}")
+        image_ids: list[str] = []
+        for line in result.stdout.splitlines():
+            try:
+                record = json.loads(line)
+            except json.JSONDecodeError as exc:
+                raise RuntimeError(f"malformed rollback tag enumeration: {reference}") from exc
+            if not isinstance(record, dict):
+                raise RuntimeError(f"malformed rollback tag enumeration: {reference}")
+            repository = record.get("Repository")
+            tag = record.get("Tag")
+            image_id = record.get("ID")
+            if not all(isinstance(value, str) for value in (repository, tag, image_id)):
+                raise RuntimeError(f"malformed rollback tag enumeration: {reference}")
+            if f"{repository}:{tag}" != reference:
+                raise RuntimeError(f"unexpected rollback tag enumeration: {reference}")
+            if not image_id.startswith("sha256:") or len(image_id) != 71:
+                raise RuntimeError(f"malformed rollback image ID: {reference}")
+            image_ids.append(image_id)
+        return image_ids
+
     def preserve_image(self, image_id: str, role: str) -> str:
         tag = f"affiliate-platform-rollback:{role}-mp4b-{image_id.removeprefix('sha256:')[:16]}"
-        existing = self.run(("docker", "image", "inspect", "-f", "{{.Id}}", tag))
-        if existing.returncode == 0:
-            if existing.stdout.strip() != image_id:
+        existing = self.enumerate_image_reference(tag)
+        if len(existing) > 1:
+            raise RuntimeError(f"ambiguous rollback tag enumeration: {tag}")
+        if existing:
+            if existing[0] != image_id:
                 raise RuntimeError(f"rollback tag collision: {tag}")
             return tag
-        missing_error = f"{existing.stdout}\n{existing.stderr}".lower()
-        if "no such object" not in missing_error and "no such image" not in missing_error:
-            raise RuntimeError(f"rollback tag inspection failed: {tag}")
         tagged = self.run(("docker", "tag", image_id, tag))
         if tagged.returncode:
             raise RuntimeError(f"cannot create rollback tag: {tag}")
         self.created_tags.append(tag)
-        check = self.run(("docker", "image", "inspect", "-f", "{{.Id}}", tag))
-        if check.returncode or check.stdout.strip() != image_id:
+        check = self.enumerate_image_reference(tag)
+        if len(check) != 1 or check[0] != image_id:
             raise RuntimeError(f"rollback tag verification failed: {tag}")
         return tag
 
