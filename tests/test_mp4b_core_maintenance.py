@@ -69,3 +69,7 @@ def test_valid_gate_invokes_only_pinned_artifact_and_revokes(tmp_path: Path, mon
     assert not helper.exists()
     assert not sudoers.exists()
     assert not expiry.exists()
+
+
+def test_artifact_path_uses_full_immutable_validation_commit():
+    assert "4704796cc0c27ee8ef662b5abceaf784f1809ab0" in str(gate.ARTIFACT)

@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 
 ARTIFACT = Path(
-    "/var/lib/affiliate-maintenance-validation/4704796cc0c27ee8ef662b5abceaf784f1809ab/ops/mp4b_maintenance.py"
+    "/var/lib/affiliate-maintenance-validation/4704796cc0c27ee8ef662b5abceaf784f1809ab0/ops/mp4b_maintenance.py"
 )
 ARTIFACT_SHA256 = "21da97660e0fd0c90a04d8ff76043f23f4210996e0c4cd3dc6424e2c11c00061"
 HELPER = Path("/usr/local/sbin/affiliate-mp4b-core-maintenance")
