@@ -1,0 +1,17 @@
+[Unit]
+Description=Affiliate Worker closed-state probe
+Before=affiliate-monitor.service
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=no
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET
+ExecStart=/usr/bin/python3.12 -ISB /usr/local/lib/affiliate-monitor/worker_probe.py
