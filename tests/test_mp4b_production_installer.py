@@ -124,7 +124,7 @@ def test_rollback_removes_only_created_files(tmp_path: Path):
 
 def test_rollback_tag_collision_fails(tmp_path: Path):
     def runner(*args):
-        if args[:2] == ("docker", "images"):
+        if args[:3] == ("docker", "image", "ls"):
             return fake_process(
                 image_listing(args[-1].removeprefix("reference="), "sha256:" + "d" * 64)
             )

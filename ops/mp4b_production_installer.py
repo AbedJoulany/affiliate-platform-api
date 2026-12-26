@@ -199,9 +199,8 @@ class Installer:
         result = self.run(
             (
                 "docker",
-                "images",
-                "--format",
-                "{{.Repository}}\t{{.Tag}}\t{{.ID}}",
+                "image",
+                "ls",
                 "--filter",
                 f"reference={reference}",
             )
@@ -213,10 +212,12 @@ class Installer:
             raise RuntimeError(f"rollback tag enumeration failed: {reference}: {detail[:400]}")
         image_ids: list[str] = []
         for line in result.stdout.splitlines():
-            fields = line.split("\t")
-            if len(fields) != 3:
+            fields = line.split()
+            if fields[:2] == ["REPOSITORY", "TAG"]:
+                continue
+            if len(fields) < 3:
                 raise RuntimeError(f"malformed rollback tag enumeration: {reference}")
-            repository, tag, image_id = fields
+            repository, tag, image_id = fields[:3]
             if f"{repository}:{tag}" != reference:
                 raise RuntimeError(f"unexpected rollback tag enumeration: {reference}")
             if not image_id:
