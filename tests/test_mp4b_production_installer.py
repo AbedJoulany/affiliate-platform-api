@@ -164,6 +164,24 @@ def test_ambiguous_image_enumeration_is_rejected(tmp_path: Path):
         installer.preserve_image("sha256:actual", "api")
 
 
+def test_truncated_listing_uses_full_inspected_identity(tmp_path: Path):
+    reference = "affiliate-platform-rollback:api-mp4b-truncated"
+    full_id = "sha256:" + "a" * 64
+
+    def runner(*args):
+        if args[:2] == ("docker", "images"):
+            return fake_process(
+                "REPOSITORY TAG IMAGE ID CREATED SIZE\n"
+                "affiliate-platform-rollback api-mp4b-truncated a1b2c3d4e5f6 1 second ago 0B\n"
+            )
+        if args[:3] == ("docker", "image", "inspect"):
+            return fake_process(full_id + "\n")
+        raise AssertionError(args)
+
+    installer = make_installer(tmp_path, runner=runner)
+    assert installer.enumerate_image_reference(reference) == [full_id]
+
+
 def test_genuine_docker_inspection_failure_is_rejected(tmp_path: Path):
     installer = make_installer(tmp_path)
     installer.run = lambda args: fake_process(

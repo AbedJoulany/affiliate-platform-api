@@ -230,6 +230,21 @@ class Installer:
             raise RuntimeError(f"rollback image identity verification failed: {reference}")
         return [full_id]
 
+    def inspect_image_reference(self, reference: str) -> str:
+        inspected = self.run(("docker", "image", "inspect", "-f", "{{.Id}}", reference))
+        values = inspected.stdout.splitlines()
+        if inspected.returncode or len(values) != 1:
+            detail = " ".join(
+                part.strip() for part in (inspected.stdout, inspected.stderr) if part.strip()
+            )
+            raise RuntimeError(
+                f"rollback image identity verification failed: {reference}: {detail[:400]}"
+            )
+        image_id = values[0].strip()
+        if not image_id.startswith("sha256:") or len(image_id) != 71:
+            raise RuntimeError(f"malformed rollback image identity: {reference}")
+        return image_id
+
     def preserve_image(self, image_id: str, role: str) -> str:
         tag = f"affiliate-platform-rollback:{role}-mp4b-{image_id.removeprefix('sha256:')[:16]}"
         existing = self.enumerate_image_reference(tag)
@@ -243,8 +258,8 @@ class Installer:
         if tagged.returncode:
             raise RuntimeError(f"cannot create rollback tag: {tag}")
         self.created_tags.append(tag)
-        check = self.enumerate_image_reference(tag)
-        if len(check) != 1 or check[0] != image_id:
+        check = self.inspect_image_reference(tag)
+        if check != image_id:
             raise RuntimeError(f"rollback tag verification failed: {tag}")
         return tag
 
