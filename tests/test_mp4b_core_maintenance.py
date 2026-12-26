@@ -51,6 +51,7 @@ def test_valid_gate_invokes_only_pinned_artifact_and_revokes(tmp_path: Path, mon
     monkeypatch.setattr(gate, "ARTIFACT", artifact)
     monkeypatch.setattr(gate, "ARTIFACT_SHA256", digest)
     monkeypatch.setattr(gate.os, "geteuid", lambda: 0)
+    monkeypatch.setattr(gate.sys, "argv", ["gate"])
     monkeypatch.setattr(gate, "valid", lambda: True)
     calls = []
 
