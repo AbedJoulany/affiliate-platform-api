@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -16,7 +15,7 @@ def fake_process(stdout: str = "", returncode: int = 0, stderr: str = ""):
 
 def image_listing(reference: str, image_id: str) -> str:
     repository, tag = reference.rsplit(":", 1)
-    return json.dumps({"Repository": repository, "Tag": tag, "ID": image_id}) + "\n"
+    return f"{repository}\t{tag}\t{image_id}\n"
 
 
 def make_installer(tmp_path: Path, runner=None, approval="APPROVE MP4B MONITOR ROLLBACK TOOL"):

@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import json
 import os
 import shutil
 import stat
@@ -204,26 +203,22 @@ class Installer:
                 "ls",
                 "--no-trunc",
                 "--format",
-                "{{json .}}",
+                "{{.Repository}}\\t{{.Tag}}\\t{{.ID}}",
                 "--filter",
                 f"reference={reference}",
             )
         )
         if result.returncode:
-            raise RuntimeError(f"rollback tag enumeration failed: {reference}")
+            detail = " ".join(
+                part.strip() for part in (result.stdout, result.stderr) if part.strip()
+            )
+            raise RuntimeError(f"rollback tag enumeration failed: {reference}: {detail[:400]}")
         image_ids: list[str] = []
         for line in result.stdout.splitlines():
-            try:
-                record = json.loads(line)
-            except json.JSONDecodeError as exc:
-                raise RuntimeError(f"malformed rollback tag enumeration: {reference}") from exc
-            if not isinstance(record, dict):
+            fields = line.split("\\t")
+            if len(fields) != 3:
                 raise RuntimeError(f"malformed rollback tag enumeration: {reference}")
-            repository = record.get("Repository")
-            tag = record.get("Tag")
-            image_id = record.get("ID")
-            if not all(isinstance(value, str) for value in (repository, tag, image_id)):
-                raise RuntimeError(f"malformed rollback tag enumeration: {reference}")
+            repository, tag, image_id = fields
             if f"{repository}:{tag}" != reference:
                 raise RuntimeError(f"unexpected rollback tag enumeration: {reference}")
             if not image_id.startswith("sha256:") or len(image_id) != 71:
