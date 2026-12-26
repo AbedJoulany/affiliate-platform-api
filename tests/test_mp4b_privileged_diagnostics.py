@@ -16,8 +16,9 @@ def test_sudoers_is_exact_no_argument_grant():
 def test_fixed_commands_have_no_shell_and_are_read_only():
     for _, command in diagnostics.fixed_commands():
         assert command[0].startswith("/")
-        assert command[0] not in {"/bin/sh", "/bin/bash", "/usr/bin/sh", "/usr/bin/bash"}
-        assert "-c" not in command or command[0] not in {"/bin/sh", "/bin/bash", "/usr/bin/sh", "/usr/bin/bash"}
+        shell_commands = {"/bin/sh", "/bin/bash", "/usr/bin/sh", "/usr/bin/bash"}
+        assert command[0] not in shell_commands
+        assert "-c" not in command or command[0] not in shell_commands
 
 
 def test_sanitize_removes_secret_values():
