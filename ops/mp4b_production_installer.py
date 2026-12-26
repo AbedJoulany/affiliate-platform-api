@@ -203,7 +203,7 @@ class Installer:
                 "ls",
                 "--no-trunc",
                 "--format",
-                "{{.Repository}}\\t{{.Tag}}\\t{{.ID}}",
+                "{{.Repository}}\t{{.Tag}}\t{{.ID}}",
                 "--filter",
                 f"reference={reference}",
             )
@@ -215,7 +215,7 @@ class Installer:
             raise RuntimeError(f"rollback tag enumeration failed: {reference}: {detail[:400]}")
         image_ids: list[str] = []
         for line in result.stdout.splitlines():
-            fields = line.split("\\t")
+            fields = line.split("\t")
             if len(fields) != 3:
                 raise RuntimeError(f"malformed rollback tag enumeration: {reference}")
             repository, tag, image_id = fields
