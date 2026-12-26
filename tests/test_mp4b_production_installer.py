@@ -15,7 +15,7 @@ def fake_process(stdout: str = "", returncode: int = 0, stderr: str = ""):
 
 def image_listing(reference: str, image_id: str) -> str:
     repository, tag = reference.rsplit(":", 1)
-    return f"{repository}\t{tag}\t{image_id}\n"
+    return f"{repository}\t{tag}\n"
 
 
 def make_installer(tmp_path: Path, runner=None, approval="APPROVE MP4B MONITOR ROLLBACK TOOL"):
@@ -124,7 +124,7 @@ def test_rollback_removes_only_created_files(tmp_path: Path):
 
 def test_rollback_tag_collision_fails(tmp_path: Path):
     def runner(*args):
-        if args[:2] == ("docker", "images"):
+        if args[:4] == ("docker", "images", "--format", "{{.Repository}}\t{{.Tag}}"):
             return fake_process(
                 image_listing("affiliate-platform-rollback:api-mp4b-actual", "sha256:" + "d" * 64)
             )
@@ -169,10 +169,9 @@ def test_truncated_listing_uses_full_inspected_identity(tmp_path: Path):
     full_id = "sha256:" + "a" * 64
 
     def runner(*args):
-        if args[:2] == ("docker", "images"):
+        if args[:4] == ("docker", "images", "--format", "{{.Repository}}\t{{.Tag}}"):
             return fake_process(
-                "REPOSITORY TAG IMAGE ID CREATED SIZE\n"
-                "affiliate-platform-rollback api-mp4b-truncated a1b2c3d4e5f6 1 second ago 0B\n"
+                "affiliate-platform-rollback\tapi-mp4b-truncated\n"
             )
         if args[:3] == ("docker", "image", "inspect"):
             return fake_process(full_id + "\n")
