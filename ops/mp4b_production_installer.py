@@ -44,7 +44,7 @@ FILES = {
     "probe": (
         SOURCE_ROOT / "affiliate-monitor-worker-probe.py",
         MONITOR_ROOT / "worker_probe.py",
-        "2d42ac53999e512b5e7ee05c60bafab06a09f571276529d8dc6c6e1a8ff1c2ad",
+        "0ccd10509503b9c392f2b1e462f0aca881351e46d4e5bb15ac7571bcfe0a310d",
         0o755,
     ),
     "service": (
