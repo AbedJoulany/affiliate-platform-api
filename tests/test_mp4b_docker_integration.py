@@ -40,7 +40,7 @@ def docker_images():
         for name, marker in zip(names, (b"a", b"b")):
             result = docker("import", "-", name, input_data=image_tar(marker))
             assert result.returncode == 0, result.stderr
-            ids.append(result.stdout.strip())
+            ids.append(result.stdout.decode().strip())
         yield names, ids
     finally:
         for name in names:
