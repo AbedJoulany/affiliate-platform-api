@@ -73,7 +73,10 @@ def test_real_docker_create_reuse_collision_and_missing_tag(docker_images):
             "image", "inspect", "-f", "{{.Id}}", "affiliate-platform-rollback:absent-mp4b-tag"
         )
         assert missing.returncode != 0
-        assert "no such image" in missing.stderr.lower() or "no such object" in missing.stderr.lower()
+        assert (
+            "no such image" in missing.stderr.lower()
+            or "no such object" in missing.stderr.lower()
+        )
     finally:
         if created:
             docker("image", "rm", "-f", created)
