@@ -58,7 +58,11 @@ def test_valid_gate_invokes_only_pinned_artifact_and_revokes(tmp_path: Path, mon
         returncode = 0
         stdout = "TOOL_REPLACEMENT=PASS\n"
 
-    monkeypatch.setattr(gate.subprocess, "run", lambda *args, **kwargs: (calls.append((args, kwargs)) or Result()))
+    def fake_run(*args, **kwargs):
+        calls.append((args, kwargs))
+        return Result()
+
+    monkeypatch.setattr(gate.subprocess, "run", fake_run)
     assert gate.main() == 0
     assert calls[0][0][0] == ["/usr/bin/python3", str(artifact), "--replace-tool"]
     assert not helper.exists()
