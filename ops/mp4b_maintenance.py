@@ -460,7 +460,8 @@ def main() -> int:
         print("MP4B_READINESS=BLOCKED_MONITORING_DEFERRED")
     else:
         print(f"MP4B_MONITORING_STATUS={'PASS' if not result.monitoring_failures else 'BLOCKED'}")
-        print(f"MP4B_READINESS={'PASS' if core_pass and not result.monitoring_failures else 'BLOCKED'}")
+        readiness = "PASS" if core_pass and not result.monitoring_failures else "BLOCKED"
+        print(f"MP4B_READINESS={readiness}")
     for key, value in sorted(result.values.items()):
         print(f"{key.upper()}={value}")
     for failure in result.failures:
