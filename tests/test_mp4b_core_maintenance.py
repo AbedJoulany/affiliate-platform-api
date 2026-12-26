@@ -65,7 +65,12 @@ def test_valid_gate_invokes_only_pinned_artifact_and_revokes(tmp_path: Path, mon
 
     monkeypatch.setattr(gate.subprocess, "run", fake_run)
     assert gate.main() == 0
-    assert calls[0][0][0] == ["/usr/bin/python3", str(artifact), "--replace-tool"]
+    assert calls[0][0][0] == [
+        "/usr/bin/python3",
+        str(artifact),
+        "--replace-tool",
+        "--monitoring-deferred",
+    ]
     assert not helper.exists()
     assert not sudoers.exists()
     assert not expiry.exists()

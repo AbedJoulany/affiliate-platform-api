@@ -38,11 +38,15 @@ LATCH_KEY = "product-a:automation:execution-enabled"
 @dataclass
 class Result:
     failures: list[str] = field(default_factory=list)
+    monitoring_failures: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     values: dict[str, str] = field(default_factory=dict)
 
     def fail(self, message: str) -> None:
         self.failures.append(message)
+
+    def fail_monitoring(self, message: str) -> None:
+        self.monitoring_failures.append(message)
 
 
 @dataclass
@@ -333,7 +337,8 @@ class Maintenance:
             return
         result.values["backup"] = "verified"
 
-    def verify_monitor(self, result: Result) -> bool:
+    def verify_monitor(self, result: Result, *, deferred: bool = False) -> bool:
+        fail = result.fail_monitoring if deferred else result.fail
         state = self.run(
             [
                 "systemctl",
@@ -348,11 +353,11 @@ class Maintenance:
             ]
         )
         if state.returncode != 0:
-            result.fail("monitor service inspection failed")
+            fail("monitor service inspection failed")
             return False
         result.values["monitor"] = state.stdout.strip()
         if "Result=success" not in state.stdout:
-            result.fail("monitor service failure remains unresolved")
+            fail("monitor service failure remains unresolved")
             return False
         return True
 
@@ -433,6 +438,7 @@ class Maintenance:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--replace-tool", action="store_true")
+    parser.add_argument("--monitoring-deferred", action="store_true")
     args = parser.parse_args()
     operation = Maintenance()
     result = Result()
@@ -440,12 +446,21 @@ def main() -> int:
     operation.verify_runtime(result)
     operation.verify_database_and_safety(result)
     operation.verify_backup(result)
-    operation.verify_monitor(result)
+    operation.verify_monitor(result, deferred=args.monitoring_deferred)
     operation.verify_rollback(result)
     tool_pass = operation.replace_tool(result) if args.replace_tool else False
     print("OFFHOST_BACKUP=DEFERRED_BY_OWNER")
     print(f"TOOL_REPLACEMENT={'PASS' if tool_pass else 'NOT_PERFORMED'}")
-    print(f"MP4B_READINESS={'PASS' if tool_pass and not result.failures else 'BLOCKED'}")
+    core_pass = tool_pass and not result.failures
+    print(f"MP4B_CORE_READINESS={'PASS' if core_pass else 'BLOCKED'}")
+    if args.monitoring_deferred:
+        print("MP4B_MONITORING_STATUS=DEFERRED_BY_OWNER")
+        for failure in result.monitoring_failures:
+            print(f"MONITORING_FAILURE={failure}", file=sys.stderr)
+        print("MP4B_READINESS=BLOCKED_MONITORING_DEFERRED")
+    else:
+        print(f"MP4B_MONITORING_STATUS={'PASS' if not result.monitoring_failures else 'BLOCKED'}")
+        print(f"MP4B_READINESS={'PASS' if core_pass and not result.monitoring_failures else 'BLOCKED'}")
     for key, value in sorted(result.values.items()):
         print(f"{key.upper()}={value}")
     for failure in result.failures:

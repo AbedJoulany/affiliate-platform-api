@@ -95,7 +95,7 @@ def main() -> int:
         return 4
     try:
         result = subprocess.run(
-            ["/usr/bin/python3", str(ARTIFACT), "--replace-tool"],
+            ["/usr/bin/python3", str(ARTIFACT), "--replace-tool", "--monitoring-deferred"],
             cwd="/",
             stdin=None,
             stdout=subprocess.PIPE,

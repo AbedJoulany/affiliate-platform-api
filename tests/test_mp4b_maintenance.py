@@ -189,6 +189,18 @@ def test_unresolved_monitoring_failure_blocks_readiness() -> None:
     assert any("monitor service failure" in failure for failure in result.failures)
 
 
+def test_monitoring_deferral_is_separate_from_core_failures() -> None:
+    def runner(*args, **kwargs):
+        if args[:2] == ("systemctl", "show"):
+            return success_process("ActiveState=failed\nResult=exit-code\nExecMainStatus=1\n")
+        return success_process()
+
+    result = Result()
+    assert not Maintenance(runner=runner).verify_monitor(result, deferred=True)
+    assert not result.failures
+    assert any("monitor service failure" in failure for failure in result.monitoring_failures)
+
+
 def test_latch_present_is_a_failure() -> None:
     def runner(*args, **kwargs):
         if args[:2] == ("docker", "ps"):
