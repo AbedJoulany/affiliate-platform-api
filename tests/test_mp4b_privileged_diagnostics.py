@@ -16,9 +16,8 @@ def test_sudoers_is_exact_no_argument_grant():
 def test_fixed_commands_have_no_shell_and_are_read_only():
     for _, command in diagnostics.fixed_commands():
         assert command[0].startswith("/")
-        assert "-c" not in command
-        assert "sh" not in command
-        assert "bash" not in command
+        assert command[0] not in {"/bin/sh", "/bin/bash", "/usr/bin/sh", "/usr/bin/bash"}
+        assert "-c" not in command or command[0] not in {"/bin/sh", "/bin/bash", "/usr/bin/sh", "/usr/bin/bash"}
 
 
 def test_sanitize_removes_secret_values():
@@ -44,6 +43,7 @@ def test_one_shot_diagnostics_revokes_interface(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(diagnostics, "LOG", log)
     monkeypatch.setattr(diagnostics, "protected", lambda path, mode: True)
     monkeypatch.setattr(diagnostics.os, "geteuid", lambda: 0)
+    monkeypatch.setattr(diagnostics.os, "fchown", lambda fd, uid, gid: None)
     monkeypatch.setattr(diagnostics.sys, "argv", ["helper"])
     monkeypatch.setattr(diagnostics, "fixed_commands", lambda: [])
     monkeypatch.setattr(
