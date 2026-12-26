@@ -1,0 +1,2 @@
+Cmnd_Alias MP4B_CORE_MAINTENANCE = /usr/local/sbin/affiliate-mp4b-core-maintenance ""
+abedallahj ALL=(root) NOPASSWD: MP4B_CORE_MAINTENANCE
