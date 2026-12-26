@@ -199,8 +199,7 @@ class Installer:
         result = self.run(
             (
                 "docker",
-                "image",
-                "ls",
+                "images",
                 "--no-trunc",
                 "--format",
                 "{{.Repository}}\t{{.Tag}}\t{{.ID}}",
