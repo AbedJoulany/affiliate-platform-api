@@ -124,10 +124,12 @@ def test_rollback_removes_only_created_files(tmp_path: Path):
 
 def test_rollback_tag_collision_fails(tmp_path: Path):
     def runner(*args):
-        if args[:3] == ("docker", "image", "ls"):
+        if args[:2] == ("docker", "images"):
             return fake_process(
                 image_listing(args[-1].removeprefix("reference="), "sha256:" + "d" * 64)
             )
+        if args[:3] == ("docker", "image", "inspect"):
+            return fake_process("sha256:" + "d" * 64 + "\n")
         return fake_process()
 
     installer = make_installer(tmp_path, runner=runner)

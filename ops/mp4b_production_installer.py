@@ -200,7 +200,6 @@ class Installer:
             (
                 "docker",
                 "images",
-                "--no-trunc",
                 "--format",
                 "{{.Repository}}\t{{.Tag}}\t{{.ID}}",
                 "--filter",
@@ -220,9 +219,13 @@ class Installer:
             repository, tag, image_id = fields
             if f"{repository}:{tag}" != reference:
                 raise RuntimeError(f"unexpected rollback tag enumeration: {reference}")
-            if not image_id.startswith("sha256:") or len(image_id) != 71:
+            if not image_id:
                 raise RuntimeError(f"malformed rollback image ID: {reference}")
-            image_ids.append(image_id)
+            inspected = self.run(("docker", "image", "inspect", "-f", "{{.Id}}", reference))
+            full_id = inspected.stdout.strip()
+            if inspected.returncode or not full_id.startswith("sha256:") or len(full_id) != 71:
+                raise RuntimeError(f"rollback image identity verification failed: {reference}")
+            image_ids.append(full_id)
         return image_ids
 
     def preserve_image(self, image_id: str, role: str) -> str:
