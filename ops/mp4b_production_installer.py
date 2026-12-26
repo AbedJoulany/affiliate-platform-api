@@ -44,13 +44,13 @@ FILES = {
     "probe": (
         SOURCE_ROOT / "affiliate-monitor-worker-probe.py",
         MONITOR_ROOT / "worker_probe.py",
-        "0ccd10509503b9c392f2b1e462f0aca881351e46d4e5bb15ac7571bcfe0a310d",
+        "3a348b5d884af8270f287c4c278a00a505f8685523e4bda08be2631c5550f71b",
         0o755,
     ),
     "service": (
         SOURCE_ROOT / "affiliate-monitor-worker.service",
         SYSTEMD_ROOT / "affiliate-monitor-worker.service",
-        "a159cee2bfc0447a50734cd18446b8473bc48401cbf660fe0981e277014ff0aa",
+        "881103015f9da26e350258b92f18a73c094b48a938d2ed3ed84a6f1efc8a75e5",
         0o644,
     ),
     "dropin": (
@@ -62,7 +62,7 @@ FILES = {
     "wrapper": (
         SOURCE_ROOT / "affiliate-monitor-closed-aware.py",
         MONITOR_ROOT / "closed_aware.py",
-        "1da3114b262e421b9bdeb946a784eb53ebe62902a9238d3dfdeb94a7e04a39c7",
+        "ef5e631616941e1942f381ff8ab90fa25fa720fba592244cc02c20a5ccb9db1d",
         0o755,
     ),
 }

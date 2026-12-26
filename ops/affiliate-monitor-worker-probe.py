@@ -15,7 +15,7 @@ evaluate = runpy.run_path(
 )["evaluate"]
 
 PROJECT = "affiliate-home"
-STATE = Path("/run/affiliate-monitor-worker.status")
+STATE = Path("/run/affiliate-monitor-worker/worker.status")
 
 
 def run(*args: str) -> tuple[int, str]:

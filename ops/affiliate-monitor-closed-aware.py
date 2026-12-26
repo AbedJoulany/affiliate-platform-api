@@ -8,7 +8,7 @@ import runpy
 import time
 from pathlib import Path
 
-STATE = Path("/run/affiliate-monitor-worker.status")
+STATE = Path("/run/affiliate-monitor-worker/worker.status")
 monitor = runpy.run_path("/usr/local/lib/affiliate-monitor/check.py")
 probe = json.loads(STATE.read_text(encoding="utf-8"))
 

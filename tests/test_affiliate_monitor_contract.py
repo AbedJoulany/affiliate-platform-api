@@ -15,6 +15,18 @@ def test_worker_probe_resolves_contract_by_protected_absolute_path():
     assert "from affiliate_monitor_contract import evaluate" not in source
 
 
+def test_worker_status_uses_persistent_systemd_runtime_directory():
+    root = Path(__file__).parents[1] / "ops"
+    service = (root / "affiliate-monitor-worker.service").read_text()
+    probe = (root / "affiliate-monitor-worker-probe.py").read_text()
+    wrapper = (root / "affiliate-monitor-closed-aware.py").read_text()
+    assert "RuntimeDirectory=affiliate-monitor-worker" in service
+    assert "RuntimeDirectoryPreserve=yes" in service
+    expected = "/run/affiliate-monitor-worker/worker.status"
+    assert f'STATE = Path("{expected}")' in probe
+    assert f'STATE = Path("{expected}")' in wrapper
+
+
 def snapshot(**overrides):
     value = {
         "execution": "false",
