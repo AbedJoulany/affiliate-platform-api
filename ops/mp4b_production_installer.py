@@ -202,7 +202,8 @@ class Installer:
             if existing.stdout.strip() != image_id:
                 raise RuntimeError(f"rollback tag collision: {tag}")
             return tag
-        if "no such object" not in existing.stderr.lower():
+        missing_error = existing.stderr.lower()
+        if "no such object" not in missing_error and "no such image" not in missing_error:
             raise RuntimeError(f"rollback tag inspection failed: {tag}")
         tagged = self.run(("docker", "tag", image_id, tag))
         if tagged.returncode:

@@ -9,8 +9,8 @@ import ops.mp4b_production_installer as module
 from ops.mp4b_production_installer import Installer
 
 
-def fake_process(stdout: str = "", returncode: int = 0):
-    return SimpleNamespace(stdout=stdout, stderr="", returncode=returncode)
+def fake_process(stdout: str = "", returncode: int = 0, stderr: str = ""):
+    return SimpleNamespace(stdout=stdout, stderr=stderr, returncode=returncode)
 
 
 def make_installer(tmp_path: Path, runner=None, approval="APPROVE MP4B MONITOR ROLLBACK TOOL"):
@@ -125,6 +125,28 @@ def test_rollback_tag_collision_fails(tmp_path: Path):
 
     installer = make_installer(tmp_path, runner=runner)
     with pytest.raises(RuntimeError, match="collision"):
+        installer.preserve_image("sha256:actual", "api")
+
+
+def test_no_such_image_is_treated_as_absent_tag(tmp_path: Path):
+    installer = make_installer(tmp_path)
+    installer.run = lambda args: fake_process(
+        returncode=1,
+        stderr="Error response from daemon: No such image: x",
+    ) if args[:3] == ("docker", "image", "inspect") else fake_process(
+        returncode=1,
+        stderr="tag failure",
+    )
+    with pytest.raises(RuntimeError, match="cannot create rollback tag"):
+        installer.preserve_image("sha256:actual", "api")
+
+
+def test_genuine_docker_inspection_failure_is_rejected(tmp_path: Path):
+    installer = make_installer(tmp_path)
+    installer.run = lambda args: fake_process(
+        returncode=1, stderr="permission denied while connecting to Docker"
+    )
+    with pytest.raises(RuntimeError, match="inspection failed"):
         installer.preserve_image("sha256:actual", "api")
 
 

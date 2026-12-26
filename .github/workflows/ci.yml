@@ -132,6 +132,7 @@ jobs:
           tests/test_mp4b_maintenance.py
           tests/test_affiliate_monitor_contract.py
           tests/test_mp4b_production_installer.py
+          tests/test_mp4b_docker_integration.py
       - name: Lint H12/O15 and safety tests
         run: >-
           python -m ruff check
