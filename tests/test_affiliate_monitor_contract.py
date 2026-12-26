@@ -1,4 +1,18 @@
+from pathlib import Path
+
 from ops.affiliate_monitor_contract import evaluate
+
+
+def test_worker_probe_resolves_contract_by_protected_absolute_path():
+    source = (
+        Path(__file__).parents[1] / "ops" / "affiliate-monitor-worker-probe.py"
+    ).read_text()
+    expected = (
+        'runpy.run_path(\n'
+        '    "/usr/local/lib/affiliate-monitor/affiliate_monitor_contract.py"'
+    )
+    assert expected in source
+    assert "from affiliate_monitor_contract import evaluate" not in source
 
 
 def snapshot(**overrides):

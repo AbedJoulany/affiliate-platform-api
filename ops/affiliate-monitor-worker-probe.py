@@ -5,11 +5,14 @@ from __future__ import annotations
 
 import json
 import os
+import runpy
 import subprocess
 import tempfile
 from pathlib import Path
 
-from affiliate_monitor_contract import evaluate
+evaluate = runpy.run_path(
+    "/usr/local/lib/affiliate-monitor/affiliate_monitor_contract.py"
+)["evaluate"]
 
 PROJECT = "affiliate-home"
 STATE = Path("/run/affiliate-monitor-worker.status")
