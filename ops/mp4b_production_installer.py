@@ -199,10 +199,7 @@ class Installer:
         result = self.run(
             (
                 "docker",
-                "image",
-                "ls",
-                "--filter",
-                f"reference={reference}",
+                "images",
             )
         )
         if result.returncode:
@@ -219,7 +216,7 @@ class Installer:
                 raise RuntimeError(f"malformed rollback tag enumeration: {reference}")
             repository, tag, image_id = fields[:3]
             if f"{repository}:{tag}" != reference:
-                raise RuntimeError(f"unexpected rollback tag enumeration: {reference}")
+                continue
             if not image_id:
                 raise RuntimeError(f"malformed rollback image ID: {reference}")
             inspected = self.run(("docker", "image", "inspect", "-f", "{{.Id}}", reference))
