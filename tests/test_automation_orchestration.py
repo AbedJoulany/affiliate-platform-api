@@ -21,6 +21,7 @@ from app.services.automation_orchestration import (
     AutomationOrchestrationService,
     automation_execution_available,
     daily_slot,
+    pilot_policy_matches,
 )
 from app.services.exceptions import ConflictError, ValidationError
 from app.worker.tasks.automation import dispatch_due_automations
@@ -128,6 +129,45 @@ async def test_pilot_flag_requires_monitored_budget_and_free_tier_evidence(monke
         "claimed": 0,
         "missed": 0,
     }
+
+
+async def test_pilot_requires_bounded_mode_and_zero_external_retries(monkeypatch):
+    settings = Settings(
+        automation_execution_enabled=True,
+        automation_emergency_stop=False,
+        automation_bounded_mode_enabled=False,
+        automation_pilot_mode_enabled=True,
+        automation_pilot_id=uuid4(),
+        automation_pilot_ai_monitored_budget_enabled=True,
+        automation_pilot_ai_free_tier_verified=True,
+        automation_pilot_ai_free_tier_evidence_ref="owner-evidence",
+        aliexpress_max_retries=0,
+        telegram_max_retries=0,
+        ai_max_attempts=1,
+    )
+    _enable_orchestration_for_test(monkeypatch)
+    monkeypatch.setattr("app.services.automation_orchestration.get_settings", lambda: settings)
+    result = await AutomationOrchestrationService(None).dispatch_due(now_utc=datetime.now(UTC))
+    assert result == {
+        "status": "pilot_retry_configuration_invalid",
+        "claimed": 0,
+        "missed": 0,
+    }
+
+
+def test_pilot_policy_requires_the_approved_single_day_contract():
+    policy = SimpleNamespace(
+        frequency="daily",
+        preferred_time_local=time(6, 0),
+        products_per_run=1,
+        posts_per_day=8,
+        ai_provider="gemini",
+        content_language="ar",
+        provider="telegram",
+    )
+    assert pilot_policy_matches(policy, "Asia/Jerusalem")
+    policy.posts_per_day = 1
+    assert not pilot_policy_matches(policy, "Asia/Jerusalem")
 
 
 async def test_daily_slot_uses_workspace_local_date_and_dst_resolution():
@@ -804,3 +844,4 @@ async def test_runtime_latch_is_fail_closed_and_requires_exact_enabled_value(mon
 
     fake_redis.error = ConnectionError("redis unavailable")
     assert await automation_execution_permitted(True) is False
+

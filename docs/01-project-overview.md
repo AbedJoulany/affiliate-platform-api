@@ -3,7 +3,7 @@
 **Document Version:** 2.2
 **Last Updated:** 2026-12-19
 
-> **Current baseline:** This is a Product A single-operator MVP, not a SaaS marketplace. The current source baseline is `50abd93408c4ba040f2485991eab4c9eaadf49be` with migration head `027`; it includes deterministic recommendations, workspace settings, Telegram publishing, Facebook Page connection, Facebook publishing through the existing Queue/Celery path, provider-aware frontend destination selection, bounded automation controls, monitoring, administrator alerts, and accepted H11 operational evidence. Execution remains disabled. The proposed two-day intensive pilot is not active. See [PROJECT_STATUS.md](PROJECT_STATUS.md) and [product-a-mvp-roadmap.md](./product-a-mvp-roadmap.md) for status.
+> **Current baseline:** This is a Product A single-operator MVP, not a SaaS marketplace. The current source baseline includes deterministic recommendations, workspace settings, Telegram publishing, Facebook Page connection, Facebook publishing through the existing Queue/Celery path, provider-aware frontend destination selection, bounded automation controls, monitoring, administrator alerts, and accepted H11 operational evidence. Source migration head is `029`; accepted production remains at revision `028`. Execution remains disabled. The approved 12-hour intensive pilot is not active. See [PROJECT_STATUS.md](PROJECT_STATUS.md) and [product-a-mvp-roadmap.md](./product-a-mvp-roadmap.md) for status.
 
 ---
 
@@ -20,10 +20,10 @@ The repository contains:
 Primary workflow:
 
 ```text
-AliExpress Discovery → Product Scoring / Recommendations → Inventory Review
-        ↓
-AI Content Studio → Provider-aware Publishing Queue → Telegram / Facebook Dispatch
-        ↓
+AliExpress Discovery â†’ Product Scoring / Recommendations â†’ Inventory Review
+        â†“
+AI Content Studio â†’ Provider-aware Publishing Queue â†’ Telegram / Facebook Dispatch
+        â†“
 Operational dashboard (queue / channel / product activity)
 ```
 
@@ -41,9 +41,9 @@ Long-term automation ideas remain roadmap-only. Public registration UI, self-ser
 
 | User | Needs |
 | --- | --- |
-| **Primary — Affiliate operator** | Discover products, evaluate recommendations, generate content, publish to Telegram or Facebook |
+| **Primary â€” Affiliate operator** | Discover products, evaluate recommendations, generate content, publish to Telegram or Facebook |
 | **Admin operators** | Import products, manage catalog lifecycle, configure channels |
-| **Future — Teams & businesses** | Shared workspaces, roles, analytics, automation rules |
+| **Future â€” Teams & businesses** | Shared workspaces, roles, analytics, automation rules |
 
 The current UI is login/bootstrap oriented. Public registration is not exposed in the frontend; admin accounts are provisioned operationally before catalog import is available.
 
@@ -52,32 +52,32 @@ The current UI is login/bootstrap oriented. Public registration is not exposed i
 ## 4. System Architecture
 
 ```text
-┌─────────────────────────────────────────────────────────────┐
-│  Next.js Frontend (workspaces: discovery, products, queue) │
-└────────────────────────────┬────────────────────────────────┘
-                             │ REST /api/v1 + JWT
-                             ▼
-┌─────────────────────────────────────────────────────────────┐
-│  FastAPI API Layer (app/api/v1/*, app/auth/router.py)       │
-└────────────────────────────┬────────────────────────────────┘
-                             │
-         ┌───────────────────┼───────────────────┐
-         ▼                   ▼                   ▼
-┌─────────────────┐  ┌──────────────┐  ┌──────────────────┐
-│ Service Layer   │  │ Repositories │  │ Integration      │
-│ app/services/*  │  │ app/repos/*  │  │ ai, telegram,    │
-└────────┬────────┘  └──────┬───────┘  │ aliexpress       │
-         │                  │          └──────────────────┘
-         └──────────┬───────┘
-                    ▼
-           ┌────────────────┐
-           │ PostgreSQL 16  │
-           └────────────────┘
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”گ
+â”‚  Next.js Frontend (workspaces: discovery, products, queue) â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”ک
+                             â”‚ REST /api/v1 + JWT
+                             â–¼
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”گ
+â”‚  FastAPI API Layer (app/api/v1/*, app/auth/router.py)       â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”ک
+                             â”‚
+         â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¼â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”گ
+         â–¼                   â–¼                   â–¼
+â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”گ  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”گ  â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”گ
+â”‚ Service Layer   â”‚  â”‚ Repositories â”‚  â”‚ Integration      â”‚
+â”‚ app/services/*  â”‚  â”‚ app/repos/*  â”‚  â”‚ ai, telegram,    â”‚
+â””â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”€â”ک  â””â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”ک  â”‚ aliexpress       â”‚
+         â”‚                  â”‚          â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”ک
+         â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”¬â”€â”€â”€â”€â”€â”€â”€â”ک
+                    â–¼
+           â”Œâ”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”گ
+           â”‚ PostgreSQL 16  â”‚
+           â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”ک
 
-        ┌──── Celery Worker ────┐
-        │  Redis broker/beat    │
-        │  Scheduled publishing │
-        └───────────────────────┘
+        â”Œâ”€â”€â”€â”€ Celery Worker â”€â”€â”€â”€â”گ
+        â”‚  Redis broker/beat    â”‚
+        â”‚  Scheduled publishing â”‚
+        â””â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”ک
 ```
 
 ### Backend layers
@@ -94,7 +94,7 @@ The current UI is login/bootstrap oriented. Public registration is not exposed i
 
 ### Request lifecycle
 
-1. HTTP request → FastAPI router
+1. HTTP request â†’ FastAPI router
 2. Dependencies inject DB session, `CurrentUser`, role guards
 3. Service executes business logic
 4. Repository persists/queries PostgreSQL
@@ -125,11 +125,11 @@ UI primitives live in `frontend/src/components/ui/primitives.tsx` (Button, Input
 
 ### Backend
 
-Python 3.12 · FastAPI · PostgreSQL 16 · SQLAlchemy 2.0 async · Alembic · Celery · Redis · Docker
+Python 3.12 آ· FastAPI آ· PostgreSQL 16 آ· SQLAlchemy 2.0 async آ· Alembic آ· Celery آ· Redis آ· Docker
 
 ### External services
 
-AliExpress Affiliate API (IOP SDK) · OpenAI · Gemini · Telegram Bot API · Meta Graph API
+AliExpress Affiliate API (IOP SDK) آ· OpenAI آ· Gemini آ· Telegram Bot API آ· Meta Graph API
 
 ---
 
@@ -137,7 +137,7 @@ AliExpress Affiliate API (IOP SDK) · OpenAI · Gemini · Telegram Bot API · Me
 
 ### Discovery workspace (`/discovery`)
 
-Browse AliExpress products by intent (hot, deals, trending, category, general), use hard filters and deterministic recommendations, sort, bulk-select, inspect in a slide-over drawer, import (admin), and hand off to AI Studio or queue. **Image search** (URL or uploaded file) calls global `POST /products/search/image` and renders through the same discovery results/inspector — no workspace header.
+Browse AliExpress products by intent (hot, deals, trending, category, general), use hard filters and deterministic recommendations, sort, bulk-select, inspect in a slide-over drawer, import (admin), and hand off to AI Studio or queue. **Image search** (URL or uploaded file) calls global `POST /products/search/image` and renders through the same discovery results/inspector â€” no workspace header.
 
 ### Products inventory (`/products`)
 
@@ -167,7 +167,7 @@ Telegram channel and Facebook Page management; workspace settings forms (`/works
 
 | Global APIs | Workspace-scoped APIs |
 | --- | --- |
-| Products · Discovery · Image search | Dashboard · Queue · Channels · Queue SSE · Workspace settings |
+| Products آ· Discovery آ· Image search | Dashboard آ· Queue آ· Channels آ· Queue SSE آ· Workspace settings |
 
 ---
 
@@ -201,3 +201,4 @@ A provisioned user can:
 5. Monitor queue KPIs and inspect provider publish attempts
 
 Scheduling and real-time status are implemented in the existing queue flow. Facebook live validation, controlled Telegram failure/retry verification, and future automation remain incremental goals documented in [product-a-mvp-roadmap.md](./product-a-mvp-roadmap.md); [08-implementation-roadmap.md](./08-implementation-roadmap.md) is historical and superseded.
+
