@@ -29,6 +29,7 @@ def http_ok(path: str) -> bool:
 
 
 monitor["http_ok"] = http_ok
+monitor["check"].__globals__["http_ok"] = http_ok
 result = monitor["check"](monitor["STATE"])
 if probe.get("frontend") != "pass":
     print("affiliate-monitor frontend_failed")
