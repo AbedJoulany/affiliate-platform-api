@@ -454,6 +454,11 @@ async def test_real_worker_beat_executes_exactly_eight_pilot_slots_and_closes(mo
         assert beat.poll() is None, f"beat exited with {beat.returncode}"
         worker_log = worker_log_path.read_text(encoding="utf-8", errors="replace")[-12000:]
         beat_log = beat_log_path.read_text(encoding="utf-8", errors="replace")[-12000:]
+        metrics_snapshot = {
+            name: redis_client.get(key)
+            for name, key in metric_keys.items()
+            if name != "debug"
+        }
         diagnostics = (
             f"pilot_status={pilot.status if pilot else None} "
             f"pilot_lifecycle={pilot.lifecycle_state if pilot else None} "
@@ -461,7 +466,7 @@ async def test_real_worker_beat_executes_exactly_eight_pilot_slots_and_closes(mo
             f"slot_statuses={[slot.status for slot in slots]} "
             f"slot_reasons={[slot.closeout_reason for slot in slots]} "
             f"queues={queue_count} attempts={attempt_count} "
-            f"redis_metrics={ {name: redis_client.get(key) for name, key in metric_keys.items()} } "
+            f"redis_metrics={metrics_snapshot} "
             f"gate_trace={redis_client.lrange(metric_keys['debug'], 0, -1)} "
             f"latch={redis_client.get(pilot_execution_latch_key(pilot_id))!r} "
             f"worker_log_tail={worker_log!r} beat_log_tail={beat_log!r}"
