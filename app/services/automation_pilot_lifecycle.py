@@ -60,7 +60,7 @@ def owner_cost_authorization_is_valid(pilot: AutomationPilot) -> bool:
         return False
     if not (pilot.cost_authorization_note or "").strip():
         return False
-    if pilot.cost_authorization_limits != OWNER_COST_LIMITS:
+    if pilot.cost_authorized_limits != OWNER_COST_LIMITS:
         return False
     expected_hash = AutomationPilotLifecycleService._authorization_hash(
         workspace_id=pilot.workspace_id,

@@ -19,7 +19,7 @@ def _authorized_pilot():
         cost_authorized_by_id=uuid4(),
         cost_authorized_at=datetime.now(UTC),
         cost_authorization_note="Owner accepted the bounded pilot cost limits.",
-        cost_authorization_limits=dict(OWNER_COST_LIMITS),
+        cost_authorized_limits=dict(OWNER_COST_LIMITS),
         cost_authorization_hash=AutomationPilotLifecycleService._authorization_hash(
             workspace_id=workspace_id,
             policy_id=policy_id,
@@ -41,7 +41,7 @@ def test_owner_cost_authorization_is_bounded_and_auditable():
 
 def test_owner_cost_authorization_rejects_changed_limits_or_target():
     pilot = _authorized_pilot()
-    pilot.cost_authorization_limits["max_slots"] = 9
+    pilot.cost_authorized_limits["max_slots"] = 9
     assert not owner_cost_authorization_is_valid(pilot)
 
     pilot = _authorized_pilot()
