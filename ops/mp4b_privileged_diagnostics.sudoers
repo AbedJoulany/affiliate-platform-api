@@ -1,0 +1,2 @@
+Cmnd_Alias MP4B_DIAGNOSTICS = /usr/local/sbin/affiliate-mp4b-privileged-diagnostics ""
+abedallahj ALL=(root) NOPASSWD: MP4B_DIAGNOSTICS

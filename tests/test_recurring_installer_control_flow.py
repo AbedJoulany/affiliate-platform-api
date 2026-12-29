@@ -110,6 +110,7 @@ class RecurringInstallerControlFlowTests(unittest.TestCase):
             "AUTOMATION_AI_BUDGET_ENABLED: \"true\"",
             "verify_restore",
             "pg_restore --list",
+            "--profile migration",
             "database_recovery=owner-authorization-required",
             "deployment.lock",
         ):
