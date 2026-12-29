@@ -427,24 +427,31 @@ async def test_real_worker_beat_executes_exactly_eight_pilot_slots_and_closes(mo
         assert beat.poll() is None, f"beat exited with {beat.returncode}"
         worker_log = worker_log_path.read_text(encoding="utf-8", errors="replace")[-12000:]
         beat_log = beat_log_path.read_text(encoding="utf-8", errors="replace")[-12000:]
-        assert pilot is not None and pilot.status == "closed", (
+        diagnostics = (
             f"pilot_status={pilot.status if pilot else None} "
+            f"pilot_lifecycle={pilot.lifecycle_state if pilot else None} "
+            f"pilot_closeout={pilot.closeout_reason if pilot else None} "
             f"slot_statuses={[slot.status for slot in slots]} "
+            f"slot_reasons={[slot.closeout_reason for slot in slots]} "
             f"queues={queue_count} attempts={attempt_count} "
             f"redis_metrics={{key: redis_client.get(key) for key in metric_keys.values()}} "
+            f"latch={redis_client.get(pilot_execution_latch_key(pilot_id))!r} "
             f"worker_log_tail={worker_log!r} beat_log_tail={beat_log!r}"
         )
+        assert pilot is not None and pilot.status == "closed", (
+            diagnostics
+        )
         assert pilot.lifecycle_state == "closed"
-        assert pilot.closeout_reason == "capacity_reached"
-        assert len(slots) == 8 and all(slot.status == "completed" for slot in slots)
-        assert queue_count == 8
-        assert attempt_count == 8
-        assert len(reservations) == 8
-        assert all(reservation.status == "settled" for reservation in reservations)
-        assert int(redis_client.get(metric_keys["discovery"]) or 0) == 8
-        assert int(redis_client.get(metric_keys["ai"]) or 0) == 8
-        assert int(redis_client.get(metric_keys["publish"]) or 0) == 8
-        assert redis_client.get(pilot_execution_latch_key(pilot_id)) is None
+        assert pilot.closeout_reason == "capacity_reached", diagnostics
+        assert len(slots) == 8 and all(slot.status == "completed" for slot in slots), diagnostics
+        assert queue_count == 8, diagnostics
+        assert attempt_count == 8, diagnostics
+        assert len(reservations) == 8, diagnostics
+        assert all(reservation.status == "settled" for reservation in reservations), diagnostics
+        assert int(redis_client.get(metric_keys["discovery"]) or 0) == 8, diagnostics
+        assert int(redis_client.get(metric_keys["ai"]) or 0) == 8, diagnostics
+        assert int(redis_client.get(metric_keys["publish"]) or 0) == 8, diagnostics
+        assert redis_client.get(pilot_execution_latch_key(pilot_id)) is None, diagnostics
 
         # Beat and Worker remain healthy after the pilot closes, and no ninth
         # task can be dispatched once the scoped latch has been revoked.

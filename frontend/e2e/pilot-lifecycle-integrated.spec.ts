@@ -32,7 +32,9 @@ function tomorrow(): string {
   return value.toISOString().slice(0, 10);
 }
 
-test("runs the real pilot lifecycle through API, persistence, and UI", async ({ page }) => {
+test("runs the real pilot lifecycle through API, persistence, and UI", async ({
+  page,
+}) => {
   await login(page);
   await page.goto("/automation/operations");
   const panel = page.getByLabel("Pilot lifecycle");
@@ -40,9 +42,9 @@ test("runs the real pilot lifecycle through API, persistence, and UI", async ({ 
   await expect(panel.getByText("Configure inactive pilot")).toBeVisible();
 
   await panel.locator('input[type="date"]').fill(tomorrow());
-  await panel.getByLabel("Cost authorization note").fill(
-    "D3.5B.1 isolated test: bounded owner cost acceptance only",
-  );
+  await panel
+    .getByLabel("Cost authorization note")
+    .fill("D3.5B.1 isolated test: bounded owner cost acceptance only");
   await panel.locator('input[type="checkbox"]').check();
 
   const configureResponse = page.waitForResponse(
@@ -73,7 +75,9 @@ test("runs the real pilot lifecycle through API, persistence, and UI", async ({ 
   expect(validation.valid, JSON.stringify(validation)).toBe(true);
   await expect(panel.getByText("Contract validation passed.")).toBeVisible();
 
-  page.once("dialog", (dialog) => dialog.accept("D3.5B.1 integrated lifecycle test"));
+  page.once("dialog", (dialog) =>
+    dialog.accept("D3.5B.1 integrated lifecycle test"),
+  );
   const armResponse = page.waitForResponse(
     (response) =>
       response.url().includes("/api/v1/automation/pilot/arm") &&
@@ -99,9 +103,13 @@ test("runs the real pilot lifecycle through API, persistence, and UI", async ({ 
     stdio: "pipe",
   });
   await page.reload();
-  await expect(panel.getByRole("button", { name: "Close out expired pilot" })).toBeVisible();
+  await expect(
+    panel.getByRole("button", { name: "Close out expired pilot" }),
+  ).toBeVisible();
 
-  page.once("dialog", (dialog) => dialog.accept("D3.5B.1 controlled expiry closeout"));
+  page.once("dialog", (dialog) =>
+    dialog.accept("D3.5B.1 controlled expiry closeout"),
+  );
   const closeoutResponse = page.waitForResponse(
     (response) =>
       response.url().includes("/api/v1/automation/pilot/closeout") &&
@@ -117,5 +125,7 @@ test("runs the real pilot lifecycle through API, persistence, and UI", async ({ 
   expect(closedPilot.closeout_reason).toBe("expired");
   await expect(panel.getByText("closed", { exact: true })).toBeVisible();
   await expect(panel.getByRole("button", { name: "Arm pilot" })).toHaveCount(0);
-  await expect(panel.getByText("expired", { exact: true })).toBeVisible();
+  await expect(
+    panel.getByText("Closeout expired", { exact: true }),
+  ).toBeVisible();
 });
