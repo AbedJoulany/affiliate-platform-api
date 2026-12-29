@@ -189,7 +189,14 @@ async def test_real_worker_beat_executes_exactly_eight_pilot_slots_and_closes(mo
             )
             pilot.starts_at = now - timedelta(minutes=1)
             pilot.expires_at = now + timedelta(minutes=10)
-            for slot in pilot.slots:
+            slots = list(
+                await session.scalars(
+                    select(AutomationPilotSlot).where(
+                        AutomationPilotSlot.pilot_id == pilot.id
+                    )
+                )
+            )
+            for slot in slots:
                 slot.scheduled_for = now - timedelta(seconds=1)
                 slot.status = "scheduled"
             await session.commit()
