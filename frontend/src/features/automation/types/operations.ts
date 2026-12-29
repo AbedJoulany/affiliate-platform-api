@@ -9,11 +9,18 @@ export type AutomationRunStatus =
   | "needs_operator_review";
 
 export type ReservationStatus =
-  | "reserved"
-  | "submitted"
-  | "settled"
-  | "uncertain"
-  | "released";
+  "reserved" | "submitted" | "settled" | "uncertain" | "released";
+
+export type PilotEligibilityMode =
+  "verified_free_tier" | "owner_cost_acceptance";
+export type PilotLifecycleState =
+  | "configured"
+  | "armed"
+  | "running"
+  | "stopping"
+  | "closed"
+  | "failed"
+  | "operator_review";
 
 export interface AutomationRunItem {
   id: string;
@@ -77,9 +84,15 @@ export interface AutomationPilot {
   starts_at: string;
   expires_at: string;
   status: string;
+  lifecycle_state: PilotLifecycleState;
   activated_at: string | null;
   closed_at: string | null;
   closeout_reason: string | null;
+  eligibility_mode: PilotEligibilityMode;
+  cost_authorized_by_id: string | null;
+  cost_authorized_at: string | null;
+  cost_authorized_limits: Record<string, number> | null;
+  cost_authorization_note: string | null;
   max_slots: number;
   max_daily_publications: number;
   max_total_publications: number;
@@ -223,4 +236,26 @@ export interface ReleaseRequest {
 export interface ReviewRequest {
   note?: string;
   idempotency_key: string;
+}
+
+export interface AutomationPilotConfigureRequest {
+  policy_id: string;
+  telegram_channel_id: string;
+  start_date: string;
+  eligibility_mode: PilotEligibilityMode;
+  cost_authorization_note?: string;
+  idempotency_key: string;
+}
+
+export interface AutomationPilotActionRequest {
+  reason: string;
+  idempotency_key: string;
+}
+
+export interface AutomationPilotValidation {
+  valid: boolean;
+  blockers: string[];
+  warnings: string[];
+  eligibility_mode: PilotEligibilityMode;
+  host_execution_controls_ready: boolean;
 }

@@ -1,4 +1,4 @@
-# Affiliate Platform API â€” Project Overview & Current Status
+# Affiliate Platform API — Project Overview & Current Status
 
 **Document version:** 1.0
 **Status date:** 2026-12-25
@@ -31,7 +31,7 @@ Use these evidence labels consistently: `IMPLEMENTED`, `CI VERIFIED`,
 `CONTROLLED VERIFIED`, `PREVIOUSLY ACCEPTED`, `UNVERIFIED`, `DEVELOPMENT
 REQUIRED`, `PROPOSED`, and `DEFERRED`.
 
-> **23 December 2026 آ· O1.5 acceptance**
+> **23 December 2026 · O1.5 acceptance**
 > Owner-authenticated direct recurring preparation completed with exit code `0`.
 > Protected postflight checks accepted the approved image, schema `027`, one
 > Worker/one Beat, bounded AI limits, closed execution gates, enabled emergency
@@ -64,7 +64,7 @@ platform.
 
 The implemented core workflow is:
 
-`AliExpress â†’ Product Discovery â†’ Product Selection â†’ Affiliate Link â†’ AI Content Generation â†’ Publishing Queue â†’ Telegram â†’ Operational Monitoring`
+`AliExpress → Product Discovery → Product Selection → Affiliate Link → AI Content Generation → Publishing Queue → Telegram → Operational Monitoring`
 
 Manual discovery, selection, editing, queueing, scheduling, and publishing are
 implemented. Bounded automation reuses the existing discovery,
@@ -74,7 +74,7 @@ business objectives such as additional publishing platforms, advanced
   eight-publication pilot contract is implemented as an inactive development
   capability; it is not a production activation or H12 completion.
 
-> **25 December 2026 آ· Issue #72 deployment simplification**
+> **25 December 2026 · Issue #72 deployment simplification**
 > The protected deployment entry point is being consolidated around explicit
 > immutable release, current-revision, and target-revision arguments. The
 > default path keeps Worker/Beat stopped, verifies a PostgreSQL backup with an
@@ -148,6 +148,18 @@ this document:
   prevention, bounded zero-retry dispatch, and focused contract tests remain
   in the existing architecture. This is `IMPLEMENTED` at source level only;
   provider, production, and activation evidence remain `UNVERIFIED`.
+- D3.5A pilot lifecycle completion: additive migration `030` and the existing
+  Operations surface support owner-authorized configure/update, contract
+  validation, arm, cancellation, emergency-stop, and expired closeout. The
+  lifecycle remains inactive by default; bounded owner-cost acceptance is
+  recorded separately from verified-free-tier evidence. The development
+  candidate also uses a pilot-scoped, exact-payload Redis fence and separates
+  continuous Worker/Beat availability from provider authorization: pilot Beat
+  schedules only heartbeat and the scoped dispatcher, while generic discovery
+  and queue-publishing task entrypoints fail closed. Closeout and terminal
+  failure revoke the scoped fence before commit. This is `IMPLEMENTED` at
+  source level; isolated PostgreSQL/Redis/Celery lifecycle evidence and
+  production deployment remain required.
 
 Advanced analytics and additional publishing platforms are not completed
 capabilities in this baseline. The 12-hour pilot ledger is implemented but
@@ -350,29 +362,29 @@ access is available. Existing issues must be reused before creating a new one.
 Until Project access is available, the repository issue list is the canonical
 backlog fallback; no duplicate task list is maintained in `docs/`.
 
-1. **P0 â€” Project organization:** keep this authority map, reconcile duplicate
+1. **P0 — Project organization:** keep this authority map, reconcile duplicate
    authorization issues, and maintain one approved backlog.
-2. **P0 â€” Development and deployment simplification:** reduce duplicated
+2. **P0 — Development and deployment simplification:** reduce duplicated
    deployment entry points only after dependency review; preserve explicit
    migrations, one Worker/Beat, rollback, and fail-closed gates.
-3. **P0 â€” Automation pilot safety:** validate the implemented slot/run,
+3. **P0 — Automation pilot safety:** validate the implemented slot/run,
    reservation, retry, and closeout contract; do not activate it.
-4. **P0 â€” H12 activation readiness:** close current backup, quota/billing,
+4. **P0 — H12 activation readiness:** close current backup, quota/billing,
    monitoring, runtime, and privileged-control evidence gaps. Activation remains
    owner-controlled and disabled.
-5. **P1 â€” UI/UX and accessibility:** continue Phase 12.1E validation across
+5. **P1 — UI/UX and accessibility:** continue Phase 12.1E validation across
    connected mobile/RTL workflows and visual evidence. The shared shell
    accessibility foundation is implemented on the current feature branch.
-6. **P2 â€” Product discovery and content:** improve only from demonstrated user
+6. **P2 — Product discovery and content:** improve only from demonstrated user
    evidence; preserve deterministic recommendations and shared AI/Queue paths.
-7. **P2 â€” Analytics and affiliate attribution:** decide Product A attribution
+7. **P2 — Analytics and affiliate attribution:** decide Product A attribution
    requirements before implementing any revenue or click-tracking scope.
-8. **P3 â€” Future integrations:** defer OAuth and additional networks until the
+8. **P3 — Future integrations:** defer OAuth and additional networks until the
    manual Product A workflow and safety evidence justify expansion.
 
 ## M. Next documentation stages
 
-1. Project Overview & Current Status â€” this document.
+1. Project Overview & Current Status — this document.
 2. Server & Operations Guide.
 3. Project Audit & Cleanup Plan.
 4. Future Development Roadmap.
@@ -410,4 +422,3 @@ No `countTokens` requests are added. The existing generation response usage is
 recorded, including thinking tokens where supplied. A provider-reported
 overrun durably blocks subsequent estimated-budget reservations and emits a
 sanitized warning; quota/rate-limit failures stop the pilot without retries.
-

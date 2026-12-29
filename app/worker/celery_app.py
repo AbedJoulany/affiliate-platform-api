@@ -52,10 +52,16 @@ _bounded_beat_schedule = {
 
 
 def build_beat_schedule(settings):
-    """Return the standard schedule or the fail-closed bounded schedule."""
+    """Keep Beat continuously alive without exposing provider fan-out paths.
+
+    Pilot mode is dispatched only by the scoped orchestration task. Discovery
+    refresh and generic queue publishing are intentionally absent from its
+    schedule; Beat remains a single scheduler for heartbeat and dispatch.
+    """
     return (
         _bounded_beat_schedule
         if settings.automation_bounded_mode_enabled
+        or getattr(settings, "automation_pilot_mode_enabled", False)
         else _standard_beat_schedule
     )
 

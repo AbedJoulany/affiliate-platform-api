@@ -1,23 +1,28 @@
 # Current State and Final Automation Roadmap
 
-> **19 December 2026 آ· [Closed deployment evidence](2026-12-19-closed-deployment.md)**
+> **19 December 2026 · [Closed deployment evidence](2026-12-19-closed-deployment.md)**
 > All six services passed on affiliate-server. The deployed backend is
 > `50abd93408c4ba040f2485991eab4c9eaadf49be`, schema `027`. The daily policy
 > is saved disabled. Emergency stop remains on. No pilot or live activation
 > has been approved. The 18 December handoff below is historical.
 
 **Status:** H11 accepted; 12-hour intensive pilot contract implemented and inactive
+**D3.5A source status:** owner-controlled pilot lifecycle, bounded cost acceptance,
+validation, arming, cancellation, emergency-stop, and expiry closeout are now
+implemented in source and frontend. Migration `030` is additive and remains a
+development artifact; no production migration or pilot activation occurred.
 **Current integration source:** `5ba5cd66692e421b20a2cf6d6bb1a5f8f2c330f1`
 **Current development candidate:** `63cca7de5ef769857ebffa21af9385413451923c`
 **Accepted production deployment:** `50abd93408c4ba040f2485991eab4c9eaadf49be`
-**Alembic source head:** `029` (development branch; production remains `028`)
+**Alembic source head:** `030` (development branch; production remains at the
+previously accepted deployment revision; no D3.5A migration was applied)
 
 Use [PROJECT_STATUS.md](./PROJECT_STATUS.md) for the concise session handoff.
 This document records the evidence and dependency detail behind that status.
 Historical phase reports remain historical records and are not rewritten as
 current verification.
 
-The owner-approved pilot contract is implemented through migration `029` and remains
+The owner-approved pilot contract is implemented through migrations `029` and `030` and remains
 inactive by default. This implementation does not authorize production
 deployment, provider calls, Redis latch creation, workspace activation, or H12
 activation.
@@ -108,14 +113,32 @@ AIContentService, QueueService, scheduler, and publisher path.
 | Lease/concurrency safety | Row locks, run leases, fencing, one Worker, and one Beat are implemented | Supported; no second scheduler may be introduced |
 | Missed-run recovery | Missed slots close after the recovery window; safe generated-content recovery avoids new AI calls | Supported for current daily path; multi-slot recovery needs explicit tests |
 | 12-hour expiration/closeout | Durable 18:00 expiry, five-minute dispatch grace, missed-slot closure, capacity closeout, and gate/error closeout are implemented without changing global gates | IMPLEMENTED in source; recovery evidence required |
-| Provider quotas/cost | Internal budgets are not USD caps; AliExpress/Gemini/Telegram account safeguards remain unverified | REQUIRED before activation |
+| Provider quotas/cost | Internal budgets are not USD caps; activation accepts either verified free-tier evidence or an explicit bounded owner-cost decision | REQUIRED before activation |
 
-Next implementation scope is focused mocked/PostgreSQL validation of the
-implemented contract: concurrency, DST slot materialization, reservation
-limits, no-retry configuration, duplicate races, missed slots, uncertain
-submissions, emergency-stop behavior, and closeout. Do not increase limits,
-change the Redis latch, deploy migration `029`, or make provider calls until
-the separate owner-controlled activation decision and quota evidence exist.
+The lifecycle API supports owner-authorized configure/update while still
+configured, validate, arm, cancel, emergency-stop, and expired closeout. The
+D3.5A candidate keeps the host safety ceiling independent and arms an exact,
+pilot-scoped Redis fence containing the pilot/workspace/policy revision,
+destination, execution window, eligibility hash, and limits. The persisted
+pilot and exact fence are rechecked before each provider boundary. Owner-cost
+acceptance records the actor, note, exact limits, and a tamper-evident hash; it
+is never represented as free-tier proof.
+
+Worker and Beat may run continuously without opening execution. In pilot mode
+the Beat schedule contains only worker heartbeat and the due-pilot dispatcher;
+provider discovery refresh and generic queue publishing are excluded from the
+schedule and fail closed when directly invoked. Cancellation, emergency stop,
+expiry, terminal failure, capacity closeout, and stale-state reconciliation
+revoke the scoped fence before closeout commit. This removes the need for
+recurring sudo, host restarts, or environment edits during the normal pilot
+lifecycle. The host still requires one-time safety configuration, exactly one
+Beat, migration `030`, and owner-approved deployment; none of those production
+steps were performed here.
+The remaining validation scope is focused mocked/PostgreSQL coverage for
+concurrency, DST slot materialization, reservation limits, no-retry
+configuration, duplicate races, missed slots, uncertain submissions,
+emergency-stop behavior, and closeout. No production migration, provider call,
+Beat start, or pilot activation occurred in D3.5A.
 
 ### E. Approved limits and actual enforcement
 
@@ -160,7 +183,7 @@ the remaining privileged runtime, rollback and restore gaps.
 
 ## Three-track roadmap
 
-### Phase 1 â€” Final Development
+### Phase 1 — Final Development
 
 Scope: activation claim enforcement, bounded publishing, recurring bounded
 execution, provider request controls, recovery boundaries, and focused tests.
@@ -177,7 +200,7 @@ Acceptance:
 
 No live providers, deployment, migration, or activation occurs in this phase.
 
-### Phase 2 â€” Final Deployment
+### Phase 2 — Final Deployment
 
 Original deployment scope, retained for evidence matching: verify Ubuntu and revision 027, configure one
 Worker and one Beat, separate migrations from API startup, configure loopback
@@ -192,7 +215,7 @@ Acceptance:
 - Backups are integrity-checked and an off-disk copy exists.
 - Execution remains fail-closed until activation approval.
 
-### Phase 3 â€” Final Activation
+### Phase 3 — Final Activation
 
 Scope: one supervised Ubuntu cycle, followed by an owner-approved two-day
   intensive pilot and stability review. The pilot implementation remains inactive
@@ -219,11 +242,12 @@ enforced. The pilot date remains unassigned.
 This proposal is unapplied and does not authorize execution. Do not reopen the
 closed safety gates.
 
-The pilot Operations view is read-only and exposes lifecycle, eight slots,
-capacity reservations, expiry, and closeout information. Pilot dispatch fails
-closed unless the monitored estimated-budget policy is enabled and explicit
-owner evidence confirms free-tier/no-paid-billing operation. A boolean budget
-setting alone is not evidence. The current Gemini REST integration reports
+The pilot Operations view exposes the inactive contract and explicit owner
+lifecycle controls for configuration, validation, arming, cancellation,
+emergency-stop, and expired closeout. Pilot dispatch fails closed unless the
+monitored estimated-budget policy is enabled and either verified free-tier
+evidence or the persisted bounded owner-cost authorization is valid. A boolean
+budget setting alone is not evidence. The current Gemini REST integration reports
 provider usage metadata, including thinking tokens where available, and uses a
 1,024-token output limit for pilot generation. Estimated budgets are admission
 controls, not hard provider-side consumption guarantees. An actual overrun
@@ -234,4 +258,3 @@ Confirm the workspace, destination, provider safeguards, independent alert
 receiver, encrypted off-disk target and recovery-key owner. Conduct the
 limited owner window described in PROJECT_STATUS.md. The window excludes
 policy application and all live-cycle or unattended authorization.
-

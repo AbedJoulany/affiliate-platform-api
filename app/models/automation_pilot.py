@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     CheckConstraint,
     Date,
@@ -34,6 +35,16 @@ class AutomationPilot(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         CheckConstraint(
             "status IN ('inactive', 'active', 'closing', 'closed', 'cancelled')",
             name="ck_automation_pilots_status",
+        ),
+        CheckConstraint(
+            "lifecycle_state IN ("
+            "'configured', 'armed', 'running', 'stopping', 'closed', 'failed', 'operator_review'"
+            ")",
+            name="ck_automation_pilots_lifecycle_state",
+        ),
+        CheckConstraint(
+            "eligibility_mode IN ('verified_free_tier', 'owner_cost_acceptance')",
+            name="ck_automation_pilots_eligibility_mode",
         ),
         CheckConstraint("max_slots BETWEEN 1 AND 8", name="ck_automation_pilots_max_slots"),
         CheckConstraint(
@@ -89,9 +100,26 @@ class AutomationPilot(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="inactive")
+    lifecycle_state: Mapped[str] = mapped_column(
+        String(24), nullable=False, default="configured", server_default="configured"
+    )
     activated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     closeout_reason: Mapped[str | None] = mapped_column(String(128))
+
+    eligibility_mode: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="verified_free_tier",
+        server_default="verified_free_tier",
+    )
+    cost_authorized_by_id: Mapped[UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=True
+    )
+    cost_authorized_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cost_authorized_limits: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    cost_authorization_note: Mapped[str | None] = mapped_column(String(1000))
+    cost_authorization_hash: Mapped[str | None] = mapped_column(String(64))
 
     max_slots: Mapped[int] = mapped_column(Integer, nullable=False, default=8)
     max_daily_publications: Mapped[int] = mapped_column(Integer, nullable=False, default=8)
@@ -151,4 +179,3 @@ class AutomationPilotSlot(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     )
 
     pilot: Mapped["AutomationPilot"] = relationship(back_populates="slots")
-

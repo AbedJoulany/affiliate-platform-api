@@ -184,4 +184,3 @@ def downgrade() -> None:
             existing_type=sa.Integer(),
             server_default=default,
         )
-

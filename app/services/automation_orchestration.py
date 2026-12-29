@@ -17,7 +17,7 @@ from app.core.config import get_settings
 from app.core.enums import ProductStatus
 from app.models.automation_activation import WorkspaceAutomationActivation
 from app.models.automation_evidence import AutomationDiscoveryEvidence
-from app.models.automation_pilot import AutomationPilotSlot
+from app.models.automation_pilot import AutomationPilot, AutomationPilotSlot
 from app.models.automation_policy import AutomationPolicy
 from app.models.automation_run import AutomationRun, AutomationRunItem
 from app.repositories.automation_policy import AutomationPolicyRepository
@@ -35,12 +35,15 @@ from app.services.automation_execution_gate import (
     AutomationRunOwnershipLost,
     automation_execution_available,
     automation_execution_permitted,
+    pilot_execution_permitted,
+    revoke_pilot_execution,
 )
 from app.services.automation_pilot import (
     PILOT_DISPATCH_GRACE_MINUTES,
     PILOT_TIMEZONE,
     AutomationPilotService,
 )
+from app.services.automation_pilot_lifecycle import owner_cost_authorization_is_valid
 from app.services.automation_queue import AutomationQueueService
 from app.services.automation_scheduling import SchedulingError, resolve_local_time, resolve_timezone
 from app.services.exceptions import ServiceError
@@ -113,12 +116,16 @@ class AutomationOrchestrationService:
         return RUN_LEASE
 
     async def dispatch_due(self, *, now_utc: datetime | None = None) -> dict[str, int | str]:
-        # This is deliberately before any repository access or transaction.
-        if not await automation_execution_permitted(automation_execution_available()):
+        # The host safety ceiling is checked before any repository access. A
+        # pilot uses its own scoped latch; legacy automation still uses the
+        # historical global latch below.
+        if not automation_execution_available():
             return {"status": "disabled", "claimed": 0, "missed": 0}
         moment = now_utc or datetime.now(UTC)
         if getattr(get_settings(), "automation_pilot_mode_enabled", False):
             return await self._dispatch_pilot(now_utc=moment)
+        if not await automation_execution_permitted(True):
+            return {"status": "disabled", "claimed": 0, "missed": 0}
         return await self._dispatch_enabled(now_utc=moment)
 
     async def _dispatch_pilot(self, *, now_utc: datetime) -> dict[str, int | str]:
@@ -129,15 +136,6 @@ class AutomationOrchestrationService:
         if not settings.automation_pilot_ai_monitored_budget_enabled:
             return {
                 "status": "pilot_ai_monitored_budget_unavailable",
-                "claimed": 0,
-                "missed": 0,
-            }
-        if (
-            not settings.automation_pilot_ai_free_tier_verified
-            or not str(settings.automation_pilot_ai_free_tier_evidence_ref or "").strip()
-        ):
-            return {
-                "status": "pilot_ai_free_tier_evidence_unavailable",
                 "claimed": 0,
                 "missed": 0,
             }
@@ -155,19 +153,47 @@ class AutomationOrchestrationService:
         pilot = await pilot_service.get_active(pilot_id, for_update=True)
         if pilot is None:
             return {"status": "pilot_inactive", "claimed": 0, "missed": 0}
-        now_utc = now_utc.astimezone(UTC)
-        if await pilot_service.close_expired(pilot, now=now_utc):
-            await self.session.commit()
-            return {"status": "pilot_closed", "claimed": 0, "missed": 0}
+        if pilot.lifecycle_state not in {"armed", "running"}:
+            return {"status": "pilot_not_armed", "claimed": 0, "missed": 0}
+        if pilot.eligibility_mode == "owner_cost_acceptance":
+            if not owner_cost_authorization_is_valid(pilot):
+                return {
+                    "status": "pilot_owner_cost_authorization_invalid",
+                    "claimed": 0,
+                    "missed": 0,
+                }
+        elif pilot.eligibility_mode == "verified_free_tier":
+            if (
+                not settings.automation_pilot_ai_free_tier_verified
+                or not str(settings.automation_pilot_ai_free_tier_evidence_ref or "").strip()
+            ):
+                return {
+                    "status": "pilot_ai_free_tier_evidence_unavailable",
+                    "claimed": 0,
+                    "missed": 0,
+                }
+        else:
+            return {"status": "pilot_eligibility_invalid", "claimed": 0, "missed": 0}
         policy = await self.policies.get_active_for_claim(pilot.workspace_id, pilot.policy_id)
         if policy is None:
             await self.session.rollback()
             return {"status": "pilot_policy_not_authorized", "claimed": 0, "missed": 0}
+        if not await pilot_execution_permitted(
+            pilot, policy_revision=policy.revision, now=now_utc
+        ):
+            return {"status": "pilot_execution_latch_missing", "claimed": 0, "missed": 0}
+        now_utc = now_utc.astimezone(UTC)
+        if await pilot_service.close_expired(
+            pilot, now=now_utc, revoke_execution=revoke_pilot_execution
+        ):
+            await self.session.commit()
+            return {"status": "pilot_closed", "claimed": 0, "missed": 0}
         owner = f"pilot-dispatcher:{uuid4()}"
         slot = await pilot_service.claim_due_slot(
             pilot.id,
             now=now_utc,
             recovery_minutes=PILOT_DISPATCH_GRACE_MINUTES,
+            revoke_execution=revoke_pilot_execution,
         )
         if slot is None:
             await self.session.commit()
@@ -295,7 +321,7 @@ class AutomationOrchestrationService:
         lease_owner: str,
     ) -> dict[str, str]:
         # A second gate protects direct/internal callers as well as Celery.
-        if not await automation_execution_permitted(automation_execution_available()):
+        if not automation_execution_available():
             return {"status": "disabled"}
         run = await self.runs.start_owned_run(
             run_id,
@@ -321,7 +347,7 @@ class AutomationOrchestrationService:
                 await self.session.flush()
 
         try:
-            await self._assert_execution_permitted()
+            await self._assert_execution_permitted(run)
             policy, destination, timezone_name = await self._preflight_for_run(
                 run,
                 for_update=True,
@@ -360,11 +386,14 @@ class AutomationOrchestrationService:
             current.error_category = "execution_stopped"
             current.error_summary = str(exc)[:240]
             if current.pilot_mode:
-                await AutomationPilotService(self.session).close_for_reason(
-                    get_settings().automation_pilot_id,
-                    now=datetime.now(UTC),
-                    reason="execution_gate_or_emergency_stop",
-                )
+                pilot_id = await self._pilot_id_for_run(current)
+                if pilot_id is not None:
+                    await AutomationPilotService(self.session).close_for_reason(
+                        pilot_id,
+                        now=datetime.now(UTC),
+                        reason="execution_gate_or_emergency_stop",
+                        revoke_execution=revoke_pilot_execution,
+                    )
             await self.session.commit()
             return {"status": "cancelled"}
         except Exception:
@@ -399,11 +428,14 @@ class AutomationOrchestrationService:
                                 "AI request may have started; operator review is required"
                             )
                 if failed_run.pilot_mode:
-                    await AutomationPilotService(self.session).close_for_reason(
-                        get_settings().automation_pilot_id,
-                        now=datetime.now(UTC),
-                        reason="run_failed_or_uncertain",
-                    )
+                    pilot_id = await self._pilot_id_for_run(failed_run)
+                    if pilot_id is not None:
+                        await AutomationPilotService(self.session).close_for_reason(
+                            pilot_id,
+                            now=datetime.now(UTC),
+                            reason="run_failed_or_uncertain",
+                            revoke_execution=revoke_pilot_execution,
+                        )
                 await self.session.commit()
                 return {"status": failed_run.status}
             await self.session.rollback()
@@ -428,9 +460,25 @@ class AutomationOrchestrationService:
             raise AutomationRunOwnershipLost("Automation run lease is no longer owned")
         return run
 
-    async def _assert_execution_permitted(self) -> None:
-        if not await automation_execution_permitted(automation_execution_available()):
+    async def _assert_execution_permitted(self, run: AutomationRun | None = None) -> None:
+        if not automation_execution_available():
             raise AutomationExecutionStopped("Automation execution is stopped")
+        if run is not None and run.pilot_mode and run.pilot_slot_id is not None:
+            slot = await self.session.get(AutomationPilotSlot, run.pilot_slot_id)
+            pilot = await self.session.get(AutomationPilot, slot.pilot_id) if slot else None
+            if pilot is None or not await pilot_execution_permitted(
+                pilot, policy_revision=run.policy_revision
+            ):
+                raise AutomationExecutionStopped("Pilot execution is stopped")
+            return
+        if not await automation_execution_permitted(True):
+            raise AutomationExecutionStopped("Automation execution is stopped")
+
+    async def _pilot_id_for_run(self, run: AutomationRun) -> UUID | None:
+        if run.pilot_slot_id is None:
+            return None
+        slot = await self.session.get(AutomationPilotSlot, run.pilot_slot_id)
+        return slot.pilot_id if slot is not None else None
 
     async def _preflight_for_run(
         self,
@@ -452,17 +500,31 @@ class AutomationOrchestrationService:
             if run.pilot_mode:
                 if (
                     not getattr(settings, "automation_pilot_mode_enabled", False)
-                    or getattr(settings, "automation_pilot_id", None) is None
                 ):
                     raise AutomationExecutionStopped("Pilot mode is disabled")
-                pilot = await AutomationPilotService(self.session).get_active(
-                    getattr(settings, "automation_pilot_id", None), for_update=True
-                )
                 slot = None
                 if run.pilot_slot_id is not None:
                     slot = await self.session.get(AutomationPilotSlot, run.pilot_slot_id)
-                if pilot is None or slot is None or pilot.id != slot.pilot_id:
+                pilot = await self.session.get(AutomationPilot, slot.pilot_id) if slot else None
+                if pilot is None or pilot.status != "active" or slot is None:
                     raise AutomationExecutionStopped("Pilot is inactive or slot is unauthorized")
+                if pilot.lifecycle_state not in {"armed", "running"}:
+                    raise AutomationExecutionStopped("Pilot is not armed")
+                if pilot.eligibility_mode == "owner_cost_acceptance":
+                    if not owner_cost_authorization_is_valid(pilot):
+                        raise AutomationExecutionStopped(
+                            "Pilot owner cost authorization is invalid"
+                        )
+                elif pilot.eligibility_mode == "verified_free_tier":
+                    if (
+                        not settings.automation_pilot_ai_free_tier_verified
+                        or not str(
+                            settings.automation_pilot_ai_free_tier_evidence_ref or ""
+                        ).strip()
+                    ):
+                        raise AutomationExecutionStopped("Pilot free-tier evidence is unavailable")
+                else:
+                    raise AutomationExecutionStopped("Pilot eligibility is invalid")
                 if (
                     destination.provider != "telegram"
                     or destination.channel_id != pilot.telegram_channel_id
@@ -470,6 +532,10 @@ class AutomationOrchestrationService:
                     raise AutomationExecutionStopped("Pilot destination is unauthorized")
                 if not pilot_policy_matches(policy, timezone_name):
                     raise AutomationExecutionStopped("Pilot policy is not authorized")
+                if not await pilot_execution_permitted(
+                    pilot, policy_revision=run.policy_revision
+                ):
+                    raise AutomationExecutionStopped("Pilot execution latch is missing or stale")
                 starts_at = pilot.starts_at
                 expires_at = pilot.expires_at
                 if starts_at.tzinfo is None:
@@ -584,7 +650,7 @@ class AutomationOrchestrationService:
         async def record_generation_started(product_id: UUID) -> None:
             owned_run = await self._require_owned_run(run_id, lease_owner)
             await self._preflight_for_run(owned_run, for_update=True)
-            await self._assert_execution_permitted()
+            await self._assert_execution_permitted(run)
             item = await self.runs.get_item(run_id, product_id)
             if item is None or item.generation_state != "not_started":
                 raise RuntimeError("Selected product checkpoint is missing")
@@ -601,7 +667,7 @@ class AutomationOrchestrationService:
         async def record_before_provider_submission(product_id: UUID) -> None:
             owned_run = await self._require_owned_run(run_id, lease_owner)
             await self._preflight_for_run(owned_run, for_update=True)
-            await self._assert_execution_permitted()
+            await self._assert_execution_permitted(run)
             item = await self.runs.get_item(run_id, product_id)
             if item is None or item.generation_state != "started":
                 raise RuntimeError("Generation checkpoint is no longer eligible")
@@ -650,7 +716,7 @@ class AutomationOrchestrationService:
                     await AutomationPilotService(self.session).reserve_discovery(run.pilot_slot_id)
                 run.discovery_request_count = 1
                 await self.session.commit()
-                await self._assert_execution_permitted()
+                await self._assert_execution_permitted(run)
                 discovery_started_at = datetime.now(UTC)
                 discovery = ProductDiscoveryService(
                     AliExpressAffiliateClient(), ProductImporter(self.session), bounded=True
@@ -838,10 +904,14 @@ class AutomationOrchestrationService:
                     if quota_stopped
                     else "ai_estimated_budget_exceeded"
                 )
+                pilot_id = await self._pilot_id_for_run(run)
+                if pilot_id is None:
+                    raise AutomationExecutionStopped("Pilot slot identity is missing")
                 await AutomationPilotService(self.session).close_for_reason(
-                    get_settings().automation_pilot_id,
+                    pilot_id,
                     now=datetime.now(UTC),
                     reason=close_reason,
+                    revoke_execution=revoke_pilot_execution,
                 )
                 run.error_category = close_reason
                 run.error_summary = (
@@ -908,10 +978,10 @@ class AutomationOrchestrationService:
                 run,
                 for_update=True,
             )
-            await self._assert_execution_permitted()
+            await self._assert_execution_permitted(run)
 
             async def persist_queue(queue_item, target=run_item) -> None:
-                await self._assert_execution_permitted()
+                await self._assert_execution_permitted(run)
                 await self._require_owned_run(run_id, lease_owner)
                 target.status = "queued"
                 target.queue_item_id = queue_item.id
@@ -941,7 +1011,7 @@ class AutomationOrchestrationService:
                 run_item.failure_summary = "Queue scheduling did not complete"
                 await self.session.commit()
             elif run.bounded_mode:
-                await self._assert_execution_permitted()
+                await self._assert_execution_permitted(run)
                 await self._require_owned_run(run_id, lease_owner)
                 if run.pilot_mode:
                     await AutomationPilotService(self.session).reserve_publication(
@@ -960,7 +1030,7 @@ class AutomationOrchestrationService:
         # of a later policy/stop change; no further AI or Queue work follows.
         if not any(item.generation_state == "uncertain" for item in items):
             await self._preflight_for_run(run, for_update=True)
-            await self._assert_execution_permitted()
+            await self._assert_execution_permitted(run)
         run.generated_count = sum(item.generation_state == "succeeded" for item in items)
         run.queued_count = sum(item.status == "queued" for item in items)
         run.skipped_count = sum(item.status == "skipped" for item in items)
@@ -985,6 +1055,7 @@ class AutomationOrchestrationService:
                 status=pilot_slot_status,
                 now=datetime.now(UTC),
                 reason=None if run.status == "completed" else run.status,
+                revoke_execution=revoke_pilot_execution,
             )
         await self.session.commit()
 
@@ -1064,4 +1135,3 @@ class AutomationOrchestrationService:
         if expired:
             await self.session.commit()
         return resumable
-

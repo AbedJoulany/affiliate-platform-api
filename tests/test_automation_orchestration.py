@@ -118,9 +118,20 @@ async def test_pilot_flag_requires_monitored_budget_and_free_tier_evidence(monke
         automation_pilot_ai_monitored_budget_enabled=True,
         automation_pilot_ai_free_tier_verified=False,
         automation_pilot_ai_free_tier_evidence_ref=None,
+        automation_bounded_mode_enabled=True,
+        aliexpress_max_retries=0,
+        telegram_max_retries=0,
+        ai_max_attempts=1,
     )
     _enable_orchestration_for_test(monkeypatch)
     monkeypatch.setattr("app.services.automation_orchestration.get_settings", lambda: settings)
+    async def active_pilot(*_args, **_kwargs):
+        return SimpleNamespace(lifecycle_state="armed", eligibility_mode="verified_free_tier")
+
+    monkeypatch.setattr(
+        "app.services.automation_orchestration.AutomationPilotService.get_active",
+        active_pilot,
+    )
     result = await AutomationOrchestrationService(None).dispatch_due(
         now_utc=datetime.now(UTC)
     )

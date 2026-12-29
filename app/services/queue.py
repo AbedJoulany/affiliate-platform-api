@@ -56,7 +56,10 @@ from app.schemas.queue import (
     QueueUpdate,
 )
 from app.services.automation_evidence import affiliate_url_fingerprint
-from app.services.automation_execution_gate import automation_side_effect_permitted
+from app.services.automation_execution_gate import (
+    automation_side_effect_permitted,
+    pilot_execution_permitted,
+)
 from app.services.automation_scheduling import (
     SchedulingError,
     candidate_schedule_slots,
@@ -507,11 +510,25 @@ class TelegramPublishingService:
         item = await self.queue_repo.get_with_relations_for_update(queue_id)
         if not item:
             raise NotFoundError("Queue item not found")
-        if item.automation_owned and not await automation_side_effect_permitted():
-            raise ConflictError("Automation publishing is stopped")
         if item.automation_owned:
-            if not item.automation_run_item_id or not item.affiliate_url_fingerprint:
+            run_item_id = getattr(item, "automation_run_item_id", None)
+            if not run_item_id or not item.affiliate_url_fingerprint:
+                if not await automation_side_effect_permitted():
+                    raise ConflictError("Automation publishing is stopped")
                 raise ConflictError("Automation publishing evidence is incomplete")
+            run_item = await self.session.get(AutomationRunItem, run_item_id)
+            run = await self.session.get(AutomationRun, run_item.run_id) if run_item else None
+            if run is None:
+                raise ConflictError("Automation run evidence is missing")
+            if run.pilot_mode and run.pilot_slot_id is not None:
+                slot = await self.session.get(AutomationPilotSlot, run.pilot_slot_id)
+                pilot = await self.session.get(AutomationPilot, slot.pilot_id) if slot else None
+                if pilot is None or not await pilot_execution_permitted(
+                    pilot, policy_revision=run.policy_revision
+                ):
+                    raise ConflictError("Pilot publishing is stopped")
+            elif not await automation_side_effect_permitted():
+                raise ConflictError("Automation publishing is stopped")
             if (
                 not item.button_url
                 or affiliate_url_fingerprint(item.button_url) != item.affiliate_url_fingerprint

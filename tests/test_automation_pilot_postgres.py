@@ -194,7 +194,7 @@ async def test_disposable_backup_restore_preserves_pilot_and_revision(pg_session
                 env=env,
             )
             revision, pilots, slots, runs = result.stdout.strip().split("|")
-            assert revision == "029"
+            assert revision == "030"
             assert int(pilots) >= 1
             assert int(slots) >= 8
             assert int(runs) >= 0
@@ -280,4 +280,3 @@ async def test_migration_028_constraints_and_supported_downgrade(pg_session_fact
     config = Config("alembic.ini")
     await asyncio.to_thread(command.downgrade, config, "027")
     await asyncio.to_thread(command.upgrade, config, "head")
-

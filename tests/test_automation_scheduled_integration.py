@@ -207,7 +207,7 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
         import app.services.automation_content as automation_content
         import app.services.automation_orchestration as orchestration
         import app.worker.tasks.automation as automation_task
-        import app.worker.tasks.publishing
+        import app.worker.tasks.publishing as publishing_task
         from app.ai.usage import ProviderUsage
         from app.schemas.ai_content import GenerateContentResponse
         from app.services.ai_content import AIContentService
@@ -218,6 +218,7 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
         gate.automation_execution_available = lambda *_: True
         orchestration.automation_execution_available = lambda *_: True
         automation_task.automation_execution_available = lambda *_: True
+        publishing_task.automation_execution_available = lambda *_: True
         class SyntheticConfiguredProvider:
             model = "gpt-4o-mini-2024-07-18"
             is_configured = True
@@ -292,6 +293,9 @@ async def test_scheduled_automation_runs_through_beat_worker_and_stops_safely(mo
     worker_env["STEP2_PUBLISH_CALL_KEY"] = publish_call_key
     worker_env["STEP2_PUBLISH_PAYLOAD_KEY"] = publish_payload_key
     worker_env["STEP2_TARGET_CHAT_ID"] = target_chat_id
+    worker_env["AUTOMATION_EXECUTION_ENABLED"] = "true"
+    worker_env["AUTOMATION_EMERGENCY_STOP"] = "false"
+    worker_env["AUTOMATION_WORKSPACE_ACTIVATION_ENABLED"] = "true"
     worker_env["AUTOMATION_AI_BUDGET_ENABLED"] = "true"
     # The PostgreSQL job runs this scenario after other budget tests against
     # the same disposable database. Keep this workflow isolated from their
