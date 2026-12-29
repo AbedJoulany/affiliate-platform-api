@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-from datetime import time
+from datetime import UTC, datetime, time
 from pathlib import Path
 from uuid import uuid4
 
@@ -89,6 +89,7 @@ async def main() -> None:
                 policy_revision=policy.revision,
                 active=True,
                 changed_by_id=user.id,
+                changed_at=datetime.now(UTC),
                 reason="D3.5B.1 browser integration prerequisite",
             )
         )

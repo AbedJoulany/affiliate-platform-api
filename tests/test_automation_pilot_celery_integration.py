@@ -380,7 +380,7 @@ async def test_real_worker_beat_executes_exactly_eight_pilot_slots_and_closes(mo
         )
         worker = subprocess.Popen(
             [sys.executable, "-c", worker_code], env=env, cwd=os.getcwd(),
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
         beat_code = textwrap.dedent(
             f"""
@@ -399,7 +399,7 @@ async def test_real_worker_beat_executes_exactly_eight_pilot_slots_and_closes(mo
         )
         beat = subprocess.Popen(
             [sys.executable, "-c", beat_code], env=env, cwd=os.getcwd(),
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
 
         deadline = time.monotonic() + 90
@@ -415,12 +415,17 @@ async def test_real_worker_beat_executes_exactly_eight_pilot_slots_and_closes(mo
                 break
             await asyncio.sleep(0.25)
 
-        assert worker.poll() is None, worker.stderr.read() if worker.stderr else "worker exited"
-        assert beat.poll() is None, beat.stderr.read() if beat.stderr else "beat exited"
         pilot, slots, _, queue_count, attempt_count, reservations = await _pilot_state(
             session_factory, pilot_id, workspace_id
         )
-        assert pilot is not None and pilot.status == "closed"
+        assert worker.poll() is None, f"worker exited with {worker.returncode}"
+        assert beat.poll() is None, f"beat exited with {beat.returncode}"
+        assert pilot is not None and pilot.status == "closed", (
+            f"pilot_status={pilot.status if pilot else None} "
+            f"slot_statuses={[slot.status for slot in slots]} "
+            f"queues={queue_count} attempts={attempt_count} "
+            f"redis_metrics={{key: redis_client.get(key) for key in metric_keys.values()}}"
+        )
         assert pilot.lifecycle_state == "closed"
         assert pilot.closeout_reason == "capacity_reached"
         assert len(slots) == 8 and all(slot.status == "completed" for slot in slots)
