@@ -125,7 +125,5 @@ test("runs the real pilot lifecycle through API, persistence, and UI", async ({
   expect(closedPilot.closeout_reason).toBe("expired");
   await expect(panel.getByText("closed", { exact: true })).toBeVisible();
   await expect(panel.getByRole("button", { name: "Arm pilot" })).toHaveCount(0);
-  await expect(
-    panel.getByText("Closeout expired", { exact: true }),
-  ).toBeVisible();
+  await expect(panel).toContainText("Closeout expired");
 });

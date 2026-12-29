@@ -98,6 +98,7 @@ async def test_real_worker_beat_executes_exactly_eight_pilot_slots_and_closes(mo
         "discovery": f"d35b1:discovery:{uuid4().hex}",
         "ai": f"d35b1:ai:{uuid4().hex}",
         "publish": f"d35b1:publish:{uuid4().hex}",
+        "debug": f"d35b1:debug:{uuid4().hex}",
     }
     schedule_file = os.path.join(tempfile.gettempdir(), f"d35b1-celerybeat-{uuid4().hex}")
     worker_log_path = Path(tempfile.gettempdir()) / f"d35b1-worker-{uuid4().hex}.log"
@@ -228,6 +229,7 @@ async def test_real_worker_beat_executes_exactly_eight_pilot_slots_and_closes(mo
             pilot = await session.get(AutomationPilot, pilot_id)
             assert pilot is not None
             assert await gate.arm_pilot_execution(pilot, policy_revision=1)
+        assert redis_client.get(pilot_execution_latch_key(pilot_id)) is not None
 
         redis_client.delete(*metric_keys.values(), pilot_execution_latch_key(pilot_id))
         # Re-arm after the cleanup above, keeping the persisted scope authoritative.
@@ -268,6 +270,30 @@ async def test_real_worker_beat_executes_exactly_eight_pilot_slots_and_closes(mo
             automation_task.automation_execution_available = lambda *_: True
             publishing_task.automation_execution_available = lambda *_: True
             metrics = Redis.from_url(os.environ["CELERY_BROKER_URL"], decode_responses=True)
+
+            original_pilot_execution_permitted = orchestration.pilot_execution_permitted
+
+            async def traced_pilot_execution_permitted(pilot, *, policy_revision, now=None):
+                permitted = await original_pilot_execution_permitted(
+                    pilot, policy_revision=policy_revision, now=now
+                )
+                metrics.rpush(
+                    os.environ["D35B_DEBUG_KEY"],
+                    json.dumps(
+                        {
+                            "permitted": permitted,
+                            "policy_revision": policy_revision,
+                            "pilot_status": pilot.status,
+                            "pilot_lifecycle": pilot.lifecycle_state,
+                            "latch_present": metrics.get(gate.pilot_execution_latch_key(pilot.id))
+                            is not None,
+                        },
+                        sort_keys=True,
+                    ),
+                )
+                return permitted
+
+            orchestration.pilot_execution_permitted = traced_pilot_execution_permitted
 
             class SyntheticConfiguredProvider:
                 model = "gemini-2.0-flash"
@@ -379,6 +405,7 @@ async def test_real_worker_beat_executes_exactly_eight_pilot_slots_and_closes(mo
                 "D35B_DISCOVERY_KEY": metric_keys["discovery"],
                 "D35B_AI_KEY": metric_keys["ai"],
                 "D35B_PUBLISH_KEY": metric_keys["publish"],
+                "D35B_DEBUG_KEY": metric_keys["debug"],
             }
         )
         with worker_log_path.open("w", encoding="utf-8") as worker_log:
@@ -434,7 +461,8 @@ async def test_real_worker_beat_executes_exactly_eight_pilot_slots_and_closes(mo
             f"slot_statuses={[slot.status for slot in slots]} "
             f"slot_reasons={[slot.closeout_reason for slot in slots]} "
             f"queues={queue_count} attempts={attempt_count} "
-            f"redis_metrics={{key: redis_client.get(key) for key in metric_keys.values()}} "
+            f"redis_metrics={ {name: redis_client.get(key) for name, key in metric_keys.items()} } "
+            f"gate_trace={redis_client.lrange(metric_keys['debug'], 0, -1)} "
             f"latch={redis_client.get(pilot_execution_latch_key(pilot_id))!r} "
             f"worker_log_tail={worker_log!r} beat_log_tail={beat_log!r}"
         )
