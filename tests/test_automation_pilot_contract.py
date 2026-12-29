@@ -1,4 +1,5 @@
 from datetime import UTC, date
+from itertools import pairwise
 from uuid import uuid4
 
 import pytest
@@ -62,7 +63,7 @@ async def test_create_materializes_the_approved_eight_slots_inactive():
     assert all(
         (later.scheduled_for - earlier.scheduled_for).total_seconds()
         == PILOT_INTERVAL_MINUTES * 60
-        for earlier, later in zip(slots, slots[1:], strict=True)
+        for earlier, later in pairwise(slots)
     )
     assert len({slot.slot_key for slot in slots}) == 8
     assert all(slot.status == "scheduled" for slot in slots)
