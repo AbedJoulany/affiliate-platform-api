@@ -208,7 +208,7 @@ async def test_real_worker_beat_executes_exactly_eight_pilot_slots_and_closes(mo
 
     try:
         monkeypatch.setenv("DATABASE_URL", POSTGRES_URL)
-        _, workspace_id, _, _, pilot_id = await seed_pilot()
+        _, workspace_id, _, channel_id, pilot_id = await seed_pilot()
 
         from redis import asyncio as redis_async
 
@@ -394,6 +394,8 @@ async def test_real_worker_beat_executes_exactly_eight_pilot_slots_and_closes(mo
                 "AUTOMATION_PILOT_MODE_ENABLED": "true",
                 "AUTOMATION_PILOT_ID": str(pilot_id),
                 "AUTOMATION_PILOT_AI_MONITORED_BUDGET_ENABLED": "true",
+                "AUTOMATION_BOUNDED_WORKSPACE_ID": str(workspace_id),
+                "AUTOMATION_BOUNDED_DESTINATION_ID": str(channel_id),
                 "AI_MAX_ATTEMPTS": "1",
                 "AUTOMATION_AI_WORKSPACE_DAILY_REQUEST_LIMIT": "1000000",
                 "AUTOMATION_AI_GLOBAL_DAILY_REQUEST_LIMIT": "1000000",
