@@ -32,6 +32,8 @@ class WindowsTunnelLauncherContractTests(unittest.TestCase):
         for marker in (
             "Test-WorkingTunnel",
             "Get-NetTCPConnection",
+            "Get-Process -Name ssh",
+            "netstat -ano -p TCP",
             "-Close",
             "-InstallShortcut",
             "Affiliate Platform.lnk",

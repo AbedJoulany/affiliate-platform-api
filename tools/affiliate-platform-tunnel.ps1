@@ -42,15 +42,23 @@ function Test-HttpEndpoint([string]$Uri) {
 
 function Get-SshProcesses {
     try {
-        return @(Get-CimInstance Win32_Process -Filter "Name = 'ssh.exe'" -ErrorAction Stop | Where-Object {
+        $processes = @(Get-CimInstance Win32_Process -Filter "Name = 'ssh.exe'" -ErrorAction Stop | Where-Object {
             $line = [string]$_.CommandLine
             $line.Contains($SshHost) -and
             $line.Contains($ForwardUi) -and
             $line.Contains($ForwardApi) -and
             $line.Contains(' -N ')
         })
+        return $processes
     } catch {
-        Fail "Unable to inspect ssh.exe processes safely: $($_.Exception.Message)"
+        # Some Windows policies deny WMI command-line inspection. The fallback
+        # is intentionally less permissive: endpoint success is accepted only
+        # when one ssh.exe PID owns both forwarded listening ports.
+        return @(
+            Get-Process -Name ssh -ErrorAction SilentlyContinue | ForEach-Object {
+                [pscustomobject]@{ ProcessId = [int]$_.Id; CommandLine = '' }
+            }
+        )
     }
 }
 
@@ -61,9 +69,16 @@ function Test-ManagedSshProcess([int]$ProcessId) {
 }
 
 function Test-WorkingTunnel {
-    return (Get-SshProcesses).Count -gt 0 -and
-        (Test-HttpEndpoint $UiUrl) -and
-        (Test-HttpEndpoint $ApiHealthUrl)
+    $sshProcesses = @(Get-SshProcesses)
+    if ($sshProcesses.Count -eq 0 -or !(Test-HttpEndpoint $UiUrl) -or !(Test-HttpEndpoint $ApiHealthUrl)) {
+        return $false
+    }
+    $owners = @(Get-PortOwners)
+    if ($owners.Count -ne 2 -or (@($owners | Select-Object -ExpandProperty ProcessId -Unique)).Count -ne 1) {
+        return $false
+    }
+    $ownerId = [int]$owners[0].ProcessId
+    return @($sshProcesses | Where-Object { [int]$_.ProcessId -eq $ownerId }).Count -eq 1
 }
 
 function Get-PortOwners {
@@ -81,6 +96,19 @@ function Get-PortOwners {
             }
         }
     }
+    if ($owners.Count -eq 0) {
+        foreach ($line in @(netstat -ano -p TCP 2>$null)) {
+            if ($line -match '^\s*TCP\s+\S+:(?<port>\d+)\s+\S+\s+LISTENING\s+(?<pid>\d+)\s*$') {
+                $port = [int]$Matches.port
+                if ($port -eq $UiPort -or $port -eq $ApiPort) {
+                    $owners += [pscustomobject]@{
+                        Port = $port
+                        ProcessId = [int]$Matches.pid
+                    }
+                }
+            }
+        }
+    }
     return $owners | Sort-Object Port, ProcessId -Unique
 }
 
@@ -91,9 +119,9 @@ function Show-PortConflict($Owners) {
             $process = Get-Process -Id $owner.ProcessId -ErrorAction Stop
             $name = $process.ProcessName
         } catch { }
-        Write-Error ("Local port {0} is already listening (PID {1}, process {2}). " +
+        Write-Warning (("Local port {0} is already listening (PID {1}, process {2}). " +
             'Close that application or choose a separate approved tunnel; no process was terminated.') -f
-            $owner.Port, $owner.ProcessId, $name
+            $owner.Port, $owner.ProcessId, $name)
     }
 }
 
