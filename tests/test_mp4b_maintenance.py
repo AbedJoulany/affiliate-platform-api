@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import hashlib
 import stat
-import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -11,21 +10,19 @@ import pytest
 
 from ops.mp4b_maintenance import EXPECTED_TOOL_SHA, Maintenance, Result
 
-# The accepted maintenance artifact replaces only the canonical production tool.
-# The source file is intentionally corrected in this branch, so the success
-# fixture must use the immutable pre-correction blob that matches its pin.
-APPROVED_TOOL_COMMIT = "50b26770c20a0c167ae7cfc1e72a2d7f0538a9e9"
+# The accepted maintenance artifact replaces the canonical pre-profile tool.
+# CI uses a shallow checkout, so derive those exact bytes from the checked-in
+# corrected source without depending on an unavailable historical commit.
+DEPLOYMENT_TOOL = Path(__file__).parents[1] / "ops" / "direct-final-deployment.sh"
+MIGRATION_PROFILE = b" --profile automation --profile migration --env-file"
+CANONICAL_PROFILE = b" --profile automation --env-file"
 
 
 def approved_tool_bytes() -> bytes:
-    return subprocess.check_output(
-        [
-            "git",
-            "cat-file",
-            "blob",
-            f"{APPROVED_TOOL_COMMIT}:ops/direct-final-deployment.sh",
-        ]
-    )
+    source = DEPLOYMENT_TOOL.read_bytes()
+    if source.count(MIGRATION_PROFILE) != 1:
+        raise AssertionError("deployment tool must contain exactly one migration profile")
+    return source.replace(MIGRATION_PROFILE, CANONICAL_PROFILE, 1)
 
 
 @pytest.fixture
