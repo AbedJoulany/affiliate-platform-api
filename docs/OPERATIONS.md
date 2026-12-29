@@ -275,6 +275,38 @@ latch, change server flags, or recreate containers. Website-only activation is
 PARTIAL: it records policy intent and durable activation, but cannot open the
 global gate or Redis latch. Recurring execution is not operationally accepted.
 
+### E.1 D3.5A pilot-scoped execution contract
+
+The D3.5A source candidate separates process availability from execution
+authorization. A continuously running Worker and exactly one continuously
+running Beat are compatible with a closed pilot; neither process being healthy
+authorizes provider work. In pilot mode Beat contains only the Worker heartbeat
+and the due-pilot dispatcher. Generic discovery refresh and generic queue
+publishing tasks are not scheduled, and direct invocations of those task
+entrypoints fail closed.
+
+Arming a pilot creates one internal Redis fence whose value is an exact,
+JSON-encoded scope: pilot, workspace, policy and revision, Telegram destination,
+window, eligibility/cost-authorization hash, and bounded limits. The persisted
+pilot, policy, destination, host safety ceiling, and this exact fence are all
+checked before discovery, AI, queue, and publication boundaries. Redis is not
+the durable source of truth and a missing, stale, malformed, or inaccessible
+fence stops execution.
+
+The application lifecycle endpoints are the normal control plane: configure,
+validate, arm, cancel, emergency-stop, and expired closeout. Cancellation,
+emergency stop, terminal failure, capacity closeout, and expiry revoke the
+pilot fence before the durable closeout is committed; failed revocation fails
+closed. An expired fence cannot be resurrected by a stale worker. No recurring
+sudo, environment edit, container restart, or host-level gate rewrite is part
+of the application lifecycle.
+
+This is `IMPLEMENTED` in the development candidate and requires the existing
+host safety settings, migration `030`, isolated PostgreSQL/Redis/Celery
+integration evidence, and owner-approved production deployment before it is
+usable in production. Production remains unchanged and closed until those
+gates are separately accepted.
+
 ## F. Stopping automation manually
 
 The stop boundaries are:

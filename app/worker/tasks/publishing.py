@@ -7,6 +7,10 @@ from app.core.config import get_settings
 from app.core.database import get_async_session_maker
 from app.events.deps import create_event_publisher
 from app.repositories.queue import QueueRepository
+from app.services.automation_execution_gate import (
+    automation_execution_available,
+    automation_execution_permitted,
+)
 from app.services.exceptions import TelegramPublishError
 from app.services.queue import TelegramPublishingService
 from app.worker.async_utils import run_async
@@ -111,6 +115,10 @@ def _is_final_celery_attempt(task) -> bool:
     return int(task.request.retries) >= int(max_retries)
 
 
+async def _scheduler_execution_permitted() -> bool:
+    return automation_execution_available() and await automation_execution_permitted(True)
+
+
 # Standard Queue publishing retains its historical Celery retry semantics:
 # max_retries=3 means one initial task execution plus up to three retries.
 # Bounded automation uses the scoped path below and catches each item outcome,
@@ -133,8 +141,11 @@ def _is_final_celery_attempt(task) -> bool:
     retry_jitter=True,
 )
 def process_publish_queue(self, batch_size: int | None = None) -> dict:
-    if get_settings().automation_bounded_mode_enabled:
-        bounded = get_settings()
+    current = get_settings()
+    if getattr(current, "automation_pilot_mode_enabled", False):
+        return {"status": "disabled_scheduler_separation"}
+    if current.automation_bounded_mode_enabled:
+        bounded = current
         if (
             not getattr(bounded, "automation_bounded_workspace_id", None)
             or not getattr(bounded, "automation_bounded_destination_id", None)
@@ -147,6 +158,8 @@ def process_publish_queue(self, batch_size: int | None = None) -> dict:
                 batch_size=batch_size,
             )
         )
+    if not run_async(_scheduler_execution_permitted()):
+        return {"status": "disabled_execution_gate"}
     return run_async(
         _process_publish_queue(
             batch_size,
@@ -164,8 +177,13 @@ def process_publish_queue(self, batch_size: int | None = None) -> dict:
     retry_jitter=True,
 )
 def publish_queue_item_task(self, queue_id: str) -> dict:
-    if get_settings().automation_bounded_mode_enabled:
+    current = get_settings()
+    if current.automation_bounded_mode_enabled:
         return {"status": "disabled_bounded_mode"}
+    if getattr(current, "automation_pilot_mode_enabled", False):
+        return {"status": "disabled_scheduler_separation"}
+    if not run_async(_scheduler_execution_permitted()):
+        return {"status": "disabled_execution_gate"}
     return run_async(
         _publish_single_queue_item(
             UUID(queue_id),

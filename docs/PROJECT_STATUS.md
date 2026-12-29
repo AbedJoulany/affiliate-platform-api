@@ -149,12 +149,17 @@ this document:
   in the existing architecture. This is `IMPLEMENTED` at source level only;
   provider, production, and activation evidence remain `UNVERIFIED`.
 - D3.5A pilot lifecycle completion: additive migration `030` and the existing
-  Operations surface now support owner-authorized configure/update, contract
+  Operations surface support owner-authorized configure/update, contract
   validation, arm, cancellation, emergency-stop, and expired closeout. The
   lifecycle remains inactive by default; bounded owner-cost acceptance is
-  recorded separately from verified-free-tier evidence. This is `IMPLEMENTED`
-  at source level, with focused frontend checks and backend test execution
-  pending the unavailable local pytest environment.
+  recorded separately from verified-free-tier evidence. The development
+  candidate also uses a pilot-scoped, exact-payload Redis fence and separates
+  continuous Worker/Beat availability from provider authorization: pilot Beat
+  schedules only heartbeat and the scoped dispatcher, while generic discovery
+  and queue-publishing task entrypoints fail closed. Closeout and terminal
+  failure revoke the scoped fence before commit. This is `IMPLEMENTED` at
+  source level; isolated PostgreSQL/Redis/Celery lifecycle evidence and
+  production deployment remain required.
 
 Advanced analytics and additional publishing platforms are not completed
 capabilities in this baseline. The 12-hour pilot ledger is implemented but

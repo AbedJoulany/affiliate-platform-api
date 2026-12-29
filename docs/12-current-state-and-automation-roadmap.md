@@ -116,10 +116,24 @@ AIContentService, QueueService, scheduler, and publisher path.
 | Provider quotas/cost | Internal budgets are not USD caps; activation accepts either verified free-tier evidence or an explicit bounded owner-cost decision | REQUIRED before activation |
 
 The lifecycle API supports owner-authorized configure/update while still
-configured, validate, arm, cancel, emergency-stop, and expired closeout. Arm
-requires the existing host execution controls and positive Redis latch; it does
-not change either one. Owner-cost acceptance records the actor, note, exact
-limits, and a tamper-evident hash. It is never represented as free-tier proof.
+configured, validate, arm, cancel, emergency-stop, and expired closeout. The
+D3.5A candidate keeps the host safety ceiling independent and arms an exact,
+pilot-scoped Redis fence containing the pilot/workspace/policy revision,
+destination, execution window, eligibility hash, and limits. The persisted
+pilot and exact fence are rechecked before each provider boundary. Owner-cost
+acceptance records the actor, note, exact limits, and a tamper-evident hash; it
+is never represented as free-tier proof.
+
+Worker and Beat may run continuously without opening execution. In pilot mode
+the Beat schedule contains only worker heartbeat and the due-pilot dispatcher;
+provider discovery refresh and generic queue publishing are excluded from the
+schedule and fail closed when directly invoked. Cancellation, emergency stop,
+expiry, terminal failure, capacity closeout, and stale-state reconciliation
+revoke the scoped fence before closeout commit. This removes the need for
+recurring sudo, host restarts, or environment edits during the normal pilot
+lifecycle. The host still requires one-time safety configuration, exactly one
+Beat, migration `030`, and owner-approved deployment; none of those production
+steps were performed here.
 The remaining validation scope is focused mocked/PostgreSQL coverage for
 concurrency, DST slot materialization, reservation limits, no-retry
 configuration, duplicate races, missed slots, uncertain submissions,

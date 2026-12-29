@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from datetime import UTC, date, datetime, time, timedelta
 from uuid import UUID, uuid4
 
@@ -130,7 +131,13 @@ class AutomationPilotService:
             statement = statement.with_for_update()
         return (await self.session.execute(statement)).scalar_one_or_none()
 
-    async def close_expired(self, pilot: AutomationPilot, *, now: datetime) -> bool:
+    async def close_expired(
+        self,
+        pilot: AutomationPilot,
+        *,
+        now: datetime,
+        revoke_execution: Callable[[UUID], Awaitable[bool]] | None = None,
+    ) -> bool:
         if pilot.status not in {"active", "closing"} or now < pilot.expires_at:
             return False
         pilot.status = "closed"
@@ -145,15 +152,22 @@ class AutomationPilotService:
             )
             .values(status="cancelled", closeout_reason="pilot_expired", completed_at=now)
         )
+        if revoke_execution is not None and not await revoke_execution(pilot.id):
+            raise AutomationPilotError("Pilot execution latch could not be revoked")
         return True
 
     async def claim_due_slot(
-        self, pilot_id: UUID, *, now: datetime, recovery_minutes: int = 120
+        self,
+        pilot_id: UUID,
+        *,
+        now: datetime,
+        recovery_minutes: int = 120,
+        revoke_execution: Callable[[UUID], Awaitable[bool]] | None = None,
     ) -> AutomationPilotSlot | None:
         pilot = await self.get_active(pilot_id, for_update=True)
         if pilot is None:
             return None
-        if await self.close_expired(pilot, now=now):
+        if await self.close_expired(pilot, now=now, revoke_execution=revoke_execution):
             await self.session.flush()
             return None
         slots = (
@@ -277,7 +291,13 @@ class AutomationPilotService:
         await self.session.flush()
 
     async def finish_slot(
-        self, slot_id: UUID, *, status: str, now: datetime, reason: str | None = None
+        self,
+        slot_id: UUID,
+        *,
+        status: str,
+        now: datetime,
+        reason: str | None = None,
+        revoke_execution: Callable[[UUID], Awaitable[bool]] | None = None,
     ) -> None:
         if status not in {"completed", "failed", "uncertain", "cancelled"}:
             raise AutomationPilotError("Invalid pilot slot terminal status")
@@ -334,9 +354,18 @@ class AutomationPilotService:
                         status="cancelled", closeout_reason=pilot.closeout_reason, completed_at=now
                     )
                 )
+                if revoke_execution is not None and not await revoke_execution(pilot.id):
+                    raise AutomationPilotError("Pilot execution latch could not be revoked")
             await self.session.flush()
 
-    async def close_for_reason(self, pilot_id: UUID, *, now: datetime, reason: str) -> None:
+    async def close_for_reason(
+        self,
+        pilot_id: UUID,
+        *,
+        now: datetime,
+        reason: str,
+        revoke_execution: Callable[[UUID], Awaitable[bool]] | None = None,
+    ) -> None:
         pilot = await self.session.scalar(
             select(AutomationPilot).where(AutomationPilot.id == pilot_id).with_for_update()
         )
@@ -353,5 +382,7 @@ class AutomationPilotService:
             )
             .values(status="cancelled", closeout_reason=reason, completed_at=now)
         )
+        if revoke_execution is not None and not await revoke_execution(pilot_id):
+            raise AutomationPilotError("Pilot execution latch could not be revoked")
         await self.session.flush()
 

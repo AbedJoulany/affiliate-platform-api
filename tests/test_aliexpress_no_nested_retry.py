@@ -173,6 +173,12 @@ def test_publishing_tasks_do_not_autoretry_aliexpress_http_errors():
 def test_discovery_celery_task_runs_helper_once_on_domain_failure(monkeypatch, task_name: str):
     calls = {"n": 0}
 
+    async def permitted(_available: bool) -> bool:
+        return True
+
+    monkeypatch.setattr(discovery_tasks, "automation_execution_available", lambda: True)
+    monkeypatch.setattr(discovery_tasks, "automation_execution_permitted", permitted)
+
     async def failing_helper() -> dict:
         calls["n"] += 1
         raise DomainAliExpressAPIError("client exhausted", code=503)

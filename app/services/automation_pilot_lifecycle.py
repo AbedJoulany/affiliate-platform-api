@@ -22,8 +22,9 @@ from app.schemas.automation_operations import (
     AutomationPilotValidationRead,
 )
 from app.services.automation_execution_gate import (
+    arm_pilot_execution,
     automation_execution_available,
-    automation_execution_permitted,
+    revoke_pilot_execution,
 )
 from app.services.automation_pilot import (
     PILOT_END_LOCAL_TIME,
@@ -76,6 +77,17 @@ class AutomationPilotLifecycleService:
 
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
+
+    async def _lock_pilot(self, pilot_id: UUID) -> AutomationPilot:
+        locked = await self.session.scalar(
+            select(AutomationPilot)
+            .options(selectinload(AutomationPilot.slots))
+            .where(AutomationPilot.id == pilot_id)
+            .with_for_update()
+        )
+        if locked is None:
+            raise NotFoundError("Automation pilot not found")
+        return locked
 
     @staticmethod
     def _authorization_hash(
@@ -407,6 +419,7 @@ class AutomationPilotLifecycleService:
         existing = await self._idempotent_pilot("pilot_arm", pilot.workspace_id, idempotency_key)
         if existing is not None:
             return existing
+        pilot = await self._lock_pilot(pilot.id)
         validation = await self.validate(pilot)
         if not validation.valid:
             raise ValidationError("Pilot cannot be armed: " + ", ".join(validation.blockers))
@@ -414,12 +427,16 @@ class AutomationPilotLifecycleService:
             raise ValidationError(
                 "Protected host execution controls must be armed before pilot activation"
             )
-        if not await automation_execution_permitted(True):
-            raise ValidationError("The protected Redis execution latch is not ready")
         before = pilot.lifecycle_state
         pilot.status = "active"
         pilot.lifecycle_state = "armed"
         pilot.activated_at = datetime.now(UTC)
+        policy = await self.session.get(AutomationPolicy, pilot.policy_id)
+        if policy is None or not await arm_pilot_execution(
+            pilot, policy_revision=policy.revision
+        ):
+            await self.session.rollback()
+            raise ValidationError("The scoped pilot execution latch is not ready")
         await self._audit(
             pilot=pilot,
             actor_id=actor_id,
@@ -438,6 +455,7 @@ class AutomationPilotLifecycleService:
         existing = await self._idempotent_pilot("pilot_cancel", pilot.workspace_id, idempotency_key)
         if existing is not None:
             return existing
+        pilot = await self._lock_pilot(pilot.id)
         if pilot.status == "active" and pilot.starts_at <= datetime.now(UTC):
             raise ConflictError("A started pilot requires emergency stop, not cancellation")
         if pilot.lifecycle_state not in {"configured", "armed"}:
@@ -447,6 +465,9 @@ class AutomationPilotLifecycleService:
         pilot.lifecycle_state = "closed"
         pilot.closed_at = datetime.now(UTC)
         pilot.closeout_reason = "operator_cancelled"
+        if not await revoke_pilot_execution(pilot.id):
+            await self.session.rollback()
+            raise ValidationError("Pilot execution latch could not be revoked")
         await self.session.execute(
             AutomationPilotSlot.__table__.update()
             .where(
@@ -479,6 +500,7 @@ class AutomationPilotLifecycleService:
         )
         if existing is not None:
             return existing
+        pilot = await self._lock_pilot(pilot.id)
         before = pilot.lifecycle_state
         pilot.status = "closing"
         pilot.lifecycle_state = "stopping"
@@ -502,6 +524,9 @@ class AutomationPilotLifecycleService:
             pilot.status = "closed"
             pilot.lifecycle_state = "closed"
             pilot.closed_at = now
+        if not await revoke_pilot_execution(pilot.id):
+            await self.session.rollback()
+            raise ValidationError("Pilot execution latch could not be revoked")
         await self._audit(
             pilot=pilot,
             actor_id=actor_id,
@@ -522,7 +547,10 @@ class AutomationPilotLifecycleService:
         )
         if existing is not None:
             return existing
+        pilot = await self._lock_pilot(pilot.id)
         if pilot.status == "closed":
+            if not await revoke_pilot_execution(pilot.id):
+                raise ValidationError("Pilot execution latch could not be revoked")
             return pilot
         now = datetime.now(UTC)
         if pilot.status not in {"active", "closing"} or now < pilot.expires_at:
@@ -531,6 +559,9 @@ class AutomationPilotLifecycleService:
         changed = await AutomationPilotService(self.session).close_expired(pilot, now=now)
         if not changed:
             raise ConflictError("Pilot is not eligible for closeout")
+        if not await revoke_pilot_execution(pilot.id):
+            await self.session.rollback()
+            raise ValidationError("Pilot execution latch could not be revoked")
         await self._audit(
             pilot=pilot,
             actor_id=actor_id,
