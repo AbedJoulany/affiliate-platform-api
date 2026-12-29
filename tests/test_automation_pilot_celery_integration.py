@@ -194,8 +194,10 @@ async def test_real_worker_beat_executes_exactly_eight_pilot_slots_and_closes(mo
                 workspace_id=workspace.id,
                 policy_id=policy.id,
                 telegram_channel_id=channel.id,
-                start_date=date.today() + timedelta(days=1),
-                end_date=date.today() + timedelta(days=1),
+                # The bounded publication preflight requires the run's local
+                # date to be today's Asia/Jerusalem date.
+                start_date=date.today(),
+                end_date=date.today(),
             )
             pilot.status = "active"
             pilot.lifecycle_state = "armed"
