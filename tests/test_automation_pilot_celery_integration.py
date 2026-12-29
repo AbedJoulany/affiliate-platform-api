@@ -33,6 +33,7 @@ from app.models.automation_activation import WorkspaceAutomationActivation
 from app.models.automation_ai_usage import AutomationAIUsageReservation
 from app.models.automation_pilot import AutomationPilot, AutomationPilotSlot
 from app.models.automation_policy import AutomationPolicy
+from app.models.automation_run import AutomationRun, AutomationRunItem
 from app.models.channel import TelegramChannel
 from app.models.queue import QueueItem, QueuePublishAttempt
 from app.models.workspace import Workspace, WorkspaceMembership
@@ -64,10 +65,19 @@ async def _pilot_state(session_factory, pilot_id, workspace_id):
                 .order_by(AutomationPilotSlot.scheduled_for)
             )
         )
-        runs = list(
+        run_ids = list(
             await session.scalars(
-                select(AutomationPilotSlot)
-                .where(AutomationPilotSlot.pilot_id == pilot_id)
+                select(AutomationRun.id).where(
+                    AutomationRun.pilot_slot_id.in_(slot.id for slot in slots)
+                )
+            )
+        )
+        runs = list(
+            await session.scalars(select(AutomationRun).where(AutomationRun.id.in_(run_ids)))
+        )
+        run_items = list(
+            await session.scalars(
+                select(AutomationRunItem).where(AutomationRunItem.run_id.in_(run_ids))
             )
         )
         queue_count = await session.scalar(
@@ -85,7 +95,15 @@ async def _pilot_state(session_factory, pilot_id, workspace_id):
                 )
             )
         )
-        return pilot, slots, runs, int(queue_count or 0), int(attempts or 0), reservations
+        return (
+            pilot,
+            slots,
+            runs,
+            run_items,
+            int(queue_count or 0),
+            int(attempts or 0),
+            reservations,
+        )
 
 
 @pytest.mark.asyncio
@@ -440,18 +458,35 @@ async def test_real_worker_beat_executes_exactly_eight_pilot_slots_and_closes(mo
 
         deadline = time.monotonic() + 90
         while time.monotonic() < deadline:
-            pilot, slots, _, queue_count, attempt_count, reservations = await _pilot_state(
+            (
+                pilot,
+                slots,
+                runs,
+                run_items,
+                queue_count,
+                attempt_count,
+                reservations,
+            ) = await _pilot_state(
                 session_factory, pilot_id, workspace_id
             )
             if worker.poll() is not None or beat.poll() is not None:
                 break
             if pilot and pilot.status == "closed" and all(
-                slot.status == "completed" for slot in slots
+                slot.status in {"completed", "failed", "uncertain", "cancelled"}
+                for slot in slots
             ):
                 break
             await asyncio.sleep(0.25)
 
-        pilot, slots, _, queue_count, attempt_count, reservations = await _pilot_state(
+        (
+            pilot,
+            slots,
+            runs,
+            run_items,
+            queue_count,
+            attempt_count,
+            reservations,
+        ) = await _pilot_state(
             session_factory, pilot_id, workspace_id
         )
         assert worker.poll() is None, f"worker exited with {worker.returncode}"
@@ -463,12 +498,20 @@ async def test_real_worker_beat_executes_exactly_eight_pilot_slots_and_closes(mo
             for name, key in metric_keys.items()
             if name != "debug"
         }
+        run_summary = [
+            (run.status, run.error_category, run.error_summary) for run in runs
+        ]
+        item_summary = [
+            (item.status, item.generation_state, item.failure_category, item.failure_summary)
+            for item in run_items
+        ]
         diagnostics = (
             f"pilot_status={pilot.status if pilot else None} "
             f"pilot_lifecycle={pilot.lifecycle_state if pilot else None} "
             f"pilot_closeout={pilot.closeout_reason if pilot else None} "
             f"slot_statuses={[slot.status for slot in slots]} "
             f"slot_reasons={[slot.closeout_reason for slot in slots]} "
+            f"runs={run_summary} run_items={item_summary} "
             f"queues={queue_count} attempts={attempt_count} "
             f"redis_metrics={metrics_snapshot} "
             f"gate_trace={redis_client.lrange(metric_keys['debug'], 0, -1)} "
