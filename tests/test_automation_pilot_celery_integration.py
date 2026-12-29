@@ -368,7 +368,7 @@ async def test_real_worker_beat_executes_exactly_eight_pilot_slots_and_closes(mo
                 "AUTOMATION_PILOT_MODE_ENABLED": "true",
                 "AUTOMATION_PILOT_ID": str(pilot_id),
                 "AUTOMATION_PILOT_AI_MONITORED_BUDGET_ENABLED": "true",
-                "AUTOMATION_AI_MAX_ATTEMPTS": "1",
+                "AI_MAX_ATTEMPTS": "1",
                 "AUTOMATION_AI_WORKSPACE_DAILY_REQUEST_LIMIT": "1000000",
                 "AUTOMATION_AI_GLOBAL_DAILY_REQUEST_LIMIT": "1000000",
                 "AUTOMATION_AI_WORKSPACE_DAILY_TOKEN_LIMIT": "1000000000",

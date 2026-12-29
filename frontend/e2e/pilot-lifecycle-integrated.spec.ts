@@ -37,40 +37,26 @@ test("runs the real pilot lifecycle through API, persistence, and UI", async ({ 
   await page.goto("/automation/operations");
   const panel = page.getByLabel("Pilot lifecycle");
   await expect(panel).toBeVisible();
-  const configureButton = panel.getByRole("button", {
-    name: "Configure inactive pilot",
-  });
-  let configuredPilot: { id: string; lifecycle_state: string };
-  if (await configureButton.count()) {
-    await panel.locator('input[type="date"]').fill(tomorrow());
-    await panel.getByLabel("Cost authorization note").fill(
-      "D3.5B.1 isolated test: bounded owner cost acceptance only",
-    );
-    await panel.locator('input[type="checkbox"]').check();
+  await expect(panel.getByText("Configure inactive pilot")).toBeVisible();
 
-    const configureResponse = page.waitForResponse(
-      (response) =>
-        response.url().includes("/api/v1/automation/pilot") &&
-        response.request().method() === "POST" &&
-        response.ok(),
-    );
-    await configureButton.click();
-    configuredPilot = (await (await configureResponse).json()) as {
-      id: string;
-      lifecycle_state: string;
-    };
-    expect(configuredPilot.lifecycle_state).toBe("configured");
-  } else {
-    const existingPilot = await page.evaluate(async () => {
-      const response = await fetch("/api/v1/automation/pilot");
-      return response.json();
-    });
-    configuredPilot = existingPilot as {
-      id: string;
-      lifecycle_state: string;
-    };
-    expect(configuredPilot.lifecycle_state).toBe("configured");
-  }
+  await panel.locator('input[type="date"]').fill(tomorrow());
+  await panel.getByLabel("Cost authorization note").fill(
+    "D3.5B.1 isolated test: bounded owner cost acceptance only",
+  );
+  await panel.locator('input[type="checkbox"]').check();
+
+  const configureResponse = page.waitForResponse(
+    (response) =>
+      response.url().includes("/api/v1/automation/pilot") &&
+      response.request().method() === "POST" &&
+      response.ok(),
+  );
+  await panel.getByRole("button", { name: "Configure inactive pilot" }).click();
+  const configuredPilot = (await (await configureResponse).json()) as {
+    id: string;
+    lifecycle_state: string;
+  };
+  expect(configuredPilot.lifecycle_state).toBe("configured");
   await expect(panel.getByText("Arm pilot")).toBeVisible();
 
   const validationResponse = page.waitForResponse(
