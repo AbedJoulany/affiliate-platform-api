@@ -15,7 +15,7 @@ from pathlib import Path
 ARTIFACT = Path(
     "/var/lib/affiliate-maintenance-validation/4704796cc0c27ee8ef662b5abceaf784f1809ab0/ops/mp4b_maintenance.py"
 )
-ARTIFACT_SHA256 = "21da97660e0fd0c90a04d8ff76043f23f4210996e0c4cd3dc6424e2c11c00061"
+ARTIFACT_SHA256 = "bdcdf596ed55b08fa579097aeb7eb27954662e7d76805a41fe719d23d712f715"
 HELPER = Path("/usr/local/sbin/affiliate-mp4b-core-maintenance")
 SUDOERS = Path("/etc/sudoers.d/affiliate-mp4b-core")
 EXPIRY = Path("/var/lib/affiliate-maintenance-validation/mp4b-core.expires")
