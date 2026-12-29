@@ -16,7 +16,10 @@ from app.schemas.automation_operations import (
     AutomationAuditEventListResponse,
     AutomationAuditEventQuery,
     AutomationBudgetSummary,
+    AutomationPilotActionRequest,
+    AutomationPilotConfigureRequest,
     AutomationPilotRead,
+    AutomationPilotValidationRead,
     AutomationReservationActionRequest,
     AutomationReservationListResponse,
     AutomationReservationQuery,
@@ -42,8 +45,10 @@ from app.services.automation_activation import AutomationActivationService
 from app.services.automation_content import AutomationContentGenerationService
 from app.services.automation_discovery import AutomationDiscoveryService
 from app.services.automation_operations import AutomationOperationsService
+from app.services.automation_pilot_lifecycle import AutomationPilotLifecycleService
 from app.services.automation_policy import AutomationPolicyService
 from app.services.automation_queue import AutomationQueueService
+from app.services.exceptions import NotFoundError
 
 router = APIRouter()
 
@@ -127,6 +132,120 @@ async def get_automation_pilot(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> AutomationPilotRead:
     return await AutomationOperationsService(db).get_latest_pilot(current_user, workspace_id)
+
+
+@router.post("/pilot", response_model=AutomationPilotRead)
+async def configure_automation_pilot(
+    payload: AutomationPilotConfigureRequest,
+    current_user: CurrentUser,
+    workspace_id: HttpWorkspaceId,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> AutomationPilotRead:
+    await AutomationOperationsService(db)._authorize(current_user, workspace_id)
+    await AutomationPilotLifecycleService(db).configure(
+        actor_id=current_user.id,
+        workspace_id=workspace_id,
+        payload=payload,
+    )
+    return await AutomationOperationsService(db).get_latest_pilot(current_user, workspace_id)
+
+
+@router.post("/pilot/validate", response_model=AutomationPilotValidationRead)
+async def validate_automation_pilot(
+    current_user: CurrentUser,
+    workspace_id: HttpWorkspaceId,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> AutomationPilotValidationRead:
+    operations = AutomationOperationsService(db)
+    await operations._authorize(current_user, workspace_id)
+    pilot = await operations.repository.get_latest_pilot(workspace_id)
+    if pilot is None:
+        raise NotFoundError("Automation pilot not found")
+    return await AutomationPilotLifecycleService(db).validate(pilot)
+
+
+@router.post("/pilot/arm", response_model=AutomationPilotRead)
+async def arm_automation_pilot(
+    payload: AutomationPilotActionRequest,
+    current_user: CurrentUser,
+    workspace_id: HttpWorkspaceId,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> AutomationPilotRead:
+    operations = AutomationOperationsService(db)
+    await operations._authorize(current_user, workspace_id)
+    pilot = await operations.repository.get_latest_pilot(workspace_id)
+    if pilot is None:
+        raise NotFoundError("Automation pilot not found")
+    await AutomationPilotLifecycleService(db).arm(
+        actor_id=current_user.id,
+        pilot=pilot,
+        reason=payload.reason,
+        idempotency_key=payload.idempotency_key,
+    )
+    return await operations.get_latest_pilot(current_user, workspace_id)
+
+
+@router.post("/pilot/cancel", response_model=AutomationPilotRead)
+async def cancel_automation_pilot(
+    payload: AutomationPilotActionRequest,
+    current_user: CurrentUser,
+    workspace_id: HttpWorkspaceId,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> AutomationPilotRead:
+    operations = AutomationOperationsService(db)
+    await operations._authorize(current_user, workspace_id)
+    pilot = await operations.repository.get_latest_pilot(workspace_id)
+    if pilot is None:
+        raise NotFoundError("Automation pilot not found")
+    await AutomationPilotLifecycleService(db).cancel(
+        actor_id=current_user.id,
+        pilot=pilot,
+        reason=payload.reason,
+        idempotency_key=payload.idempotency_key,
+    )
+    return await operations.get_latest_pilot(current_user, workspace_id)
+
+
+@router.post("/pilot/emergency-stop", response_model=AutomationPilotRead)
+async def emergency_stop_automation_pilot(
+    payload: AutomationPilotActionRequest,
+    current_user: CurrentUser,
+    workspace_id: HttpWorkspaceId,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> AutomationPilotRead:
+    operations = AutomationOperationsService(db)
+    await operations._authorize(current_user, workspace_id)
+    pilot = await operations.repository.get_latest_pilot(workspace_id)
+    if pilot is None:
+        raise NotFoundError("Automation pilot not found")
+    await AutomationPilotLifecycleService(db).emergency_stop(
+        actor_id=current_user.id,
+        pilot=pilot,
+        reason=payload.reason,
+        idempotency_key=payload.idempotency_key,
+    )
+    return await operations.get_latest_pilot(current_user, workspace_id)
+
+
+@router.post("/pilot/closeout", response_model=AutomationPilotRead)
+async def closeout_automation_pilot(
+    payload: AutomationPilotActionRequest,
+    current_user: CurrentUser,
+    workspace_id: HttpWorkspaceId,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> AutomationPilotRead:
+    operations = AutomationOperationsService(db)
+    await operations._authorize(current_user, workspace_id)
+    pilot = await operations.repository.get_latest_pilot(workspace_id)
+    if pilot is None:
+        raise NotFoundError("Automation pilot not found")
+    await AutomationPilotLifecycleService(db).closeout(
+        actor_id=current_user.id,
+        pilot=pilot,
+        reason=payload.reason,
+        idempotency_key=payload.idempotency_key,
+    )
+    return await operations.get_latest_pilot(current_user, workspace_id)
 
 
 @router.get("/runs/{run_id}", response_model=AutomationRunDetailResponse)

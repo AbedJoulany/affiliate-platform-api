@@ -1,4 +1,4 @@
-"""Focused PostgreSQL acceptance coverage for the durable two-day pilot ledger."""
+"""Focused PostgreSQL acceptance coverage for the durable 12-hour pilot ledger."""
 
 from __future__ import annotations
 
@@ -67,7 +67,7 @@ async def _create_active_pilot(session_factory, label: str):
             policy_id=policy.id,
             telegram_channel_id=channel.id,
             start_date=date(2026, 12, 25),
-            end_date=date(2026, 12, 26),
+            end_date=date(2026, 12, 25),
         )
         pilot.status = "active"
         await session.commit()
@@ -194,9 +194,9 @@ async def test_disposable_backup_restore_preserves_pilot_and_revision(pg_session
                 env=env,
             )
             revision, pilots, slots, runs = result.stdout.strip().split("|")
-            assert revision == "028"
+            assert revision == "030"
             assert int(pilots) >= 1
-            assert int(slots) >= 6
+            assert int(slots) >= 8
             assert int(runs) >= 0
             assert pilot_id
         finally:
@@ -229,8 +229,8 @@ async def test_concurrent_publication_and_ai_reservations_respect_pilot_caps(pg_
         *(reserve(slot.id, "reserve_publication") for slot in slot_rows)
     )
     ai_results = await asyncio.gather(*(reserve(slot.id, "reserve_ai") for slot in slot_rows))
-    assert sum(publication_results) == 6
-    assert sum(ai_results) == 6
+    assert sum(publication_results) == 8
+    assert sum(ai_results) == 8
 
 
 async def test_expiry_and_missed_slots_close_without_reopening(pg_session_factory):

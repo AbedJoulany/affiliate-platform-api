@@ -36,7 +36,12 @@ from app.services.automation_execution_gate import (
     automation_execution_available,
     automation_execution_permitted,
 )
-from app.services.automation_pilot import AutomationPilotService
+from app.services.automation_pilot import (
+    PILOT_DISPATCH_GRACE_MINUTES,
+    PILOT_TIMEZONE,
+    AutomationPilotService,
+)
+from app.services.automation_pilot_lifecycle import owner_cost_authorization_is_valid
 from app.services.automation_queue import AutomationQueueService
 from app.services.automation_scheduling import SchedulingError, resolve_local_time, resolve_timezone
 from app.services.exceptions import ServiceError
@@ -56,6 +61,20 @@ def bounded_policy_matches(policy: AutomationPolicy, timezone_name: str) -> bool
         and policy.preferred_time_local == time(18, 0)
         and policy.products_per_run == 1
         and policy.posts_per_day == 1
+        and policy.ai_provider == "gemini"
+        and policy.content_language == "ar"
+        and policy.provider == "telegram"
+    )
+
+
+def pilot_policy_matches(policy: AutomationPolicy, timezone_name: str) -> bool:
+    """Require the exact inactive-by-default D3 policy before pilot work."""
+    return (
+        timezone_name == PILOT_TIMEZONE
+        and policy.frequency == "daily"
+        and policy.preferred_time_local == time(6, 0)
+        and policy.products_per_run == 1
+        and policy.posts_per_day == 8
         and policy.ai_provider == "gemini"
         and policy.content_language == "ar"
         and policy.provider == "telegram"
@@ -114,20 +133,12 @@ class AutomationOrchestrationService:
                 "claimed": 0,
                 "missed": 0,
             }
-        if (
-            not settings.automation_pilot_ai_free_tier_verified
-            or not str(settings.automation_pilot_ai_free_tier_evidence_ref or "").strip()
-        ):
-            return {
-                "status": "pilot_ai_free_tier_evidence_unavailable",
-                "claimed": 0,
-                "missed": 0,
-            }
         # A pilot must fail closed unless every external path is configured for
         # one request. This check is intentionally separate from the global
         # execution gate and never changes it.
         if (
-            settings.aliexpress_max_retries != 0
+            not settings.automation_bounded_mode_enabled
+            or settings.aliexpress_max_retries != 0
             or settings.telegram_max_retries != 0
             or settings.ai_max_attempts != 1
         ):
@@ -136,6 +147,27 @@ class AutomationOrchestrationService:
         pilot = await pilot_service.get_active(pilot_id, for_update=True)
         if pilot is None:
             return {"status": "pilot_inactive", "claimed": 0, "missed": 0}
+        if pilot.lifecycle_state not in {"armed", "running"}:
+            return {"status": "pilot_not_armed", "claimed": 0, "missed": 0}
+        if pilot.eligibility_mode == "owner_cost_acceptance":
+            if not owner_cost_authorization_is_valid(pilot):
+                return {
+                    "status": "pilot_owner_cost_authorization_invalid",
+                    "claimed": 0,
+                    "missed": 0,
+                }
+        elif pilot.eligibility_mode == "verified_free_tier":
+            if (
+                not settings.automation_pilot_ai_free_tier_verified
+                or not str(settings.automation_pilot_ai_free_tier_evidence_ref or "").strip()
+            ):
+                return {
+                    "status": "pilot_ai_free_tier_evidence_unavailable",
+                    "claimed": 0,
+                    "missed": 0,
+                }
+        else:
+            return {"status": "pilot_eligibility_invalid", "claimed": 0, "missed": 0}
         now_utc = now_utc.astimezone(UTC)
         if await pilot_service.close_expired(pilot, now=now_utc):
             await self.session.commit()
@@ -148,7 +180,7 @@ class AutomationOrchestrationService:
         slot = await pilot_service.claim_due_slot(
             pilot.id,
             now=now_utc,
-            recovery_minutes=settings.automation_bounded_recovery_window_minutes,
+            recovery_minutes=PILOT_DISPATCH_GRACE_MINUTES,
         )
         if slot is None:
             await self.session.commit()
@@ -444,13 +476,49 @@ class AutomationOrchestrationService:
                     slot = await self.session.get(AutomationPilotSlot, run.pilot_slot_id)
                 if pilot is None or slot is None or pilot.id != slot.pilot_id:
                     raise AutomationExecutionStopped("Pilot is inactive or slot is unauthorized")
+                if pilot.lifecycle_state not in {"armed", "running"}:
+                    raise AutomationExecutionStopped("Pilot is not armed")
+                if pilot.eligibility_mode == "owner_cost_acceptance":
+                    if not owner_cost_authorization_is_valid(pilot):
+                        raise AutomationExecutionStopped(
+                            "Pilot owner cost authorization is invalid"
+                        )
+                elif pilot.eligibility_mode == "verified_free_tier":
+                    if (
+                        not settings.automation_pilot_ai_free_tier_verified
+                        or not str(
+                            settings.automation_pilot_ai_free_tier_evidence_ref or ""
+                        ).strip()
+                    ):
+                        raise AutomationExecutionStopped("Pilot free-tier evidence is unavailable")
+                else:
+                    raise AutomationExecutionStopped("Pilot eligibility is invalid")
                 if (
                     destination.provider != "telegram"
                     or destination.channel_id != pilot.telegram_channel_id
                 ):
                     raise AutomationExecutionStopped("Pilot destination is unauthorized")
-                if run.local_date not in {pilot.start_date, pilot.end_date}:
-                    raise AutomationExecutionStopped("Pilot run is outside its calendar dates")
+                if not pilot_policy_matches(policy, timezone_name):
+                    raise AutomationExecutionStopped("Pilot policy is not authorized")
+                starts_at = pilot.starts_at
+                expires_at = pilot.expires_at
+                if starts_at.tzinfo is None:
+                    starts_at = starts_at.replace(tzinfo=UTC)
+                if expires_at.tzinfo is None:
+                    expires_at = expires_at.replace(tzinfo=UTC)
+                scheduled_for = run.scheduled_for
+                if scheduled_for.tzinfo is None:
+                    scheduled_for = scheduled_for.replace(tzinfo=UTC)
+                now_utc = datetime.now(UTC)
+                if now_utc >= expires_at.astimezone(UTC):
+                    raise AutomationExecutionStopped("Pilot window has expired")
+                if not (
+                    run.local_date == pilot.start_date
+                    and starts_at.astimezone(UTC)
+                    <= scheduled_for.astimezone(UTC)
+                    < expires_at.astimezone(UTC)
+                ):
+                    raise AutomationExecutionStopped("Pilot run is outside its execution window")
             elif run.bounded_mode:
                 policy, destination, timezone_name = result
                 if (

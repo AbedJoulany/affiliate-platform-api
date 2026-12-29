@@ -70,9 +70,9 @@ Manual discovery, selection, editing, queueing, scheduling, and publishing are
 implemented. Bounded automation reuses the existing discovery,
 recommendation, AI content, queue, scheduler, and publisher services. Long-term
 business objectives such as additional publishing platforms, advanced
-  analytics and billing remain future or deferred work. The two-day pilot
-  contract is implemented as an inactive development capability; it is not a
-  production activation or H12 completion.
+  analytics and billing remain future or deferred work. The approved 12-hour,
+  eight-publication pilot contract is implemented as an inactive development
+  capability; it is not a production activation or H12 completion.
 
 > **25 December 2026 · Issue #72 deployment simplification**
 > The protected deployment entry point is being consolidated around explicit
@@ -140,14 +140,24 @@ this document:
 - Failure handling and retention of uncertain outcomes. Uncertain Telegram
   attempts require explicit operator inspection and are not automatically
   replayed, released, or retried.
-- Two-day pilot contract implementation: migration `028`, six durable slots,
-  per-slot run uniqueness, locked request/token/publication reservations,
-  expiry/capacity closeout, and focused contract tests. This is `IMPLEMENTED`
-  at source level only; provider, production, and activation evidence remain
-  `UNVERIFIED`.
+- 12-hour intensive pilot contract implementation: migration `029` raises the
+  durable ceilings without rewriting historical migration `028`; the service
+  creates one same-day ledger with eight Asia/Jerusalem slots at 90-minute
+  intervals from 06:00 through 16:30, with an 18:00 closeout deadline. Locked
+  request/token/publication reservations, one product per slot, duplicate
+  prevention, bounded zero-retry dispatch, and focused contract tests remain
+  in the existing architecture. This is `IMPLEMENTED` at source level only;
+  provider, production, and activation evidence remain `UNVERIFIED`.
+- D3.5A pilot lifecycle completion: additive migration `030` and the existing
+  Operations surface now support owner-authorized configure/update, contract
+  validation, arm, cancellation, emergency-stop, and expired closeout. The
+  lifecycle remains inactive by default; bounded owner-cost acceptance is
+  recorded separately from verified-free-tier evidence. This is `IMPLEMENTED`
+  at source level, with focused frontend checks and backend test execution
+  pending the unavailable local pytest environment.
 
 Advanced analytics and additional publishing platforms are not completed
-capabilities in this baseline. The two-day pilot ledger is implemented but
+capabilities in this baseline. The 12-hour pilot ledger is implemented but
 inactive and unverified against live providers.
 
 ## D. Permanent production server
@@ -311,9 +321,9 @@ The owner has approved the following direction:
 - Preserve the existing MVP while completing only explicitly approved work.
 - Maintain strict production/development separation.
 - Start and stop automation manually.
-- Do not activate the implemented two-day pilot until PostgreSQL/concurrency,
-  provider quota, production, and owner-controlled acceptance evidence is
-  complete.
+- Do not activate the implemented 12-hour pilot until PostgreSQL/concurrency,
+  provider quota, billing, production, and owner-controlled acceptance
+  evidence is complete.
 - Document the project before cleanup, then review and simplify the structure.
 - Remove unnecessary elements only after dependency analysis and explicit
   approval.
@@ -321,8 +331,9 @@ The owner has approved the following direction:
 - Avoid additional financial costs without approval and plan future work
   collaboratively.
 
-Previous time-limited pilot proposals are no longer active requirements. H12
-remains pending and is not completed.
+The 12-hour intensive pilot is the current approved preparation target. Its
+date remains unassigned, it is inactive by default, and H12 remains pending
+and is not completed.
 
 ## L. Open items and deferred work
 
@@ -385,15 +396,18 @@ Only the first stage is completed in this task.
 
 ## Pilot final acceptance boundary
 
-PR #76 contains the inactive two-day pilot contract, PostgreSQL-backed slot
-ledger, read-only Operations visibility, and focused acceptance coverage. The
-pilot now uses a monitored estimated budget: 6,000 tokens per attempt, 18,000
-daily, 36,000 total, and a 1,024-token output limit. Dispatch remains
-fail-closed until monitored-budget policy and owner evidence for free-tier/no-
-paid-billing operation are both present. Estimated budgets are not provider-
-side consumption guarantees. Migration 028 downgrade is schema-supported but
-destructive to pilot records; safe recovery is backup restore or a
-forward-compatible migration, not a lossless downgrade.
+The inactive 12-hour pilot uses the existing PostgreSQL-backed slot ledger and
+read-only Operations visibility. It creates eight same-day slots, permits at
+most eight discovery requests, eight AI attempts, eight publication attempts,
+and reserves 6,000 tokens per AI attempt against a 48,000-token aggregate
+ceiling. The reservation includes the configured model's bounded input and
+output categories; it is an admission estimate, not a provider-side cost or
+quota guarantee. Dispatch remains fail-closed until bounded mode, zero retry
+configuration, monitored-budget policy, and owner evidence for free-tier/no-
+paid-billing operation are all present. Migration `029` is data-preserving for
+the historical `028` rows and refuses to narrow incompatible pilot records
+during a partial downgrade; a full downgrade removes the pilot tables as in
+the historical migration.
 
 The final targeted closeout adds pilot-specific recovery, authorization,
 accounting, and disposable backup/restore evidence. The Operations endpoint

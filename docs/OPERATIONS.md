@@ -1,7 +1,7 @@
 # Affiliate Platform API — Server & Operations Guide
 
-Document version: 1.1
-Date: 2026-12-25
+Document version: 1.3
+Date: 2026-12-29
 Scope: Product A MVP operations
 
 This guide is the operational reference for the existing MVP. It records only
@@ -90,24 +90,96 @@ procedures; this guide creates no new privilege.
 
 ## C. Accessing the website
 
-The accepted deployment verifies the host identity, loopback ports, SSH-key
-authentication, and tunnel-based access. It does not record the owner's exact
-SSH username, private-key filename, or tunnel command.
+The accepted production UI uses a two-port SSH tunnel. The frontend bundle has
+the build-time API URL `http://127.0.0.1:8000/api/v1`; changing the container's
+runtime environment does not change that already-built browser bundle.
 
-Use the owner's existing SSH configuration to:
+Use the owner's existing SSH configuration with:
+
+    ssh -4 -N \
+      -L 13000:127.0.0.1:3000 \
+      -L 8000:127.0.0.1:8000 \
+      abedallahj@affiliate-server.local
+
+Open `http://127.0.0.1:13000` in the browser. The origin must use
+`127.0.0.1:13000` exactly: `localhost:13000` and other forwarded frontend
+ports are not in the accepted production CORS origin set.
+
+The tunnel requirements are:
 
 1. Connect to affiliate-server.
-2. Forward remote 127.0.0.1:3000 and, when needed, remote 127.0.0.1:8000.
-3. Open the forwarded frontend address in a local browser.
-4. Log in through the normal login page.
-5. Select the intended workspace. Workspace-scoped requests use the
+2. Forward remote 127.0.0.1:3000 to local port 13000.
+3. Forward remote 127.0.0.1:8000 to local port 8000.
+4. Open the forwarded frontend address in a local browser.
+5. Log in through the normal login page.
+6. Select the intended workspace. Workspace-scoped requests use the
    X-Workspace-Id header.
-6. Open /automation/settings for policy and activation-state controls, or
+7. Open /automation/settings for policy and activation-state controls, or
    /automation/operations for runs, reservations, budgets, audit, and safe
    operator actions.
 
-The exact SSH tunnel command is UNVERIFIED in repository evidence. Do not
-invent a username, key path, or public host address.
+The API must allow the exact browser origin `http://127.0.0.1:13000` through
+its restricted CORS configuration. Do not broaden CORS or publish either
+loopback service. If a permanent non-tunnel UI is required, rebuild the
+frontend with a browser-reachable `NEXT_PUBLIC_API_URL` and obtain separate
+owner approval for the corresponding CORS origin and deployment.
+
+### C.1 Windows development and canonical Docker workflow
+
+Windows development uses VS Code, Codex, Git, the local Python/Node toolchains,
+and GitHub Actions. Docker Desktop and WSL2 are not required or part of this
+workflow. Do not use production data or provider credentials in a development
+checkout.
+
+The supported Windows UI launcher is
+`tools/affiliate-platform-tunnel.ps1`:
+
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\affiliate-platform-tunnel.ps1
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\affiliate-platform-tunnel.ps1 -Close
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\affiliate-platform-tunnel.ps1 -InstallShortcut
+
+It uses the existing SSH authentication configuration, preserves host-key
+verification, forwards only loopback ports 13000 and 8000, reuses a verified
+matching tunnel, refuses port conflicts without stopping unrelated processes,
+checks `/login` and `/health`, and opens the approved origin. It stores only a
+local process identifier; it never stores credentials or requests sudo.
+
+For local Docker development, use the supervised core layer rather than the
+root development compose file:
+
+    cp .env.example .env
+    docker compose -f docker-compose.supervised.yml up -d --build db redis
+    docker compose -f docker-compose.supervised.yml up -d --build api frontend
+    curl --fail --silent http://127.0.0.1:8000/health
+    curl --fail --silent http://127.0.0.1:8000/ready
+    docker compose -f docker-compose.supervised.yml logs --tail=200 api frontend
+
+The root `docker-compose.yml` is development-only, mounts source code, and
+contains an implicit migration; it is not a production or release procedure.
+The `migration` profile is a separately authorized action:
+
+    docker compose -f docker-compose.supervised.yml --profile migration run --rm migrate
+
+Worker and Beat remain a separate, explicit automation layer and must not be
+started by core infrastructure commands:
+
+    docker compose -f docker-compose.supervised.yml \
+      -f docker-compose.automation.yml --profile automation up -d celery-worker celery-beat
+
+Use `docker compose ... stop` for a supervised stop. Never use `down -v`,
+volume deletion, broad image pruning, or database drops as routine maintenance.
+
+The future release workflow is: scoped Windows branch, lightweight local
+checks, Linux CI, reviewed merge, immutable release candidate, protected
+release staging, verified backup and rollback references, separately approved
+deployment/migration, then health and closed-state verification. Persistent
+PostgreSQL and Redis volumes are preserved. An application-image rollback does
+not roll back a database schema; recovery uses the existing verified backup and
+owner-approved isolated restore sequence.
+
+The production-installed deployment tool must be reconciled with the merged
+source correction before the next authorized deployment. D2 does not modify
+that installed tool or perform any production operation.
 
 ## D. Starting and stopping application services
 
@@ -242,7 +314,11 @@ The approved single-slot policy is:
 
 The owner controls the operating period manually. Application request/token
 limits are admission controls, not provider billing guarantees or a USD cap.
-Do not add fixed-duration pilot or automatic expiration requirements.
+The pilot lifecycle is explicit: configure/update while inactive, validate,
+arm, cancel, emergency-stop, and close out after expiry. Arming still requires
+the existing host controls and positive Redis latch; the UI cannot change
+either one. The normal daily policy remains separate from this fixed pilot
+contract.
 
 ## H. Routine monitoring
 
@@ -269,6 +345,12 @@ The operations page supports these read-only API resources:
     GET /api/v1/automation/ai-budget/summary
     GET /api/v1/automation/audit-events
     GET /api/v1/automation/telegram-attempts/unresolved
+    POST /api/v1/automation/pilot
+    POST /api/v1/automation/pilot/validate
+    POST /api/v1/automation/pilot/arm
+    POST /api/v1/automation/pilot/cancel
+    POST /api/v1/automation/pilot/emergency-stop
+    POST /api/v1/automation/pilot/closeout
 
 They require authentication and the correct X-Workspace-Id.
 
@@ -415,7 +497,8 @@ contain sanitized phase/result evidence and never contain credentials.
 - Provider quota, billing, and zero-cost guarantees: unverified.
 - Daily backup directory/retention, encrypted off-disk backup, and
   recovery-key custody: unverified or deferred.
-- Exact SSH tunnel command: unverified.
+- Exact SSH tunnel command: verified by authenticated UI acceptance on
+  2026-12-29; see section C.
 
 ## Evidence and implementation inspected
 
@@ -428,6 +511,7 @@ contain sanitized phase/result evidence and never contain credentials.
 - app/core/config.py, app/main.py, health services, automation routes,
   policy, activation, and execution-gate services
 - Frontend automation settings, operations, workspace, and API client
+- tools/affiliate-platform-tunnel.ps1
 - [Supervised local deployment](11-supervised-local-deployment.md)
 - [Closed deployment evidence](2026-12-19-closed-deployment.md)
 - [H11 activation readiness](2026-12-19-h11-activation-readiness.md)

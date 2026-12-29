@@ -6,18 +6,23 @@
 > is saved disabled. Emergency stop remains on. No pilot or live activation
 > has been approved. The 18 December handoff below is historical.
 
-**Status:** H11 accepted; two-day intensive pilot contract implemented and inactive
+**Status:** H11 accepted; 12-hour intensive pilot contract implemented and inactive
+**D3.5A source status:** owner-controlled pilot lifecycle, bounded cost acceptance,
+validation, arming, cancellation, emergency-stop, and expiry closeout are now
+implemented in source and frontend. Migration `030` is additive and remains a
+development artifact; no production migration or pilot activation occurred.
 **Current integration source:** `5ba5cd66692e421b20a2cf6d6bb1a5f8f2c330f1`
 **Current development candidate:** `63cca7de5ef769857ebffa21af9385413451923c`
 **Accepted production deployment:** `50abd93408c4ba040f2485991eab4c9eaadf49be`
-**Alembic source head:** `028` (development branch; production remains `027`)
+**Alembic source head:** `030` (development branch; production remains at the
+previously accepted deployment revision; no D3.5A migration was applied)
 
 Use [PROJECT_STATUS.md](./PROJECT_STATUS.md) for the concise session handoff.
 This document records the evidence and dependency detail behind that status.
 Historical phase reports remain historical records and are not rewritten as
 current verification.
 
-The owner-approved pilot contract is implemented in migration `028` and remains
+The owner-approved pilot contract is implemented through migrations `029` and `030` and remains
 inactive by default. This implementation does not authorize production
 deployment, provider calls, Redis latch creation, workspace activation, or H12
 activation.
@@ -91,31 +96,35 @@ deployment evidence](2026-12-19-closed-deployment.md). Execution remains
 disabled: the policy is saved disabled, the emergency stop is on, and the Redis
 latch is absent.
 
-The owner-approved two-day intensive pilot replaces the former seven-day
+The owner-approved 12-hour intensive pilot replaces the former two-day
 proposal. It is implemented as a durable, server-controlled contract but is not
 an activation decision. The implementation uses the existing Discovery,
 AIContentService, QueueService, scheduler, and publisher path.
 
 | Concern | Assessment | Status |
 | --- | --- | --- |
-| Two/three/five publications per day | The approved pilot is fixed at three daily publication attempts and six total; durable slot reservations enforce the limits | IMPLEMENTED in source; end-to-end evidence required |
-| Multiple slots vs. multiple products per run | Six durable slots, one selected product per slot, shared orchestration path | IMPLEMENTED in source; mocked/provider evidence required |
+| Eight bounded publications | The approved pilot fixes eight same-day publication attempts at most; durable slot reservations enforce the total and daily limits | IMPLEMENTED in source; end-to-end evidence required |
+| Multiple slots vs. multiple products per run | Eight durable slots, one selected product per slot, shared orchestration path | IMPLEMENTED in source; mocked/provider evidence required |
 | Run uniqueness | Pilot runs use a unique durable slot identity; non-pilot daily uniqueness is preserved by a partial unique index | IMPLEMENTED; PostgreSQL concurrency evidence required |
 | Discovery bounds | One reserved request per slot, maximum page size 20, provider retries must be zero | IMPLEMENTED in source; provider-path evidence required |
-| AI request/token budgets | One monitored estimated reservation per slot, 6,000 tokens per attempt, 18,000 daily, 36,000 total, 1,024-token output cap | IMPLEMENTED in source; provider quota/billing and actual overrun evidence remain required |
-| Publishing limits | Three daily and six total publication-attempt reservations at the pilot ledger | IMPLEMENTED in source; publisher-path evidence required |
+| AI request/token budgets | One monitored estimated reservation per slot, 6,000 tokens per attempt, 48,000 daily and total, 1,024-token output cap | IMPLEMENTED in source; provider quota/billing and actual overrun evidence remain required |
+| Publishing limits | Eight daily and eight total publication-attempt reservations at the pilot ledger | IMPLEMENTED in source; publisher-path evidence required |
 | Duplicate prevention | Existing seven-day product history and unresolved-attempt blocking are reused | IMPLEMENTED in shared Queue path; integration evidence required |
 | Lease/concurrency safety | Row locks, run leases, fencing, one Worker, and one Beat are implemented | Supported; no second scheduler may be introduced |
 | Missed-run recovery | Missed slots close after the recovery window; safe generated-content recovery avoids new AI calls | Supported for current daily path; multi-slot recovery needs explicit tests |
-| Two-day expiration/closeout | Durable expiry, missed-slot closure, capacity closeout, and gate/error closeout are implemented without changing global gates | IMPLEMENTED in source; recovery evidence required |
-| Provider quotas/cost | Internal budgets are not USD caps; AliExpress/Gemini/Telegram account safeguards remain unverified | REQUIRED before activation |
+| 12-hour expiration/closeout | Durable 18:00 expiry, five-minute dispatch grace, missed-slot closure, capacity closeout, and gate/error closeout are implemented without changing global gates | IMPLEMENTED in source; recovery evidence required |
+| Provider quotas/cost | Internal budgets are not USD caps; activation accepts either verified free-tier evidence or an explicit bounded owner-cost decision | REQUIRED before activation |
 
-Next implementation scope is focused mocked/PostgreSQL validation of the
-implemented contract: concurrency, DST slot materialization, reservation
-limits, no-retry configuration, duplicate races, missed slots, uncertain
-submissions, emergency-stop behavior, and closeout. Do not increase limits,
-change the Redis latch, deploy migration `028`, or make provider calls until
-the separate owner-controlled activation decision and quota evidence exist.
+The lifecycle API supports owner-authorized configure/update while still
+configured, validate, arm, cancel, emergency-stop, and expired closeout. Arm
+requires the existing host execution controls and positive Redis latch; it does
+not change either one. Owner-cost acceptance records the actor, note, exact
+limits, and a tamper-evident hash. It is never represented as free-tier proof.
+The remaining validation scope is focused mocked/PostgreSQL coverage for
+concurrency, DST slot materialization, reservation limits, no-retry
+configuration, duplicate races, missed slots, uncertain submissions,
+emergency-stop behavior, and closeout. No production migration, provider call,
+Beat start, or pilot activation occurred in D3.5A.
 
 ### E. Approved limits and actual enforcement
 
@@ -209,20 +218,22 @@ Acceptance:
 
 ## Approved policy and next action
 
-Daily at 18:00 Asia/Jerusalem, 120-minute missed-run window. One primary
-discovery, up to 20 products, at most one selection, one Gemini attempt,
-Arabic, maximum one Telegram publication daily, seven-day deduplication.
-One Worker at concurrency 1 and one Beat. Zero external retries and no
-automatic replay of uncertain outcomes. The former seven-day pilot proposal is
-replaced by a proposed two-day intensive pilot with multiple daily slots.
+06:00 through 18:00 Asia/Jerusalem, eight slots at 90-minute intervals, and a
+five-minute dispatch grace after each scheduled slot. One primary discovery,
+one selected product, one Gemini attempt, Arabic, at most eight Telegram
+publication attempts, and seven-day deduplication apply to the pilot ledger.
+One Worker at concurrency 1 and one Beat remain required for future activation.
+Zero external retries and no automatic replay of uncertain outcomes are
+enforced. The pilot date remains unassigned.
 This proposal is unapplied and does not authorize execution. Do not reopen the
 closed safety gates.
 
-The pilot Operations view is read-only and exposes lifecycle, six slots,
-capacity reservations, expiry, and closeout information. Pilot dispatch fails
-closed unless the monitored estimated-budget policy is enabled and explicit
-owner evidence confirms free-tier/no-paid-billing operation. A boolean budget
-setting alone is not evidence. The current Gemini REST integration reports
+The pilot Operations view exposes the inactive contract and explicit owner
+lifecycle controls for configuration, validation, arming, cancellation,
+emergency-stop, and expired closeout. Pilot dispatch fails closed unless the
+monitored estimated-budget policy is enabled and either verified free-tier
+evidence or the persisted bounded owner-cost authorization is valid. A boolean
+budget setting alone is not evidence. The current Gemini REST integration reports
 provider usage metadata, including thinking tokens where available, and uses a
 1,024-token output limit for pilot generation. Estimated budgets are admission
 controls, not hard provider-side consumption guarantees. An actual overrun

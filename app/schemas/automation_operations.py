@@ -5,6 +5,16 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 PageSize = Field(default=25, ge=1, le=100)
+PilotEligibilityMode = Literal["verified_free_tier", "owner_cost_acceptance"]
+PilotLifecycleState = Literal[
+    "configured",
+    "armed",
+    "running",
+    "stopping",
+    "closed",
+    "failed",
+    "operator_review",
+]
 AutomationRunStatus = Literal[
     "claimed",
     "running",
@@ -135,9 +145,15 @@ class AutomationPilotRead(BaseModel):
     starts_at: datetime
     expires_at: datetime
     status: str
+    lifecycle_state: PilotLifecycleState
     activated_at: datetime | None
     closed_at: datetime | None
     closeout_reason: str | None
+    eligibility_mode: PilotEligibilityMode
+    cost_authorized_by_id: UUID | None
+    cost_authorized_at: datetime | None
+    cost_authorized_limits: dict | None
+    cost_authorization_note: str | None
     max_slots: int
     max_daily_publications: int
     max_total_publications: int
@@ -151,6 +167,28 @@ class AutomationPilotRead(BaseModel):
     duplicate_window_days: int
     slots: list[AutomationPilotSlotRead] = Field(default_factory=list)
     accounting: AutomationPilotAccountingRead
+
+
+class AutomationPilotConfigureRequest(BaseModel):
+    policy_id: UUID
+    telegram_channel_id: UUID
+    start_date: date
+    eligibility_mode: PilotEligibilityMode
+    cost_authorization_note: str | None = Field(default=None, max_length=1000)
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=128)
+
+
+class AutomationPilotActionRequest(BaseModel):
+    reason: str = Field(min_length=1, max_length=1000)
+    idempotency_key: str | None = Field(default=None, min_length=1, max_length=128)
+
+
+class AutomationPilotValidationRead(BaseModel):
+    valid: bool
+    blockers: list[str]
+    warnings: list[str]
+    eligibility_mode: PilotEligibilityMode
+    host_execution_controls_ready: bool
 
 
 class AutomationReservationRead(BaseModel):
