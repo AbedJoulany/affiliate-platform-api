@@ -3,7 +3,6 @@ from __future__ import annotations
 import unittest
 from pathlib import Path
 
-
 LAUNCHER = Path(__file__).parents[1] / "tools" / "affiliate-platform-tunnel.ps1"
 
 
