@@ -1,4 +1,4 @@
-# Affiliate Platform API — Project Overview & Current Status
+# Affiliate Platform API â€” Project Overview & Current Status
 
 **Document version:** 1.0
 **Status date:** 2026-12-25
@@ -31,7 +31,7 @@ Use these evidence labels consistently: `IMPLEMENTED`, `CI VERIFIED`,
 `CONTROLLED VERIFIED`, `PREVIOUSLY ACCEPTED`, `UNVERIFIED`, `DEVELOPMENT
 REQUIRED`, `PROPOSED`, and `DEFERRED`.
 
-> **23 December 2026 · O1.5 acceptance**
+> **23 December 2026 آ· O1.5 acceptance**
 > Owner-authenticated direct recurring preparation completed with exit code `0`.
 > Protected postflight checks accepted the approved image, schema `027`, one
 > Worker/one Beat, bounded AI limits, closed execution gates, enabled emergency
@@ -64,17 +64,17 @@ platform.
 
 The implemented core workflow is:
 
-`AliExpress → Product Discovery → Product Selection → Affiliate Link → AI Content Generation → Publishing Queue → Telegram → Operational Monitoring`
+`AliExpress â†’ Product Discovery â†’ Product Selection â†’ Affiliate Link â†’ AI Content Generation â†’ Publishing Queue â†’ Telegram â†’ Operational Monitoring`
 
 Manual discovery, selection, editing, queueing, scheduling, and publishing are
 implemented. Bounded automation reuses the existing discovery,
 recommendation, AI content, queue, scheduler, and publisher services. Long-term
 business objectives such as additional publishing platforms, advanced
-  analytics and billing remain future or deferred work. The two-day pilot
-  contract is implemented as an inactive development capability; it is not a
-  production activation or H12 completion.
+  analytics and billing remain future or deferred work. The approved 12-hour,
+  eight-publication pilot contract is implemented as an inactive development
+  capability; it is not a production activation or H12 completion.
 
-> **25 December 2026 · Issue #72 deployment simplification**
+> **25 December 2026 آ· Issue #72 deployment simplification**
 > The protected deployment entry point is being consolidated around explicit
 > immutable release, current-revision, and target-revision arguments. The
 > default path keeps Worker/Beat stopped, verifies a PostgreSQL backup with an
@@ -140,14 +140,17 @@ this document:
 - Failure handling and retention of uncertain outcomes. Uncertain Telegram
   attempts require explicit operator inspection and are not automatically
   replayed, released, or retried.
-- Two-day pilot contract implementation: migration `028`, six durable slots,
-  per-slot run uniqueness, locked request/token/publication reservations,
-  expiry/capacity closeout, and focused contract tests. This is `IMPLEMENTED`
-  at source level only; provider, production, and activation evidence remain
-  `UNVERIFIED`.
+- 12-hour intensive pilot contract implementation: migration `029` raises the
+  durable ceilings without rewriting historical migration `028`; the service
+  creates one same-day ledger with eight Asia/Jerusalem slots at 90-minute
+  intervals from 06:00 through 16:30, with an 18:00 closeout deadline. Locked
+  request/token/publication reservations, one product per slot, duplicate
+  prevention, bounded zero-retry dispatch, and focused contract tests remain
+  in the existing architecture. This is `IMPLEMENTED` at source level only;
+  provider, production, and activation evidence remain `UNVERIFIED`.
 
 Advanced analytics and additional publishing platforms are not completed
-capabilities in this baseline. The two-day pilot ledger is implemented but
+capabilities in this baseline. The 12-hour pilot ledger is implemented but
 inactive and unverified against live providers.
 
 ## D. Permanent production server
@@ -311,9 +314,9 @@ The owner has approved the following direction:
 - Preserve the existing MVP while completing only explicitly approved work.
 - Maintain strict production/development separation.
 - Start and stop automation manually.
-- Do not activate the implemented two-day pilot until PostgreSQL/concurrency,
-  provider quota, production, and owner-controlled acceptance evidence is
-  complete.
+- Do not activate the implemented 12-hour pilot until PostgreSQL/concurrency,
+  provider quota, billing, production, and owner-controlled acceptance
+  evidence is complete.
 - Document the project before cleanup, then review and simplify the structure.
 - Remove unnecessary elements only after dependency analysis and explicit
   approval.
@@ -321,8 +324,9 @@ The owner has approved the following direction:
 - Avoid additional financial costs without approval and plan future work
   collaboratively.
 
-Previous time-limited pilot proposals are no longer active requirements. H12
-remains pending and is not completed.
+The 12-hour intensive pilot is the current approved preparation target. Its
+date remains unassigned, it is inactive by default, and H12 remains pending
+and is not completed.
 
 ## L. Open items and deferred work
 
@@ -346,29 +350,29 @@ access is available. Existing issues must be reused before creating a new one.
 Until Project access is available, the repository issue list is the canonical
 backlog fallback; no duplicate task list is maintained in `docs/`.
 
-1. **P0 — Project organization:** keep this authority map, reconcile duplicate
+1. **P0 â€” Project organization:** keep this authority map, reconcile duplicate
    authorization issues, and maintain one approved backlog.
-2. **P0 — Development and deployment simplification:** reduce duplicated
+2. **P0 â€” Development and deployment simplification:** reduce duplicated
    deployment entry points only after dependency review; preserve explicit
    migrations, one Worker/Beat, rollback, and fail-closed gates.
-3. **P0 — Automation pilot safety:** validate the implemented slot/run,
+3. **P0 â€” Automation pilot safety:** validate the implemented slot/run,
    reservation, retry, and closeout contract; do not activate it.
-4. **P0 — H12 activation readiness:** close current backup, quota/billing,
+4. **P0 â€” H12 activation readiness:** close current backup, quota/billing,
    monitoring, runtime, and privileged-control evidence gaps. Activation remains
    owner-controlled and disabled.
-5. **P1 — UI/UX and accessibility:** continue Phase 12.1E validation across
+5. **P1 â€” UI/UX and accessibility:** continue Phase 12.1E validation across
    connected mobile/RTL workflows and visual evidence. The shared shell
    accessibility foundation is implemented on the current feature branch.
-6. **P2 — Product discovery and content:** improve only from demonstrated user
+6. **P2 â€” Product discovery and content:** improve only from demonstrated user
    evidence; preserve deterministic recommendations and shared AI/Queue paths.
-7. **P2 — Analytics and affiliate attribution:** decide Product A attribution
+7. **P2 â€” Analytics and affiliate attribution:** decide Product A attribution
    requirements before implementing any revenue or click-tracking scope.
-8. **P3 — Future integrations:** defer OAuth and additional networks until the
+8. **P3 â€” Future integrations:** defer OAuth and additional networks until the
    manual Product A workflow and safety evidence justify expansion.
 
 ## M. Next documentation stages
 
-1. Project Overview & Current Status — this document.
+1. Project Overview & Current Status â€” this document.
 2. Server & Operations Guide.
 3. Project Audit & Cleanup Plan.
 4. Future Development Roadmap.
@@ -385,15 +389,18 @@ Only the first stage is completed in this task.
 
 ## Pilot final acceptance boundary
 
-PR #76 contains the inactive two-day pilot contract, PostgreSQL-backed slot
-ledger, read-only Operations visibility, and focused acceptance coverage. The
-pilot now uses a monitored estimated budget: 6,000 tokens per attempt, 18,000
-daily, 36,000 total, and a 1,024-token output limit. Dispatch remains
-fail-closed until monitored-budget policy and owner evidence for free-tier/no-
-paid-billing operation are both present. Estimated budgets are not provider-
-side consumption guarantees. Migration 028 downgrade is schema-supported but
-destructive to pilot records; safe recovery is backup restore or a
-forward-compatible migration, not a lossless downgrade.
+The inactive 12-hour pilot uses the existing PostgreSQL-backed slot ledger and
+read-only Operations visibility. It creates eight same-day slots, permits at
+most eight discovery requests, eight AI attempts, eight publication attempts,
+and reserves 6,000 tokens per AI attempt against a 48,000-token aggregate
+ceiling. The reservation includes the configured model's bounded input and
+output categories; it is an admission estimate, not a provider-side cost or
+quota guarantee. Dispatch remains fail-closed until bounded mode, zero retry
+configuration, monitored-budget policy, and owner evidence for free-tier/no-
+paid-billing operation are all present. Migration `029` is data-preserving for
+the historical `028` rows and refuses to narrow incompatible pilot records
+during a partial downgrade; a full downgrade removes the pilot tables as in
+the historical migration.
 
 The final targeted closeout adds pilot-specific recovery, authorization,
 accounting, and disposable backup/restore evidence. The Operations endpoint
@@ -403,3 +410,4 @@ No `countTokens` requests are added. The existing generation response usage is
 recorded, including thinking tokens where supplied. A provider-reported
 overrun durably blocks subsequent estimated-budget reservations and emits a
 sanitized warning; quota/rate-limit failures stop the pilot without retries.
+

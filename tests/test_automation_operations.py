@@ -36,7 +36,7 @@ async def _seed_pilot(workspace_id: str) -> None:
             policy_id=policy.id,
             telegram_channel_id=channel.id,
             start_date=datetime(2027, 1, 4, tzinfo=UTC).date(),
-            end_date=datetime(2027, 1, 5, tzinfo=UTC).date(),
+            end_date=datetime(2027, 1, 4, tzinfo=UTC).date(),
         )
         await session.commit()
 
@@ -200,7 +200,7 @@ async def test_pilot_endpoint_enforces_owner_admin_and_workspace_isolation(clien
     owner_response = await client.get(PILOT, headers=owner_headers)
     assert owner_response.status_code == 200
     assert owner_response.json()["timezone"] == "Asia/Jerusalem"
-    assert len(owner_response.json()["slots"]) == 6
+    assert len(owner_response.json()["slots"]) == 8
     assert owner_response.json()["accounting"]["confirmed_publications"] == 0
 
     _, member_token = await register_and_login(client)
@@ -336,3 +336,4 @@ async def test_supported_filters_and_page_bounds_are_validated(client):
 
     response = await client.get(RUNS, headers=headers, params={"page_size": 101})
     assert response.status_code == 422
+

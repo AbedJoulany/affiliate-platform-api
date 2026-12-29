@@ -10,10 +10,28 @@ from app.models.automation_pilot import AutomationPilot, AutomationPilotSlot
 from app.services.automation_scheduling import SchedulingError, resolve_local_time, resolve_timezone
 
 PILOT_TIMEZONE = "Asia/Jerusalem"
-PILOT_SLOTS = (time(10, 0), time(14, 0), time(18, 0))
-PILOT_DAILY_PUBLICATIONS = 3
-PILOT_TOTAL_PUBLICATIONS = 6
+PILOT_DURATION_HOURS = 12
+PILOT_START_LOCAL_TIME = time(6, 0)
+PILOT_END_LOCAL_TIME = time(18, 0)
+PILOT_INTERVAL_MINUTES = 90
+PILOT_SLOTS = tuple(
+    (
+        datetime.combine(date.min, PILOT_START_LOCAL_TIME)
+        + timedelta(minutes=index * PILOT_INTERVAL_MINUTES)
+    ).time()
+    for index in range(8)
+)
+PILOT_MAX_SLOTS = 8
+PILOT_DAILY_PUBLICATIONS = 8
+PILOT_TOTAL_PUBLICATIONS = 8
+PILOT_MAX_TOTAL_RUNS = 8
+PILOT_MAX_DISCOVERY_REQUESTS = 8
+PILOT_MAX_AI_ATTEMPTS = 8
+PILOT_MAX_PRODUCTS_PER_SLOT = 1
 PILOT_TOKEN_LIMIT = 6000
+PILOT_DAILY_TOKEN_LIMIT = PILOT_TOKEN_LIMIT * PILOT_MAX_AI_ATTEMPTS
+PILOT_TOTAL_TOKEN_LIMIT = PILOT_DAILY_TOKEN_LIMIT
+PILOT_DISPATCH_GRACE_MINUTES = 5
 
 
 class AutomationPilotError(ValueError):
@@ -35,8 +53,8 @@ class AutomationPilotService:
         start_date: date,
         end_date: date,
     ) -> AutomationPilot:
-        if end_date != start_date + timedelta(days=1):
-            raise AutomationPilotError("Pilot dates must be two consecutive calendar dates")
+        if end_date != start_date:
+            raise AutomationPilotError("Pilot date must be one calendar date")
         try:
             timezone = resolve_timezone(PILOT_TIMEZONE)
         except SchedulingError as exc:
@@ -52,11 +70,11 @@ class AutomationPilotService:
         if overlapping is not None:
             raise AutomationPilotError("An overlapping pilot already exists for this workspace")
 
-        starts_at = resolve_local_time(datetime.combine(start_date, time.min), timezone).astimezone(
-            UTC
-        )
+        starts_at = resolve_local_time(
+            datetime.combine(start_date, PILOT_START_LOCAL_TIME), timezone
+        ).astimezone(UTC)
         expires_at = resolve_local_time(
-            datetime.combine(end_date + timedelta(days=1), time.min), timezone
+            datetime.combine(start_date, PILOT_END_LOCAL_TIME), timezone
         ).astimezone(UTC)
         pilot = AutomationPilot(
             id=uuid4(),
@@ -69,36 +87,35 @@ class AutomationPilotService:
             starts_at=starts_at,
             expires_at=expires_at,
             status="inactive",
-            max_slots=6,
-            max_daily_publications=3,
-            max_total_publications=6,
-            max_total_runs=6,
-            max_discovery_requests=6,
-            max_ai_attempts=6,
-            max_products_per_slot=20,
+            max_slots=PILOT_MAX_SLOTS,
+            max_daily_publications=PILOT_DAILY_PUBLICATIONS,
+            max_total_publications=PILOT_TOTAL_PUBLICATIONS,
+            max_total_runs=PILOT_MAX_TOTAL_RUNS,
+            max_discovery_requests=PILOT_MAX_DISCOVERY_REQUESTS,
+            max_ai_attempts=PILOT_MAX_AI_ATTEMPTS,
+            max_products_per_slot=PILOT_MAX_PRODUCTS_PER_SLOT,
             max_ai_tokens_per_attempt=PILOT_TOKEN_LIMIT,
-            max_daily_ai_tokens=18_000,
-            max_total_ai_tokens=36_000,
+            max_daily_ai_tokens=PILOT_DAILY_TOKEN_LIMIT,
+            max_total_ai_tokens=PILOT_TOTAL_TOKEN_LIMIT,
             duplicate_window_days=7,
         )
         self.session.add(pilot)
         await self.session.flush()
-        for local_date in (start_date, end_date):
-            for local_time in PILOT_SLOTS:
-                scheduled_for = resolve_local_time(
-                    datetime.combine(local_date, local_time), timezone
-                ).astimezone(UTC)
-                self.session.add(
-                    AutomationPilotSlot(
-                        id=uuid4(),
-                        pilot_id=pilot.id,
-                        slot_key=f"{local_date.isoformat()}T{local_time.strftime('%H:%M')}",
-                        local_date=local_date,
-                        local_time=local_time,
-                        scheduled_for=scheduled_for,
-                        status="scheduled",
-                    )
+        for local_time in PILOT_SLOTS:
+            scheduled_for = resolve_local_time(
+                datetime.combine(start_date, local_time), timezone
+            ).astimezone(UTC)
+            self.session.add(
+                AutomationPilotSlot(
+                    id=uuid4(),
+                    pilot_id=pilot.id,
+                    slot_key=f"{start_date.isoformat()}T{local_time.strftime('%H:%M')}",
+                    local_date=start_date,
+                    local_time=local_time,
+                    scheduled_for=scheduled_for,
+                    status="scheduled",
                 )
+            )
         await self.session.flush()
         return pilot
 
@@ -333,3 +350,4 @@ class AutomationPilotService:
             .values(status="cancelled", closeout_reason=reason, completed_at=now)
         )
         await self.session.flush()
+

@@ -16,7 +16,7 @@
 > evidence are preserved. Execution remains disabled; the proposed two-day
 > intensive pilot is not active.
 
-> **Operational status:** Locked activation checks, bounded publishing, recurring local-date handling, retry configuration, worker-safe async lifecycle, monitoring, administrator alerts, and H11 evidence are accepted in the current repository/deployment record. Provider quota/billing safeguards and the proposed multi-publication pilot contract remain unverified or development-required.
+> **Operational status:** Locked activation checks, bounded publishing, recurring local-date handling, retry configuration, worker-safe async lifecycle, monitoring, administrator alerts, and H11 evidence are accepted in the current repository/deployment record. The 12-hour/eight-publication pilot contract is implemented in source but remains inactive; provider quota/billing safeguards and activation evidence are unverified.
 
 ## Current release boundary
 
@@ -58,23 +58,23 @@ reselected by the scheduler; ambiguous outcomes still require explicit operator
 verification before retry. Queue attempt history displays its persisted provider.
 These controls reduce duplicate risk but do not claim exactly-once external delivery.
 
-**2026-09-04 revision (CI hardening):** GitHub Actions Ruff step is `ruff check .` on first-party Python (vendored `iop/` excluded). Playwright smoke is job `e2e` (API-mocked; not a required branch-protection check yet). See §3, §9.5.
+**2026-09-04 revision (CI hardening):** GitHub Actions Ruff step is `ruff check .` on first-party Python (vendored `iop/` excluded). Playwright smoke is job `e2e` (API-mocked; not a required branch-protection check yet). See آ§3, آ§9.5.
 
-**2026-09-04 revision (Phase E Tasks 9–11 closeout):** Workspace runtime, image search global scope, click tracking public endpoint, migration `014_add_clicks`, click rate limit, and live-verified Task 11 behavior. See §6, §9.7.
+**2026-09-04 revision (Phase E Tasks 9â€“11 closeout):** Workspace runtime, image search global scope, click tracking public endpoint, migration `014_add_clicks`, click rate limit, and live-verified Task 11 behavior. See آ§6, آ§9.7.
 
-Release gate supplement to documents 01–09. Defines security boundaries, environment configuration, CI/CD, deployment checklists, and architectural requirements.
+Release gate supplement to documents 01â€“09. Defines security boundaries, environment configuration, CI/CD, deployment checklists, and architectural requirements.
 
-**2026-08-04 revision:** Phase A.1 is now complete end-to-end (backend Tasks 1–9 + frontend data-source swap). Three post-implementation bugs surfaced and were fixed during hardening — see §10 for details: scheduled publishing (Celery event-loop reuse), queue item deletion (attempt cascade), and Telegram long-message publishing (4096/1024-char limits).
+**2026-08-04 revision:** Phase A.1 is now complete end-to-end (backend Tasks 1â€“9 + frontend data-source swap). Three post-implementation bugs surfaced and were fixed during hardening â€” see آ§10 for details: scheduled publishing (Celery event-loop reuse), queue item deletion (attempt cascade), and Telegram long-message publishing (4096/1024-char limits).
 
-**2026-08-08 revision:** Phase A.2 realtime queue streaming is COMPLETE. §9.1 updated to the shipped SSE + Redis EventConsumer/EventBroadcaster architecture, polling fallback, and ops notes. This does **not** claim the entire application is production-ready.
+**2026-08-08 revision:** Phase A.2 realtime queue streaming is COMPLETE. آ§9.1 updated to the shipped SSE + Redis EventConsumer/EventBroadcaster architecture, polling fallback, and ops notes. This does **not** claim the entire application is production-ready.
 
-**2026-08-08 revision (Phase B closeout):** Phase B worker/Beat health + Flower observability is COMPLETE. §2 Docker services and §9.2 updated to the shipped heartbeat, `GET /worker/health`, and optional Flower profile. Automated paging/alerts remain future ops work.
+**2026-08-08 revision (Phase B closeout):** Phase B worker/Beat health + Flower observability is COMPLETE. آ§2 Docker services and آ§9.2 updated to the shipped heartbeat, `GET /worker/health`, and optional Flower profile. Automated paging/alerts remain future ops work.
 
-**2026-08-13 revision (Phase D closeout):** Authentication & public-endpoint security COMPLETE. §6 / §9.6 / §10 updated for JWT validation, refresh tokens, route rate limits, and conversion authorization. Design: [planning/phase-d-auth-security-design.md](./planning/phase-d-auth-security-design.md).
+**2026-08-13 revision (Phase D closeout):** Authentication & public-endpoint security COMPLETE. آ§6 / آ§9.6 / آ§10 updated for JWT validation, refresh tokens, route rate limits, and conversion authorization. Design: [planning/phase-d-auth-security-design.md](./planning/phase-d-auth-security-design.md).
 
-**2026-08-14 revision (Form & schema validation closeout):** §9.4 updated to the shipped frontend Zod/RHF standardization. UX/input validation only — not a security boundary; backend contracts unchanged.
+**2026-08-14 revision (Form & schema validation closeout):** آ§9.4 updated to the shipped frontend Zod/RHF standardization. UX/input validation only â€” not a security boundary; backend contracts unchanged.
 
-**2026-08-19 revision (Phase E Task 7):** Product remains a global shared catalog; Affiliate remains a global user-owned 1:1 profile. `POST /affiliates/join-campaign` requires `X-Workspace-Id`. See §6 tenancy row.
+**2026-08-19 revision (Phase E Task 7):** Product remains a global shared catalog; Affiliate remains a global user-owned 1:1 profile. `POST /affiliates/join-campaign` requires `X-Workspace-Id`. See آ§6 tenancy row.
 
 **2026-08-19 revision (Phase E Task 8):** Stage-1 nullable `workspace_id` on campaigns, queue items, and Telegram channels is closed (migration `013`: NOT NULL, `ON DELETE RESTRICT`, fail-closed if NULL rows remain). No automatic bootstrap-workspace backfill.
 
@@ -85,13 +85,13 @@ Release gate supplement to documents 01–09. Defines security boundaries, envir
 ### Backend
 
 - PostgreSQL 16 and Redis 7 reachable from API and workers
-- `JWT_SECRET_KEY` — production/non-development secret must not be the repository default and must be at least **32** characters (`JWT_SECRET_MIN_LENGTH`); validation fails fast on Settings construction and does not echo the secret
-- `refresh_token_expire_days` — refresh token TTL in days (default **7**)
-- `CORS_ORIGINS` — deployed frontend origins only
-- `TELEGRAM_BOT_TOKEN` — live bot for permission checks
-- `ALIEXPRESS_APP_KEY` / `ALIEXPRESS_APP_SECRET` — discovery/import
-- `OPENAI_API_KEY` or `GEMINI_API_KEY` — AI generation
-- `FACEBOOK_TOKEN_ENCRYPTION_KEY` — server-only 32-byte URL-safe Base64 key for AES-256-GCM Page-token encryption; padded or unpadded input is accepted; fail closed when missing/invalid
+- `JWT_SECRET_KEY` â€” production/non-development secret must not be the repository default and must be at least **32** characters (`JWT_SECRET_MIN_LENGTH`); validation fails fast on Settings construction and does not echo the secret
+- `refresh_token_expire_days` â€” refresh token TTL in days (default **7**)
+- `CORS_ORIGINS` â€” deployed frontend origins only
+- `TELEGRAM_BOT_TOKEN` â€” live bot for permission checks
+- `ALIEXPRESS_APP_KEY` / `ALIEXPRESS_APP_SECRET` â€” discovery/import
+- `OPENAI_API_KEY` or `GEMINI_API_KEY` â€” AI generation
+- `FACEBOOK_TOKEN_ENCRYPTION_KEY` â€” server-only 32-byte URL-safe Base64 key for AES-256-GCM Page-token encryption; padded or unpadded input is accepted; fail closed when missing/invalid
 - Celery broker/backend URLs (Redis also backs Phase D route rate-limit counters)
 
 ### Frontend
@@ -101,7 +101,7 @@ Release gate supplement to documents 01–09. Defines security boundaries, envir
 
 ### Migrations
 
-Run the migration as an explicit operator step before API promotion; do not rely on API startup to migrate automatically. The current source head is migration **028**; the historical long-affiliate-URL change is migration **024**, and migrations `001`–`027` remain protected history. No provider tokens are stored in plaintext database columns. Back up first and do not downgrade a database containing long affiliate URLs or pilot records.
+Run the migration as an explicit operator step before API promotion; do not rely on API startup to migrate automatically. The current source head is migration **029**; the historical long-affiliate-URL change is migration **024**, and migrations `001`â€“`028` remain protected history. No provider tokens are stored in plaintext database columns. Back up first and do not downgrade a database containing long affiliate URLs or pilot records.
 
 See `.env.example` for the baseline variable list. The Facebook encryption key is
 documented above and must be supplied separately in the server-only environment;
@@ -313,11 +313,11 @@ pending**. The three broadcaster/consumer nodes remain deferred to Phase 10.
 | `api` | 8000 | FastAPI + migrate on start |
 | `db` | 5432 | PostgreSQL 16 |
 | `redis` | 6379 | Celery broker + A.2/Phase B Redis keys |
-| `celery-worker` | — | Background tasks |
-| `celery-beat` | — | Periodic publish + discovery refresh + worker heartbeat |
+| `celery-worker` | â€” | Background tasks |
+| `celery-beat` | â€” | Periodic publish + discovery refresh + worker heartbeat |
 | `flower` | `127.0.0.1:5555` | Optional Celery task UI (Compose profile `observability` only) |
 
-Startup (default stack): DB/Redis healthy → migrate → Uvicorn → worker/beat connect.
+Startup (default stack): DB/Redis healthy â†’ migrate â†’ Uvicorn â†’ worker/beat connect.
 
 Flower is **not** part of the default stack. Enable with:
 
@@ -333,11 +333,11 @@ Flower binds **localhost-only** (`127.0.0.1:5555:5555`), uses basic auth via `FL
 
 GitHub Actions (Python 3.12, Node 22):
 
-- Backend: full pytest suite; Ruff on the first-party Python tree (`python -m ruff check .`). The vendored AliExpress IOP SDK under `iop/` is excluded — it is third-party Python-2-era code, not a disabled Ruff rule.
+- Backend: full pytest suite; Ruff on the first-party Python tree (`python -m ruff check .`). The vendored AliExpress IOP SDK under `iop/` is excluded â€” it is third-party Python-2-era code, not a disabled Ruff rule.
 - Frontend: typecheck, ESLint, Vitest, production build
 - E2E: Playwright smoke job `e2e` (`npm run test:e2e`, Chromium). The job builds the Next.js app and Playwright `webServer` serves `npm run start`, waiting until `GET /login` is reachable. Specs stub FastAPI with Playwright `page.route` (login, workspace tenancy, discovery image search, import, AI generate, queue publish, queue schedule). They do not boot docker compose and do not call Telegram, AliExpress, OpenAI, or Gemini.
 
-Playwright is a CI **job**, not a required GitHub branch-protection check. Promote it to required only after 2–3 consecutive green PRs without flake (**TODO**).
+Playwright is a CI **job**, not a required GitHub branch-protection check. Promote it to required only after 2â€“3 consecutive green PRs without flake (**TODO**).
 
 Do not release from failing required checks.
 
@@ -352,11 +352,11 @@ Do not release from failing required checks.
    Creates one `ADMIN` user, one workspace, and one `OWNER` membership atomically. Safe to re-run; does not promote an existing non-admin account.
 4. Configure `FACEBOOK_TOKEN_ENCRYPTION_KEY` in the server-side environment before using Facebook Page connections; never place it in frontend configuration or Git
 5. Start PostgreSQL, Redis, API, Celery worker, Celery beat
-6. `GET /health` → 200
-7. `GET /ready` → 200 (database + redis `up`)
-8. `GET /worker/health` → 200 once Beat+worker have refreshed Redis heartbeat (or 503 degraded until then)
+6. `GET /health` â†’ 200
+7. `GET /ready` â†’ 200 (database + redis `up`)
+8. `GET /worker/health` â†’ 200 once Beat+worker have refreshed Redis heartbeat (or 503 degraded until then)
 9. Optionally start Flower: `docker compose --profile observability up` and open `http://127.0.0.1:5555` with `FLOWER_BASIC_AUTH`
-10. Frontend login → dashboard redirect
+10. Frontend login â†’ dashboard redirect
 11. Security headers present; logs contain no secrets or provider tokens
 
 ---
@@ -365,13 +365,13 @@ Do not release from failing required checks.
 
 Execute with staging admin:
 
-1. **Discovery** — Run hot/trending/deals/category searches; open score popover; open product inspector drawer; batch import
-2. **Products** — Verify inventory grid density/columns; open `ProductDetailsDrawer`; admin delete; export CSV
-3. **AI Studio** — Generate with tone/type/modifiers; compare variants; create queue draft
-4. **Channels** — Register Telegram channel and verify permission badges; connect a Facebook Page with a manually supplied Page ID/token and verify sanitized metadata only
-5. **Queue** — Verify KPI cards read backend attempt truth; select Telegram or an active validated Facebook Page; schedule via dialog and confirm Celery Beat publishes at the scheduled time; bulk publish with mixed-provider safeguards; confirm provider message reference and affiliate CTA behavior; on simulated terminal failure verify a durable attempt via `GET /queues/{id}/attempts`; ambiguous Facebook outcomes require operator verification and explicit confirmation before retry; duplicate publish of unchanged content is blocked; delete a queue item with attempts and confirm its history is removed without error
-6. **Settings** — Readiness shows DB + Redis
-7. Expired access JWT triggers one single-flight refresh when a refresh token exists; refresh failure clears session → login
+1. **Discovery** â€” Run hot/trending/deals/category searches; open score popover; open product inspector drawer; batch import
+2. **Products** â€” Verify inventory grid density/columns; open `ProductDetailsDrawer`; admin delete; export CSV
+3. **AI Studio** â€” Generate with tone/type/modifiers; compare variants; create queue draft
+4. **Channels** â€” Register Telegram channel and verify permission badges; connect a Facebook Page with a manually supplied Page ID/token and verify sanitized metadata only
+5. **Queue** â€” Verify KPI cards read backend attempt truth; select Telegram or an active validated Facebook Page; schedule via dialog and confirm Celery Beat publishes at the scheduled time; bulk publish with mixed-provider safeguards; confirm provider message reference and affiliate CTA behavior; on simulated terminal failure verify a durable attempt via `GET /queues/{id}/attempts`; ambiguous Facebook outcomes require operator verification and explicit confirmation before retry; duplicate publish of unchanged content is blocked; delete a queue item with attempts and confirm its history is removed without error
+6. **Settings** â€” Readiness shows DB + Redis
+7. Expired access JWT triggers one single-flight refresh when a refresh token exists; refresh failure clears session â†’ login
 
 ---
 
@@ -381,18 +381,18 @@ Execute with staging admin:
 | --- | --- |
 | JWT storage | Access + refresh in `sessionStorage`; cookie is presence marker only |
 | Access vs refresh | Bearer carries access JWT only; refresh sent as JSON to `/auth/refresh` and `/auth/logout` |
-| Session validation | `AuthGuard` → `GET /auth/me` |
+| Session validation | `AuthGuard` â†’ `GET /auth/me` |
 | JWT secret (non-dev) | Reject repository default; reject length &lt; 32; fail-fast; no secret in error text |
 | Refresh tokens | Opaque; SHA-256 hash in PostgreSQL; rotate; single-use; reuse revocation; logout revoke; migration `009` |
 | Rate limiting | Redis fixed-window via FastAPI route dependencies (not middleware); fail-open; policies below |
-| Admin operations | Import, delete — backend + UI role check |
-| Tenancy | Queue/channel/Page HTTP APIs, dashboard queue/channel aggregates, **workspace settings**, and `GET /queues/stream` are **workspace-scoped** via `X-Workspace-Id`. `workspace_settings.workspace_id` is **NOT NULL** with `ON DELETE CASCADE` (migration `016`). `queue_items.workspace_id`, `telegram_channels.workspace_id`, and `facebook_pages.workspace_id` are protected by their migrations (`013`, `018`). Product remains a **global shared catalog** (no `workspace_id`). `PATCH /auth/me` is user-global (no workspace header). Discovery and **`POST /products/search/image`** remain global. Frontend workspace init: `/auth/me` → `default_workspace_id` → `sessionStorage`. |
+| Admin operations | Import, delete â€” backend + UI role check |
+| Tenancy | Queue/channel/Page HTTP APIs, dashboard queue/channel aggregates, **workspace settings**, and `GET /queues/stream` are **workspace-scoped** via `X-Workspace-Id`. `workspace_settings.workspace_id` is **NOT NULL** with `ON DELETE CASCADE` (migration `016`). `queue_items.workspace_id`, `telegram_channels.workspace_id`, and `facebook_pages.workspace_id` are protected by their migrations (`013`, `018`). Product remains a **global shared catalog** (no `workspace_id`). `PATCH /auth/me` is user-global (no workspace header). Discovery and **`POST /products/search/image`** remain global. Frontend workspace init: `/auth/me` â†’ `default_workspace_id` â†’ `sessionStorage`. |
 | Public / unauthenticated | Discovery read, product list |
-| `/ready` | Dependency state only (database + redis) — no secrets; not Celery liveness |
-| `/worker/health` | Celery Beat→worker pipeline heartbeat only — no secrets; not task-failure metrics |
+| `/ready` | Dependency state only (database + redis) â€” no secrets; not Celery liveness |
+| `/worker/health` | Celery Beatâ†’worker pipeline heartbeat only â€” no secrets; not task-failure metrics |
 | Auth service | No password/credential logging in `app/auth/service.py` or `app/auth/security.py` (verified 2026-07-29) |
 
-**Rate-limit policies (configuration/code constants — not a global platform):**
+**Rate-limit policies (configuration/code constants â€” not a global platform):**
 
 | Route | Limit | Window | Identity |
 | --- | --- | --- | --- |
@@ -416,7 +416,7 @@ Execute with staging admin:
 ## 8. Release & Rollback
 
 - Record image digests, migration revision, acceptance owner
-- Promote exact staging images — no rebuild between stages
+- Promote exact staging images â€” no rebuild between stages
 - Monitor: API 5xx, Celery failures, queue age, publish success rate
 - Rollback: application images first; DB via reviewed Alembic downgrade only
 
@@ -424,7 +424,7 @@ Execute with staging admin:
 
 ## 9. Architectural Requirements
 
-### 9.1 Real-time status streaming (Phase A.2) ✅ COMPLETE
+### 9.1 Real-time status streaming (Phase A.2) âœ… COMPLETE
 
 **Problem (historical):** Queue KPIs and row status relied on manual refresh and client publish state for cross-actor updates (Celery / other tabs).
 
@@ -432,40 +432,40 @@ Execute with staging admin:
 
 ```text
 Queue mutation (API or Celery)
-  → EventPublisher → Redis Pub/Sub channel `queue-events`
-  → EventConsumer (one per API process) → EventBroadcaster
-  → Authenticated SSE `GET /api/v1/queues/stream`
-  → Frontend fetch-based SSE client → debounced TanStack Query invalidation
-  → Authoritative REST refetch → Queue UI
+  â†’ EventPublisher â†’ Redis Pub/Sub channel `queue-events`
+  â†’ EventConsumer (one per API process) â†’ EventBroadcaster
+  â†’ Authenticated SSE `GET /api/v1/queues/stream`
+  â†’ Frontend fetch-based SSE client â†’ debounced TanStack Query invalidation
+  â†’ Authoritative REST refetch â†’ Queue UI
 ```
 
 **Implemented:**
 
 - SSE endpoint `GET /api/v1/queues/stream` (Bearer JWT via `CurrentUser`; `text/event-stream`; `X-Accel-Buffering: no`; idle heartbeat comment every 30s; per-client queue bound 64)
-- Canonical events: `queue.status_changed`, `queue.deleted`, `queue.attempt_started`, `queue.attempt_succeeded`, `queue.attempt_failed` (including provider-specific attempt outcomes) — **no** `dashboard.stats_updated`
+- Canonical events: `queue.status_changed`, `queue.deleted`, `queue.attempt_started`, `queue.attempt_succeeded`, `queue.attempt_failed` (including provider-specific attempt outcomes) â€” **no** `dashboard.stats_updated`
 - Frontend: `useQueueEventStream` / `useQueueRealtimeInvalidation`; invalidate-never-patch; `QueueRealtimeStatusBadge`
-- Fallback: TanStack Query `refetchInterval` while SSE unavailable (5s → 30s adaptive); reconnect disables polling and performs authoritative Queue and Dashboard refreshes
+- Fallback: TanStack Query `refetchInterval` while SSE unavailable (5s â†’ 30s adaptive); reconnect disables polling and performs authoritative Queue and Dashboard refreshes
 - Streaming-safe security headers middleware (pure ASGI; does not buffer SSE bodies)
 - Redis publish failure does not roll back committed domain mutations (logged only)
 
-**Ops note (post-A.2):** Verify reverse proxies in front of the API disable response buffering for the stream path (response already sends `X-Accel-Buffering: no`). Optional later: SSE connection cap, heartbeat/settings tuning — see design doc §18. Does **not** claim the whole application is production-ready.
+**Ops note (post-A.2):** Verify reverse proxies in front of the API disable response buffering for the stream path (response already sends `X-Accel-Buffering: no`). Optional later: SSE connection cap, heartbeat/settings tuning â€” see design doc آ§18. Does **not** claim the whole application is production-ready.
 
-### 9.2 Background workers & queue execution (Phase B) ✅ COMPLETE
+### 9.2 Background workers & queue execution (Phase B) âœ… COMPLETE
 
-**Phase 4.4 operational freshness:** the Queue SSE stream is shared by the Dashboard and Queue through the authenticated operational layout and is not opened on unrelated pages. Queue events invalidate authoritative workspace Queue and Dashboard snapshots; reconnect refetches because SSE events are not replayed. A bounded 5s→30s TanStack Query fallback is used while the stream is unavailable, and it is disabled after recovery. Dashboard reporting rollover follows the backend `reporting.day_end_utc` boundary and revalidates when a hidden tab returns; it does not assume browser-local midnight or a 24-hour day. This is a freshness signal, not an exactly-once or instantaneous-delivery guarantee.
+**Phase 4.4 operational freshness:** the Queue SSE stream is shared by the Dashboard and Queue through the authenticated operational layout and is not opened on unrelated pages. Queue events invalidate authoritative workspace Queue and Dashboard snapshots; reconnect refetches because SSE events are not replayed. A bounded 5sâ†’30s TanStack Query fallback is used while the stream is unavailable, and it is disabled after recovery. Dashboard reporting rollover follows the backend `reporting.day_end_utc` boundary and revalidates when a hidden tab returns; it does not assume browser-local midnight or a 24-hour day. This is a freshness signal, not an exactly-once or instantaneous-delivery guarantee.
 
-**Phase 4.5 validation closeout:** merged CI is evidence for the Phase 4.2–4.4 implementation and regression suites. A final operator or staging check should confirm, with a non-production workspace, that Dashboard attention links resolve Queue items outside the first page, workspace changes do not retain stale details or events, reporting boundaries match the workspace timezone across DST transitions, and stream interruption falls back to bounded polling. PostgreSQL aggregation behavior and reverse-proxy buffering require their own environment evidence; SQLite fixtures and a green frontend suite do not prove them. No live Telegram/Facebook publishing is required for this Dashboard closeout.
+**Phase 4.5 validation closeout:** merged CI is evidence for the Phase 4.2â€“4.4 implementation and regression suites. A final operator or staging check should confirm, with a non-production workspace, that Dashboard attention links resolve Queue items outside the first page, workspace changes do not retain stale details or events, reporting boundaries match the workspace timezone across DST transitions, and stream interruption falls back to bounded polling. PostgreSQL aggregation behavior and reverse-proxy buffering require their own environment evidence; SQLite fixtures and a green frontend suite do not prove them. No live Telegram/Facebook publishing is required for this Dashboard closeout.
 
 **Staging operator checklist:**
 
-- Sign in with a test workspace and confirm the Dashboard and Queue show only that workspace’s data.
+- Sign in with a test workspace and confirm the Dashboard and Queue show only that workspaceâ€™s data.
 - Open a known attention item, including one outside the first 200 Queue rows, and confirm the drawer resolves and closes without publishing.
 - Change workspace context or sign out while the Dashboard/Queue is open; confirm stale details, SSE events, and fallback polling stop.
 - Verify a non-UTC timezone and a DST transition using controlled test data or a clock-safe staging fixture; compare the Dashboard reporting window with the server response.
 - Temporarily make the Queue stream unavailable in staging and confirm the UI shows fallback freshness, then returns to live status after reconnection.
 - Treat Facebook Page validation and Telegram permission readiness as configuration signals, not proof of a successful live publish.
 
-**Existing Celery business schedules (pre–Phase B; unchanged):** Beat + `process_publish_queue` (default 60s), discovery refresh hot/trending (6h), categories (24h).
+**Existing Celery business schedules (preâ€“Phase B; unchanged):** Beat + `process_publish_queue` (default 60s), discovery refresh hot/trending (6h), categories (24h).
 
 **Phase A.1 items already delivered (unchanged by Phase B):**
 
@@ -478,8 +478,8 @@ Queue mutation (API or Celery)
 
 - Task: `app.worker.tasks.health.worker_heartbeat` (Beat entry `worker-heartbeat`)
 - Redis key: `celery:health:heartbeat` (string UTC ISO timestamp; not Pub/Sub; not `queue-events`)
-- Default interval: **30s** (`celery_heartbeat_interval_seconds` → env `CELERY_HEARTBEAT_INTERVAL_SECONDS`)
-- Default TTL: **90s** (`celery_heartbeat_ttl_seconds` → env `CELERY_HEARTBEAT_TTL_SECONDS`)
+- Default interval: **30s** (`celery_heartbeat_interval_seconds` â†’ env `CELERY_HEARTBEAT_INTERVAL_SECONDS`)
+- Default TTL: **90s** (`celery_heartbeat_ttl_seconds` â†’ env `CELERY_HEARTBEAT_TTL_SECONDS`)
 - Semantics: a fresh key means Beat recently scheduled the heartbeat task **and** a worker executed it **and** Redis accepted the write. If Beat stops scheduling **or** the worker stops consuming, the key expires and health degrades. The key alone does **not** isolate which half failed.
 - No database writes; no A.2 queue events.
 
@@ -487,11 +487,11 @@ Queue mutation (API or Celery)
 
 - `GET /worker/health` (root app; unauthenticated; not under `/api/v1`)
 - Response: `{ "status": "healthy" | "degraded" | "unknown", "last_heartbeat_at": <ISO UTC> | null }`
-- HTTP: **200** healthy · **503** degraded/unknown
-- Fresh (within TTL) → healthy; missing/stale → degraded; Redis unreadability / invalid timestamp → unknown
+- HTTP: **200** healthy آ· **503** degraded/unknown
+- Fresh (within TTL) â†’ healthy; missing/stale â†’ degraded; Redis unreadability / invalid timestamp â†’ unknown
 - Distinct from:
-  - `/health` — API process liveness
-  - `/ready` — PostgreSQL + Redis reachability only (unchanged; no `worker` check)
+  - `/health` â€” API process liveness
+  - `/ready` â€” PostgreSQL + Redis reachability only (unchanged; no `worker` check)
 
 #### Flower (task failure observability)
 
@@ -502,7 +502,7 @@ Queue mutation (API or Celery)
 - Broker: same `CELERY_BROKER_URL` / Redis service as worker
 - Celery events enabled for visibility: `worker_send_task_events=True`, `task_send_sent_event=True`
 - Observes publishing, discovery, and heartbeat tasks; does **not** change retries or business logic
-- **Prometheus:** deferred — no Prometheus service and no application `/metrics` endpoint
+- **Prometheus:** deferred â€” no Prometheus service and no application `/metrics` endpoint
 - **Automated alerting/paging:** not implemented; operators use `/worker/health` + Flower UI manually
 
 #### Phase 10.2 measured health
@@ -535,8 +535,8 @@ No activation, retry, settlement, provider, or publishing control is added.
 - Separate Celery queues: `publishing`, `discovery_refresh`, `ai_batch`
 - Automated alert wiring on beat/worker absence
 
-**Phase C' (COMPLETE 2026-08-09):** AliExpress HTTP retries remain client-owned (`_execute_with_retries`); discovery tasks do **not** add Celery HTTP `autoretry_for` for those failures. OpenAI/Gemini retries are provider-owned (`app/ai/retry.py`). See §9.3.
-**Env vars (Phase B–relevant):**
+**Phase C' (COMPLETE 2026-08-09):** AliExpress HTTP retries remain client-owned (`_execute_with_retries`); discovery tasks do **not** add Celery HTTP `autoretry_for` for those failures. OpenAI/Gemini retries are provider-owned (`app/ai/retry.py`). See آ§9.3.
+**Env vars (Phase Bâ€“relevant):**
 
 | Settings field | Environment variable | Notes |
 | --- | --- | --- |
@@ -545,7 +545,7 @@ No activation, retry, settlement, provider, or publishing control is added.
 | discovery intervals | `CELERY_DISCOVERY_*_INTERVAL_SECONDS` | Existing |
 | `celery_heartbeat_interval_seconds` | `CELERY_HEARTBEAT_INTERVAL_SECONDS` | Default **30**; Settings default if unset |
 | `celery_heartbeat_ttl_seconds` | `CELERY_HEARTBEAT_TTL_SECONDS` | Default **90**; Settings default if unset |
-| — | `FLOWER_BASIC_AUTH` | Compose/Flower only; placeholder in `.env.example` |
+| â€” | `FLOWER_BASIC_AUTH` | Compose/Flower only; placeholder in `.env.example` |
 
 Also: `CELERY_BROKER_URL`, `CELERY_RESULT_BACKEND`, `REDIS_HOST` / `REDIS_PORT` / `REDIS_DB` as already used by API/worker.
 
@@ -553,28 +553,28 @@ Also: `CELERY_BROKER_URL`, `CELERY_RESULT_BACKEND`, `REDIS_HOST` / `REDIS_PORT` 
 
 | Integration | Policy | Status |
 | --- | --- | --- |
-| **Telegram Bot API** | In-process: up to 3 retries (1 initial + 3 = ≤4 HTTP attempts), exponential backoff from `0.5s` + jitter; honor 429 `parameters.retry_after`. Celery publish tasks: `autoretry_for=(TelegramPublishError,)`, `max_retries=3`, `retry_backoff=True`, `retry_jitter=True`. Non-retryable 4xx Telegram errors (excluding 429) are marked terminal immediately so the beat loop does not recreate failed attempts forever. Failures persist on `queue_publish_attempts`; terminal → `error_code=dead_letter` | ✅ Implemented (Phase A.1) |
-| **Meta Graph API** | Provider-aware Queue/Celery path publishes Page text/photo posts. Page must be active and validated; tokens are decrypted only server-side when needed. Non-ambiguous failures, including HTTP 429, are terminal for the current attempt and are not reselected by the scheduler. Timeout/connection-reset/ambiguous outcomes are not automatically retried and require operator verification before `confirm_ambiguous=true`. Published items are blocked inside the locked claim flow even after the 24-hour window. | ✅ Implemented and CI verified (Phase 3C.3); controlled text/photo/scheduled publishing operator-verified; Page validation is not a comprehensive permission-readiness check |
-| **AliExpress IOP** | Client-owned only: `_execute_with_retries` in `app/aliexpress/api_client.py`. Budget `aliexpress_max_retries + 1` (default **4**). Retryable: rate-limit errors; codes `{408,429,500,502,503,504}` or message `timeout`/`temporarily`. Credentials errors re-raise immediately. Backoff `0.5s * 2^attempt` + jitter `[0,0.25)`; inter-request gate default **0.2s**. Discovery Celery tasks: **no** AliExpress HTTP `autoretry_for` (nesting would multiply outbound calls). Canonical discovery exception: `app.aliexpress.exceptions.AliExpressAPIError` | ✅ Implemented (Phase C') |
-| **OpenAI / Gemini** | Provider-owned via `app/ai/retry.py` (max **2** total attempts). Retryable: `httpx.TransportError`, HTTP 429, HTTP 5xx. Non-retryable: 400/401/403/404 and unexpected non-httpx errors. Malformed response parsing is **outside** the retry loop (1 call). Backoff base **1.0s** × `2^attempt` + jitter `[0,0.5)`; honor numeric `Retry-After` (cap **60s**). Timeout **60s**/attempt. Exhaustion → existing `AIProviderError` contract. **No** Celery path | ✅ Implemented (Phase C') |
-| **Celery publish tasks** | Provider-aware dispatch; preserve Telegram retry semantics and Facebook ambiguous-attempt guard | ✅ Implemented (Phase 3B) |
-| **Celery discovery tasks** | No AliExpress HTTP autoretry; client budget is the sole HTTP retry owner | ✅ Confirmed (Phase C') |
+| **Telegram Bot API** | In-process: up to 3 retries (1 initial + 3 = â‰¤4 HTTP attempts), exponential backoff from `0.5s` + jitter; honor 429 `parameters.retry_after`. Celery publish tasks: `autoretry_for=(TelegramPublishError,)`, `max_retries=3`, `retry_backoff=True`, `retry_jitter=True`. Non-retryable 4xx Telegram errors (excluding 429) are marked terminal immediately so the beat loop does not recreate failed attempts forever. Failures persist on `queue_publish_attempts`; terminal â†’ `error_code=dead_letter` | âœ… Implemented (Phase A.1) |
+| **Meta Graph API** | Provider-aware Queue/Celery path publishes Page text/photo posts. Page must be active and validated; tokens are decrypted only server-side when needed. Non-ambiguous failures, including HTTP 429, are terminal for the current attempt and are not reselected by the scheduler. Timeout/connection-reset/ambiguous outcomes are not automatically retried and require operator verification before `confirm_ambiguous=true`. Published items are blocked inside the locked claim flow even after the 24-hour window. | âœ… Implemented and CI verified (Phase 3C.3); controlled text/photo/scheduled publishing operator-verified; Page validation is not a comprehensive permission-readiness check |
+| **AliExpress IOP** | Client-owned only: `_execute_with_retries` in `app/aliexpress/api_client.py`. Budget `aliexpress_max_retries + 1` (default **4**). Retryable: rate-limit errors; codes `{408,429,500,502,503,504}` or message `timeout`/`temporarily`. Credentials errors re-raise immediately. Backoff `0.5s * 2^attempt` + jitter `[0,0.25)`; inter-request gate default **0.2s**. Discovery Celery tasks: **no** AliExpress HTTP `autoretry_for` (nesting would multiply outbound calls). Canonical discovery exception: `app.aliexpress.exceptions.AliExpressAPIError` | âœ… Implemented (Phase C') |
+| **OpenAI / Gemini** | Provider-owned via `app/ai/retry.py` (max **2** total attempts). Retryable: `httpx.TransportError`, HTTP 429, HTTP 5xx. Non-retryable: 400/401/403/404 and unexpected non-httpx errors. Malformed response parsing is **outside** the retry loop (1 call). Backoff base **1.0s** أ— `2^attempt` + jitter `[0,0.5)`; honor numeric `Retry-After` (cap **60s**). Timeout **60s**/attempt. Exhaustion â†’ existing `AIProviderError` contract. **No** Celery path | âœ… Implemented (Phase C') |
+| **Celery publish tasks** | Provider-aware dispatch; preserve Telegram retry semantics and Facebook ambiguous-attempt guard | âœ… Implemented (Phase 3B) |
+| **Celery discovery tasks** | No AliExpress HTTP autoretry; client budget is the sole HTTP retry owner | âœ… Confirmed (Phase C') |
 
-Log structured failure records (queue_id, provider, attempt, error_code) — no token leakage. Attempt rows are the durable audit source for Telegram and Facebook publishes. AI retry schedule logs (when emitted) include only provider/attempt/reason/delay — never API keys, prompts, or credential-bearing URLs.
+Log structured failure records (queue_id, provider, attempt, error_code) â€” no token leakage. Attempt rows are the durable audit source for Telegram and Facebook publishes. AI retry schedule logs (when emitted) include only provider/attempt/reason/delay â€” never API keys, prompts, or credential-bearing URLs.
 
 **Phase C' validation:** offline pytest coverage for AliExpress client retries, discovery exception identity, no-nested-Celery guards, AI provider retries, and API regression (`tests/test_aliexpress_api_client_retries.py`, `tests/test_discovery_task_exceptions.py`, `tests/test_aliexpress_no_nested_retry.py`, `tests/test_ai_provider_retry.py`, `tests/test_phase_c_prime_api_regression.py`). Full backend suite after Task 4: **244** passed. No DB migration, no new API endpoints, no frontend/SSE changes.
 
-**Batch resilience:** `_publish_items` (used by the Celery beat path) catches `TelegramPublishError` in addition to `ValidationError`/`ForbiddenError`/`ConflictError` per item and continues the batch — one item's failure (and its persisted attempt/dead-letter row) never blocks the rest of the due/queued batch for that tick. On success, the service commits immediately before returning so a later sibling failure in the same batch cannot roll back a Telegram message that already sent.
+**Batch resilience:** `_publish_items` (used by the Celery beat path) catches `TelegramPublishError` in addition to `ValidationError`/`ForbiddenError`/`ConflictError` per item and continues the batch â€” one item's failure (and its persisted attempt/dead-letter row) never blocks the rest of the due/queued batch for that tick. On success, the service commits immediately before returning so a later sibling failure in the same batch cannot roll back a Telegram message that already sent.
 
-### 9.4 Form & schema validation ✅ COMPLETE
+### 9.4 Form & schema validation âœ… COMPLETE
 
 Frontend UX/input validation only. Does **not** replace backend Pydantic, authorization, or API behavior. Design: [planning/form-schema-validation-standardization-design.md](./planning/form-schema-validation-standardization-design.md).
 
 - Feature-local Zod schemas: `features/queue/lib/schemas.ts` (`queueSchedulingSchema`, `channelAssignmentSchema`), `features/products/lib/schemas.ts` (`productStatusSchema`)
 - `QueueSchedulingDialog` uses existing React Hook Form + `zodResolver` (already used by `LoginForm` / ChannelsView; not a new stack)
 - Product status labels/options centralized; **no** status editor and **no** drawer inline-edit mutation
-- Channel assignment is the scheduling dialog’s `channelId` UUID — **no** standalone assignment drawer
-- Shared Arabic helpers in `lib/validation/messages.ts` — not an i18n system
+- Channel assignment is the scheduling dialogâ€™s `channelId` UUID â€” **no** standalone assignment drawer
+- Shared Arabic helpers in `lib/validation/messages.ts` â€” not an i18n system
 - **Not shipped:** `useValidatedMutation`, Pydantic/API/DB changes, new dependencies
 
 Frontend Zod must not be treated as a security control.
@@ -582,11 +582,11 @@ Frontend Zod must not be treated as a security control.
 ### 9.5 Observability & CI/CD (Phase 4)
 
 - Structured JSON logging with request IDs
-- GitHub Actions: Ruff on the first-party Python tree; Playwright smoke job `e2e` (not a required branch-protection check until proven stable — see §3)
+- GitHub Actions: Ruff on the first-party Python tree; Playwright smoke job `e2e` (not a required branch-protection check until proven stable â€” see آ§3)
 - Secret management: Vault/AWS Secrets Manager for production
 - HTTPS termination, HSTS, CSP headers on frontend
 
-### 9.6 Authentication & public-endpoint security (Phase D) ✅ COMPLETE
+### 9.6 Authentication & public-endpoint security (Phase D) âœ… COMPLETE
 
 Shipped 2026-08-13. Design: [planning/phase-d-auth-security-design.md](./planning/phase-d-auth-security-design.md).
 
@@ -594,24 +594,24 @@ Shipped 2026-08-13. Design: [planning/phase-d-auth-security-design.md](./plannin
 | --- | --- | --- |
 | JWT | Non-dev rejects default/short secrets; fail-fast; no secret in errors | No vault integration; no automated rotation infrastructure |
 | Refresh tokens | Opaque; SHA-256 in DB; rotate; single-use; reuse revoke; logout; TTL default 7 days | No device dashboards; no HttpOnly cookie storage; no MFA |
-| Rate limiting | Redis fixed-window; route `Depends` only; fail-open; policies in §6 | Not global middleware; not a distributed rate-limit platform; no XFF IP |
+| Rate limiting | Redis fixed-window; route `Depends` only; fail-open; policies in آ§6 | Not global middleware; not a distributed rate-limit platform; no XFF IP |
 | Conversions | Auth + ownership (ADMIN bypass) | Amount not verified against external network; PENDING review remains residual control |
 | Frontend | Single-flight refresh; retry-once; refresh never Bearer; logout clears local state | No CSRF beyond existing app behavior |
 
-**Regression boundaries preserved:** A.1 publishing, A.2 SSE, Phase B `/worker/health`, Phase C' retry ownership — unchanged.
+**Regression boundaries preserved:** A.1 publishing, A.2 SSE, Phase B `/worker/health`, Phase C' retry ownership â€” unchanged.
 
-### 9.7 Phase E workspace runtime & click tracking (Tasks 9–11) ✅ COMPLETE
+### 9.7 Phase E workspace runtime & click tracking (Tasks 9â€“11) âœ… COMPLETE
 
-**Task 9 — Frontend workspace runtime (verified):**
+**Task 9 â€” Frontend workspace runtime (verified):**
 
-- Login → `GET /auth/me` → store `default_workspace_id` when exactly one membership exists
+- Login â†’ `GET /auth/me` â†’ store `default_workspace_id` when exactly one membership exists
 - Workspace-scoped REST/SSE attach `X-Workspace-Id`; global catalog/discovery/image-search/click paths do not
 - Missing workspace on tenant routes: client `missing_workspace` or backend **403**
 - Logout clears tokens, workspace id, and query cache
 
-**Task 10 — Image search UI (verified):** Discovery `ImageSearchPanel` calls global `POST /products/search/image` without workspace header; results reuse existing discovery table/inspector; gallery image can trigger a new image search.
+**Task 10 â€” Image search UI (verified):** Discovery `ImageSearchPanel` calls global `POST /products/search/image` without workspace header; results reuse existing discovery table/inspector; gallery image can trigger a new image search.
 
-**Task 11 — Click tracking (live-verified):**
+**Task 11 â€” Click tracking (live-verified):**
 
 | Check | Result |
 | --- | --- |
@@ -637,19 +637,19 @@ Shipped 2026-08-13. Design: [planning/phase-d-auth-security-design.md](./plannin
 | Conversion amount integrity | Residual | PENDING + admin review; not Phase D Task 4 scope |
 | Single Celery beat instance | Info | Document ops constraint |
 
-**Closed by Phase D (historical):** “No refresh token”, anonymous `POST /conversions`, absence of auth route rate limits, unvalidated default JWT in non-dev (now rejected at startup).
+**Closed by Phase D (historical):** â€œNo refresh tokenâ€‌, anonymous `POST /conversions`, absence of auth route rate limits, unvalidated default JWT in non-dev (now rejected at startup).
 
 ---
 
 ### 10.1 Resolved Production Issues (Phase A.1 hardening, 2026-08-04)
 
-Discovered and fixed after Phase A.1 backend Tasks 1–9 landed, before the milestone was considered fully closed:
+Discovered and fixed after Phase A.1 backend Tasks 1â€“9 landed, before the milestone was considered fully closed:
 
 | Issue | Root cause | Fix |
 | --- | --- | --- |
 | **Scheduled publishing stopped working** | Celery tasks run via `asyncio.run()`, which opens/closes a fresh event loop per invocation. The process-wide async SQLAlchemy engine (and its connection pool) stayed bound to the first loop, so the next beat tick raised `RuntimeError: ... attached to a different loop` and silently failed to publish due items | Added `dispose_async_engine()` (`app/core/database.py`); `run_async()` (`app/worker/async_utils.py`) now disposes the shared engine after every coroutine run so the next `asyncio.run()` starts clean |
 | **Deleting a queue item with publish attempts failed** | `QueueItem.publish_attempts` had no ORM-level delete cascade, so SQLAlchemy tried to null out the child `queue_publish_attempts.queue_id` on parent delete, violating the `NOT NULL` constraint | Added `cascade="all, delete-orphan"` to the relationship in `app/models/queue.py`, matching the DB's `ON DELETE CASCADE` policy |
-| **Long posts failed or were truncated on Telegram** | Telegram Bot API rejects text over 4096 characters and photo captions over 1024 characters; the publisher sent the full content unconditionally | `TelegramPublisher` now splits text/captions at paragraph → line → word boundaries (`split_telegram_text`), sending overflow as sequential follow-up messages; the inline button attaches only to the final chunk; content is never truncated |
+| **Long posts failed or were truncated on Telegram** | Telegram Bot API rejects text over 4096 characters and photo captions over 1024 characters; the publisher sent the full content unconditionally | `TelegramPublisher` now splits text/captions at paragraph â†’ line â†’ word boundaries (`split_telegram_text`), sending overflow as sequential follow-up messages; the inline button attaches only to the final chunk; content is never truncated |
 
 Regression coverage: `tests/test_queue_delete.py` (delete-with-attempts across draft/queued/scheduled), `tests/test_telegram_long_messages.py` (chunking boundaries, caption overflow), and additions to `tests/test_queue_publishing_service.py` (batch persist-and-continue on `TelegramPublishError`, non-retryable-terminal marking, idempotency status-drift healing).
 
@@ -672,3 +672,4 @@ celery -A app.worker.celery_app beat --loglevel=info
 
 - [06-api-integration.md](./06-api-integration.md)
 - [08-implementation-roadmap.md](./08-implementation-roadmap.md)
+

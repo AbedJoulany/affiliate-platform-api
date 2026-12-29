@@ -10,10 +10,10 @@ type PilotStatusCardProps = {
 export function PilotStatusCard({ pilot, loading, error }: PilotStatusCardProps) {
   const status = pilot?.status ?? (loading ? "loading" : error ? "unavailable" : "not configured");
   return (
-    <Card aria-label="Two-day pilot status" className="border-amber-500/30 bg-amber-500/5">
+    <Card aria-label="12-hour pilot status" className="border-amber-500/30 bg-amber-500/5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="font-semibold">Two-day pilot</h2>
+          <h2 className="font-semibold">12-hour pilot</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Read-only contract visibility. Activation remains disabled.
           </p>
@@ -28,7 +28,7 @@ export function PilotStatusCard({ pilot, loading, error }: PilotStatusCardProps)
       {pilot ? (
         <>
           <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
-            <div><span className="text-muted-foreground">Dates</span><br />{pilot.start_date} → {pilot.end_date}</div>
+            <div><span className="text-muted-foreground">Dates</span><br />{pilot.start_date} â†’ {pilot.end_date}</div>
             <div><span className="text-muted-foreground">Timezone</span><br />{pilot.timezone}</div>
             <div><span className="text-muted-foreground">Expiry</span><br />{new Date(pilot.expires_at).toLocaleString()}</div>
             <div><span className="text-muted-foreground">Closeout</span><br />{pilot.closeout_reason ?? "none"}</div>
@@ -55,3 +55,4 @@ export function PilotStatusCard({ pilot, loading, error }: PilotStatusCardProps)
     </Card>
   );
 }
+

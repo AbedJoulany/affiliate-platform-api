@@ -35,15 +35,33 @@ class AutomationPilot(Base, UUIDPrimaryKeyMixin, TimestampMixin):
             "status IN ('inactive', 'active', 'closing', 'closed', 'cancelled')",
             name="ck_automation_pilots_status",
         ),
-        CheckConstraint("max_slots = 6", name="ck_automation_pilots_max_slots"),
+        CheckConstraint("max_slots BETWEEN 1 AND 8", name="ck_automation_pilots_max_slots"),
         CheckConstraint(
-            "max_daily_publications = 3", name="ck_automation_pilots_daily_publications"
+            "max_daily_publications BETWEEN 1 AND 8",
+            name="ck_automation_pilots_daily_publications",
         ),
         CheckConstraint(
-            "max_total_publications = 6", name="ck_automation_pilots_total_publications"
+            "max_total_publications BETWEEN 1 AND 8",
+            name="ck_automation_pilots_total_publications",
         ),
-        CheckConstraint("max_total_ai_tokens = 36000", name="ck_automation_pilots_total_ai_tokens"),
-        CheckConstraint("max_daily_ai_tokens = 18000", name="ck_automation_pilots_daily_ai_tokens"),
+        CheckConstraint(
+            "max_total_runs BETWEEN 1 AND 8", name="ck_automation_pilots_total_runs"
+        ),
+        CheckConstraint(
+            "max_discovery_requests BETWEEN 1 AND 8",
+            name="ck_automation_pilots_discovery_requests",
+        ),
+        CheckConstraint(
+            "max_ai_attempts BETWEEN 1 AND 8", name="ck_automation_pilots_ai_attempts"
+        ),
+        CheckConstraint(
+            "max_daily_ai_tokens BETWEEN 1 AND 48000",
+            name="ck_automation_pilots_daily_ai_tokens",
+        ),
+        CheckConstraint(
+            "max_total_ai_tokens BETWEEN 1 AND 48000",
+            name="ck_automation_pilots_total_ai_tokens",
+        ),
         UniqueConstraint(
             "workspace_id", "start_date", "end_date", name="uq_automation_pilots_workspace_dates"
         ),
@@ -75,16 +93,16 @@ class AutomationPilot(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     closeout_reason: Mapped[str | None] = mapped_column(String(128))
 
-    max_slots: Mapped[int] = mapped_column(Integer, nullable=False, default=6)
-    max_daily_publications: Mapped[int] = mapped_column(Integer, nullable=False, default=3)
-    max_total_publications: Mapped[int] = mapped_column(Integer, nullable=False, default=6)
-    max_total_runs: Mapped[int] = mapped_column(Integer, nullable=False, default=6)
-    max_discovery_requests: Mapped[int] = mapped_column(Integer, nullable=False, default=6)
-    max_ai_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=6)
-    max_products_per_slot: Mapped[int] = mapped_column(Integer, nullable=False, default=20)
+    max_slots: Mapped[int] = mapped_column(Integer, nullable=False, default=8)
+    max_daily_publications: Mapped[int] = mapped_column(Integer, nullable=False, default=8)
+    max_total_publications: Mapped[int] = mapped_column(Integer, nullable=False, default=8)
+    max_total_runs: Mapped[int] = mapped_column(Integer, nullable=False, default=8)
+    max_discovery_requests: Mapped[int] = mapped_column(Integer, nullable=False, default=8)
+    max_ai_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=8)
+    max_products_per_slot: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     max_ai_tokens_per_attempt: Mapped[int] = mapped_column(Integer, nullable=False, default=6000)
-    max_daily_ai_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=18000)
-    max_total_ai_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=36000)
+    max_daily_ai_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=48000)
+    max_total_ai_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=48000)
     duplicate_window_days: Mapped[int] = mapped_column(Integer, nullable=False, default=7)
 
     workspace: Mapped["Workspace"] = relationship("Workspace")
@@ -96,7 +114,7 @@ class AutomationPilot(Base, UUIDPrimaryKeyMixin, TimestampMixin):
 
 
 class AutomationPilotSlot(Base, UUIDPrimaryKeyMixin, TimestampMixin):
-    """One of the six pre-materialized local-time pilot slots."""
+    """One of the eight pre-materialized local-time pilot slots."""
 
     __tablename__ = "automation_pilot_slots"
     __table_args__ = (
@@ -133,3 +151,4 @@ class AutomationPilotSlot(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     )
 
     pilot: Mapped["AutomationPilot"] = relationship(back_populates="slots")
+
