@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import shutil
 import stat
+import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -11,14 +12,28 @@ import pytest
 
 from ops.mp4b_maintenance import EXPECTED_TOOL_SHA, Maintenance, Result
 
-TOOL = Path(__file__).parents[1] / "ops" / "direct-final-deployment.sh"
+# The accepted maintenance artifact replaces only the canonical production tool.
+# The source file is intentionally corrected in this branch, so the success
+# fixture must use the immutable pre-correction blob that matches its pin.
+APPROVED_TOOL_COMMIT = "3e16ce16c848c394855c1c2125543abc8b19ea3a"
+
+
+def approved_tool_bytes() -> bytes:
+    return subprocess.check_output(
+        [
+            "git",
+            "cat-file",
+            "blob",
+            f"{APPROVED_TOOL_COMMIT}:ops/direct-final-deployment.sh",
+        ]
+    )
 
 
 @pytest.fixture
 def operation(tmp_path: Path) -> Maintenance:
     stage = tmp_path / "stage"
     (stage / "ops").mkdir(parents=True)
-    shutil.copy2(TOOL, stage / "ops/direct-final-deployment.sh")
+    (stage / "ops/direct-final-deployment.sh").write_bytes(approved_tool_bytes())
     target = tmp_path / "installed.sh"
     target.write_text("old tool\n", encoding="utf-8")
     state = tmp_path / "state"
