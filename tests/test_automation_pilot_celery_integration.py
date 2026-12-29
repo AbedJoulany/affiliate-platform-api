@@ -307,7 +307,7 @@ async def test_real_worker_beat_executes_exactly_eight_pilot_slots_and_closes(mo
                 index = metrics.incr(os.environ["D35B_DISCOVERY_KEY"])
                 data = AliExpressProductData(
                     aliexpress_product_id=f"d35b-product-{index}",
-                    title=f"Synthetic bounded product {index}",
+                    title=f"d35b-synthetic bounded product {index}",
                     description="Disposable D3.5B.1 product",
                     price=Decimal("12.00"),
                     discount=Decimal("10.00"),
