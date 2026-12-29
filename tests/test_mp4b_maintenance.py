@@ -14,7 +14,7 @@ from ops.mp4b_maintenance import EXPECTED_TOOL_SHA, Maintenance, Result
 # The accepted maintenance artifact replaces only the canonical production tool.
 # The source file is intentionally corrected in this branch, so the success
 # fixture must use the immutable pre-correction blob that matches its pin.
-APPROVED_TOOL_COMMIT = "3e16ce16c848c394855c1c2125543abc8b19ea3a"
+APPROVED_TOOL_COMMIT = "50b26770c20a0c167ae7cfc1e72a2d7f0538a9e9"
 
 
 def approved_tool_bytes() -> bytes:
