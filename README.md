@@ -89,14 +89,27 @@ app/
 
 ## Quick Start (Docker)
 
+The root `docker-compose.yml` is development-only: it mounts source code and
+runs an implicit migration. Do not use it for production or routine release
+updates. For a safer local core stack, use the supervised Compose file and run
+migrations only as a separately approved local action:
+
 ```bash
 cp .env.example .env
-docker compose up --build
+docker compose -f docker-compose.supervised.yml up -d --build db redis
+docker compose -f docker-compose.supervised.yml up -d --build api frontend
 ```
 
-API: http://localhost:8000  
-Docs: http://localhost:8000/docs  
-Frontend: http://localhost:3000
+API: http://127.0.0.1:8000  
+Docs: http://127.0.0.1:8000/docs  
+Frontend: http://127.0.0.1:3000
+
+Readiness checks:
+
+```bash
+curl --fail --silent http://127.0.0.1:8000/health
+curl --fail --silent http://127.0.0.1:8000/ready
+```
 
 ## Local Development
 
@@ -110,6 +123,38 @@ cp .env.example .env
 alembic upgrade head
 uvicorn app.main:app --reload
 ```
+
+Windows development does not require Docker Desktop or WSL2. Use the local
+Python/Node toolchains for lightweight checks and GitHub Actions for Linux
+container validation. Do not use production data or provider credentials in a
+development checkout.
+
+## Production UI tunnel on Windows
+
+The approved production UI is accessed through the repository launcher:
+
+```powershell
+.\tools\affiliate-platform-tunnel.ps1
+```
+
+It preserves SSH host-key verification, binds both forwards to loopback, reuses
+an already verified matching tunnel, refuses occupied ports without stopping
+unrelated processes, checks the UI and API health endpoints, and then opens:
+`http://127.0.0.1:13000/login`. Close only the matching launcher tunnel with:
+
+```powershell
+.\tools\affiliate-platform-tunnel.ps1 -Close
+```
+
+Create the optional Desktop shortcut named `Affiliate Platform` with:
+
+```powershell
+.\tools\affiliate-platform-tunnel.ps1 -InstallShortcut
+```
+
+The frontend bundle uses the build-time API URL
+`http://127.0.0.1:8000/api/v1`; do not substitute `localhost:13000` for the
+approved browser origin.
 
 ## Authentication Module
 
@@ -206,16 +251,20 @@ Background workers use **Redis** as the Celery broker and automatically publish 
 | `refresh_trending_products` | Every 6 hours | Syncs trending AliExpress products into the catalog |
 | `refresh_categories` | Every 24 hours | Refreshes cached AliExpress category tree |
 
-### Docker (recommended)
+### Docker (explicit local layers)
 
 ```bash
-docker compose up --build
+# Core services only; this does not activate automation.
+docker compose -f docker-compose.supervised.yml up -d --build db redis api frontend
+
+# Optional automation processes, only after a separate activation decision.
+docker compose -f docker-compose.supervised.yml \
+  -f docker-compose.automation.yml --profile automation up -d celery-worker celery-beat
 ```
 
-This starts:
-- `redis` — Celery broker
-- `celery-worker` — executes publish tasks
-- `celery-beat` — schedules periodic publishing
+The core command starts PostgreSQL, Redis, API, and Frontend. Worker and Beat
+are a separate automation layer and must never be started implicitly by routine
+infrastructure startup. Starting containers does not authorize publishing.
 
 ### Local development
 
