@@ -62,7 +62,7 @@ FILES = {
     "wrapper": (
         SOURCE_ROOT / "affiliate-monitor-closed-aware.py",
         MONITOR_ROOT / "closed_aware.py",
-        "ef5e631616941e1942f381ff8ab90fa25fa720fba592244cc02c20a5ccb9db1d",
+        "47e28dcef63b3616127d978787d0f47d928103b5de2b4e3628cab5f74d5cafe4",
         0o755,
     ),
 }

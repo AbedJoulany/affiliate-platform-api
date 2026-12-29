@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import hashlib
-import shutil
 import stat
 from pathlib import Path
 from types import SimpleNamespace
@@ -11,14 +10,26 @@ import pytest
 
 from ops.mp4b_maintenance import EXPECTED_TOOL_SHA, Maintenance, Result
 
-TOOL = Path(__file__).parents[1] / "ops" / "direct-final-deployment.sh"
+# The accepted maintenance artifact replaces the canonical pre-profile tool.
+# CI uses a shallow checkout, so derive those exact bytes from the checked-in
+# corrected source without depending on an unavailable historical commit.
+DEPLOYMENT_TOOL = Path(__file__).parents[1] / "ops" / "direct-final-deployment.sh"
+MIGRATION_PROFILE = b" --profile automation --profile migration --env-file"
+CANONICAL_PROFILE = b" --profile automation --env-file"
+
+
+def approved_tool_bytes() -> bytes:
+    source = DEPLOYMENT_TOOL.read_bytes()
+    if source.count(MIGRATION_PROFILE) != 1:
+        raise AssertionError("deployment tool must contain exactly one migration profile")
+    return source.replace(MIGRATION_PROFILE, CANONICAL_PROFILE, 1)
 
 
 @pytest.fixture
 def operation(tmp_path: Path) -> Maintenance:
     stage = tmp_path / "stage"
     (stage / "ops").mkdir(parents=True)
-    shutil.copy2(TOOL, stage / "ops/direct-final-deployment.sh")
+    (stage / "ops/direct-final-deployment.sh").write_bytes(approved_tool_bytes())
     target = tmp_path / "installed.sh"
     target.write_text("old tool\n", encoding="utf-8")
     state = tmp_path / "state"

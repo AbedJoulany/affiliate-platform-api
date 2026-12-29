@@ -336,3 +336,4 @@ async def test_supported_filters_and_page_bounds_are_validated(client):
 
     response = await client.get(RUNS, headers=headers, params={"page_size": 101})
     assert response.status_code == 422
+

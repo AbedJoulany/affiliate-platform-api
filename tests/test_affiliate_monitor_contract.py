@@ -25,6 +25,7 @@ def test_worker_status_uses_persistent_systemd_runtime_directory():
     expected = "/run/affiliate-monitor-worker/worker.status"
     assert f'STATE = Path("{expected}")' in probe
     assert f'STATE = Path("{expected}")' in wrapper
+    assert 'monitor["check"].__globals__["http_ok"] = http_ok' in wrapper
 
 
 def snapshot(**overrides):

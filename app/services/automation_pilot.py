@@ -354,3 +354,4 @@ class AutomationPilotService:
             .values(status="cancelled", closeout_reason=reason, completed_at=now)
         )
         await self.session.flush()
+

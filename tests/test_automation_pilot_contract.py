@@ -79,3 +79,4 @@ async def test_create_rejects_multi_day_pilot_dates():
             start_date=date(2027, 1, 4),
             end_date=date(2027, 1, 5),
         )
+

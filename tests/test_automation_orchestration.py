@@ -855,3 +855,4 @@ async def test_runtime_latch_is_fail_closed_and_requires_exact_enabled_value(mon
 
     fake_redis.error = ConnectionError("redis unavailable")
     assert await automation_execution_permitted(True) is False
+

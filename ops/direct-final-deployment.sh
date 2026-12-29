@@ -151,7 +151,7 @@ chown -R root:root "$STAGE"; chmod -R a-w "$STAGE"
 install -o root -g root -m 0600 "$CONFIG_FILE" "$STAGE/.env"
 printf '.env\n' > "$STAGE/.dockerignore"; chmod 0600 "$STAGE/.dockerignore"
 
-COMPOSE=("${DOCKER[@]}" compose --project-name "$PROJECT" --project-directory "$STAGE" --profile automation --env-file "$STAGE/.env" -f "$STAGE/docker-compose.supervised.yml" -f "$STAGE/docker-compose.automation.yml")
+COMPOSE=("${DOCKER[@]}" compose --project-name "$PROJECT" --project-directory "$STAGE" --profile automation --profile migration --env-file "$STAGE/.env" -f "$STAGE/docker-compose.supervised.yml" -f "$STAGE/docker-compose.automation.yml")
 cat > "$STATE/closed.override.yml" <<EOF
 services:
   api: {image: affiliate-platform-backend:$CANDIDATE, build: null, environment: &closed {AUTOMATION_EXECUTION_ENABLED: "false", AUTOMATION_WORKSPACE_ACTIVATION_ENABLED: "false", AUTOMATION_EMERGENCY_STOP: "true", AUTOMATION_BOUNDED_RECURRING_MODE_ENABLED: "true", AUTOMATION_AI_BUDGET_ENABLED: "true", ALIEXPRESS_MAX_RETRIES: "0", AI_MAX_ATTEMPTS: "1", TELEGRAM_MAX_RETRIES: "0"}}
