@@ -23,7 +23,7 @@ from uuid import uuid4
 import pytest
 from alembic.config import Config
 from redis import Redis
-from sqlalchemy import func, select
+from sqlalchemy import func, inspect, select, text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from alembic import command
@@ -103,6 +103,32 @@ async def _pilot_state(session_factory, pilot_id, workspace_id):
             int(queue_count or 0),
             int(attempts or 0),
             reservations,
+        )
+
+
+async def _clear_disposable_database(engine) -> None:
+    """Remove this test's rows before later migration tests reuse PostgreSQL.
+
+    The CI job intentionally shares one disposable PostgreSQL service across
+    focused integration modules.  The Celery test creates real pilot rows,
+    while a later migration test deliberately downgrades the schema and must
+    do so without duplicate historical rows.  Keep the schema and
+    ``alembic_version`` intact; clear only application data in this disposable
+    database.
+    """
+
+    async with engine.begin() as connection:
+        table_names = await connection.run_sync(
+            lambda conn: inspect(conn).get_table_names(schema="public")
+        )
+        table_names = [name for name in table_names if name != "alembic_version"]
+        if not table_names:
+            return
+        identifiers = ", ".join(
+            f'"{name.replace(chr(34), chr(34) * 2)}"' for name in table_names
+        )
+        await connection.execute(
+            text(f"TRUNCATE TABLE {identifiers} RESTART IDENTITY CASCADE")
         )
 
 
@@ -563,6 +589,7 @@ async def test_real_worker_beat_executes_exactly_eight_pilot_slots_and_closes(mo
         redis_client.close()
         if "runtime_redis" in locals():
             await runtime_redis.aclose()
+        await _clear_disposable_database(engine)
         await engine.dispose()
         worker_log_path.unlink(missing_ok=True)
         beat_log_path.unlink(missing_ok=True)
