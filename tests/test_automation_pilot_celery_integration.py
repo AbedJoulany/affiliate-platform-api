@@ -147,7 +147,9 @@ async def test_real_worker_beat_executes_exactly_eight_pilot_slots_and_closes(mo
             policy = AutomationPolicy(
                 workspace_id=workspace.id,
                 enabled=True,
-                keywords="d35b1-synthetic",
+                # This integration test exercises the bounded lifecycle, not
+                # recommendation keyword filtering.
+                keywords="",
                 provider="telegram",
                 telegram_channel_id=channel.id,
                 frequency="daily",
