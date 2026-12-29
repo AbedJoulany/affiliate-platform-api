@@ -196,8 +196,8 @@ async def test_real_worker_beat_executes_exactly_eight_pilot_slots_and_closes(mo
                     )
                 )
             )
-            for slot in slots:
-                slot.scheduled_for = now - timedelta(seconds=1)
+            for index, slot in enumerate(slots):
+                slot.scheduled_for = now - timedelta(seconds=index + 1)
                 slot.status = "scheduled"
             await session.commit()
             return owner.id, workspace.id, policy.id, channel.id, pilot.id
