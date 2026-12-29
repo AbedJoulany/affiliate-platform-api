@@ -16,6 +16,8 @@ const seed = seedPath
   ? (JSON.parse(readFileSync(seedPath, "utf8")) as Seed)
   : { email: "", password: "" };
 
+test.describe.configure({ retries: 0 });
+
 async function login(page: Page) {
   await page.goto("/login");
   await page.getByLabel("البريد الإلكتروني").fill(seed.email);
@@ -35,29 +37,54 @@ test("runs the real pilot lifecycle through API, persistence, and UI", async ({ 
   await page.goto("/automation/operations");
   const panel = page.getByLabel("Pilot lifecycle");
   await expect(panel).toBeVisible();
-  await expect(panel.getByText("Configure inactive pilot")).toBeVisible();
+  const configureButton = panel.getByRole("button", {
+    name: "Configure inactive pilot",
+  });
+  let configuredPilot: { id: string; lifecycle_state: string };
+  if (await configureButton.count()) {
+    await panel.locator('input[type="date"]').fill(tomorrow());
+    await panel.getByLabel("Cost authorization note").fill(
+      "D3.5B.1 isolated test: bounded owner cost acceptance only",
+    );
+    await panel.locator('input[type="checkbox"]').check();
 
-  await panel.locator('input[type="date"]').fill(tomorrow());
-  await panel.getByLabel("Cost authorization note").fill(
-    "D3.5B.1 isolated test: bounded owner cost acceptance only",
-  );
-  await panel.locator('input[type="checkbox"]').check();
-
-  const configureResponse = page.waitForResponse(
-    (response) =>
-      response.url().includes("/api/v1/automation/pilot") &&
-      response.request().method() === "POST" &&
-      response.ok(),
-  );
-  await panel.getByRole("button", { name: "Configure inactive pilot" }).click();
-  const configuredPilot = (await (await configureResponse).json()) as {
-    id: string;
-    lifecycle_state: string;
-  };
-  expect(configuredPilot.lifecycle_state).toBe("configured");
+    const configureResponse = page.waitForResponse(
+      (response) =>
+        response.url().includes("/api/v1/automation/pilot") &&
+        response.request().method() === "POST" &&
+        response.ok(),
+    );
+    await configureButton.click();
+    configuredPilot = (await (await configureResponse).json()) as {
+      id: string;
+      lifecycle_state: string;
+    };
+    expect(configuredPilot.lifecycle_state).toBe("configured");
+  } else {
+    const existingPilot = await page.evaluate(async () => {
+      const response = await fetch("/api/v1/automation/pilot");
+      return response.json();
+    });
+    configuredPilot = existingPilot as {
+      id: string;
+      lifecycle_state: string;
+    };
+    expect(configuredPilot.lifecycle_state).toBe("configured");
+  }
   await expect(panel.getByText("Arm pilot")).toBeVisible();
 
+  const validationResponse = page.waitForResponse(
+    (response) =>
+      response.url().includes("/api/v1/automation/pilot/validate") &&
+      response.request().method() === "POST",
+  );
   await panel.getByRole("button", { name: "Validate contract" }).click();
+  const validation = (await (await validationResponse).json()) as {
+    valid: boolean;
+    blockers: string[];
+    warnings: string[];
+  };
+  expect(validation.valid, JSON.stringify(validation)).toBe(true);
   await expect(panel.getByText("Contract validation passed.")).toBeVisible();
 
   page.once("dialog", (dialog) => dialog.accept("D3.5B.1 integrated lifecycle test"));

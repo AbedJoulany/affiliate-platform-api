@@ -17,6 +17,7 @@ import textwrap
 import time
 from datetime import UTC, date, datetime, timedelta
 from datetime import time as dt_time
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -99,6 +100,8 @@ async def test_real_worker_beat_executes_exactly_eight_pilot_slots_and_closes(mo
         "publish": f"d35b1:publish:{uuid4().hex}",
     }
     schedule_file = os.path.join(tempfile.gettempdir(), f"d35b1-celerybeat-{uuid4().hex}")
+    worker_log_path = Path(tempfile.gettempdir()) / f"d35b1-worker-{uuid4().hex}.log"
+    beat_log_path = Path(tempfile.gettempdir()) / f"d35b1-beat-{uuid4().hex}.log"
     worker = beat = None
 
     async def seed_pilot():
@@ -378,10 +381,11 @@ async def test_real_worker_beat_executes_exactly_eight_pilot_slots_and_closes(mo
                 "D35B_PUBLISH_KEY": metric_keys["publish"],
             }
         )
-        worker = subprocess.Popen(
-            [sys.executable, "-c", worker_code], env=env, cwd=os.getcwd(),
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-        )
+        with worker_log_path.open("w", encoding="utf-8") as worker_log:
+            worker = subprocess.Popen(
+                [sys.executable, "-c", worker_code], env=env, cwd=os.getcwd(),
+                stdout=worker_log, stderr=subprocess.STDOUT,
+            )
         beat_code = textwrap.dedent(
             f"""
             import os
@@ -397,10 +401,11 @@ async def test_real_worker_beat_executes_exactly_eight_pilot_slots_and_closes(mo
                  schedule={schedule_file!r}, max_interval=0.1).run()
             """
         )
-        beat = subprocess.Popen(
-            [sys.executable, "-c", beat_code], env=env, cwd=os.getcwd(),
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-        )
+        with beat_log_path.open("w", encoding="utf-8") as beat_log:
+            beat = subprocess.Popen(
+                [sys.executable, "-c", beat_code], env=env, cwd=os.getcwd(),
+                stdout=beat_log, stderr=subprocess.STDOUT,
+            )
 
         deadline = time.monotonic() + 90
         while time.monotonic() < deadline:
@@ -420,11 +425,14 @@ async def test_real_worker_beat_executes_exactly_eight_pilot_slots_and_closes(mo
         )
         assert worker.poll() is None, f"worker exited with {worker.returncode}"
         assert beat.poll() is None, f"beat exited with {beat.returncode}"
+        worker_log = worker_log_path.read_text(encoding="utf-8", errors="replace")[-12000:]
+        beat_log = beat_log_path.read_text(encoding="utf-8", errors="replace")[-12000:]
         assert pilot is not None and pilot.status == "closed", (
             f"pilot_status={pilot.status if pilot else None} "
             f"slot_statuses={[slot.status for slot in slots]} "
             f"queues={queue_count} attempts={attempt_count} "
-            f"redis_metrics={{key: redis_client.get(key) for key in metric_keys.values()}}"
+            f"redis_metrics={{key: redis_client.get(key) for key in metric_keys.values()}} "
+            f"worker_log_tail={worker_log!r} beat_log_tail={beat_log!r}"
         )
         assert pilot.lifecycle_state == "closed"
         assert pilot.closeout_reason == "capacity_reached"
@@ -465,3 +473,5 @@ async def test_real_worker_beat_executes_exactly_eight_pilot_slots_and_closes(mo
         if "runtime_redis" in locals():
             await runtime_redis.aclose()
         await engine.dispose()
+        worker_log_path.unlink(missing_ok=True)
+        beat_log_path.unlink(missing_ok=True)
