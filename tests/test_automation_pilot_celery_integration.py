@@ -316,7 +316,9 @@ async def test_real_worker_beat_executes_exactly_eight_pilot_slots_and_closes(mo
             orchestration.pilot_execution_permitted = traced_pilot_execution_permitted
 
             class SyntheticConfiguredProvider:
-                model = "gemini-2.0-flash"
+                # Use a model covered by the application's verified token
+                # bounds so the real budget admission path is exercised.
+                model = "gemini-3.5-flash-lite"
                 is_configured = True
 
             automation_content.get_ai_provider = (
@@ -374,8 +376,8 @@ async def test_real_worker_beat_executes_exactly_eight_pilot_slots_and_closes(mo
                         length="short",
                     ),
                     ProviderUsage(
-                        provider="gemini", requested_model="gemini-2.0-flash",
-                        actual_model="gemini-2.0-flash", input_tokens=20,
+                        provider="gemini", requested_model="gemini-3.5-flash-lite",
+                        actual_model="gemini-3.5-flash-lite", input_tokens=20,
                         output_tokens=30, total_tokens=50, complete=True,
                     ),
                 )
