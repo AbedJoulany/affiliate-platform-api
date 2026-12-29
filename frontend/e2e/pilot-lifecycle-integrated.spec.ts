@@ -7,12 +7,14 @@ type Seed = {
   password: string;
 };
 
-const seed = JSON.parse(
-  readFileSync(
-    process.env.D35B_BROWSER_SEED_FILE ?? "../tests/d35b-browser-seed.json",
-    "utf8",
-  ),
-) as Seed;
+const seedPath = process.env.D35B_BROWSER_SEED_FILE;
+test.skip(
+  !seedPath,
+  "The pilot lifecycle scenario requires the isolated pilot integration job.",
+);
+const seed = seedPath
+  ? (JSON.parse(readFileSync(seedPath, "utf8")) as Seed)
+  : { email: "", password: "" };
 
 async function login(page: Page) {
   await page.goto("/login");
